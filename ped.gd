@@ -52,6 +52,11 @@ func _process(delta: float) -> void:
         t = lo
         dir = 1.0
     _place()
+    # door ke log sirf hisaab mein chalte hain, qareeb aayen to dikhte hain
+    var cam := get_viewport().get_camera_3d()
+    visible = cam == null or cam.global_position.distance_squared_to(global_position) < 90.0 * 90.0
+    if not visible:
+        return
     var dx := 0.0
     var dz := 0.0
     if orient == 0:

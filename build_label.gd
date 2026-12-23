@@ -39,4 +39,4 @@ func _refresh() -> void:
                 total += 1
                 if cache[k] != null:
                     ok += 1
-    label.text = "Build %s | wall/road textures: %d/%d" % [BuildInfo.BUILD, ok, total] + " | " + str(Engine.get_meta("hero_status", "hero: ?")) + " | " + str(Engine.get_meta("gun_status", "gun: ?"))
+    label.text = "Build %s | wall/road textures: %d/%d" % [BuildInfo.BUILD, ok, total] + " | " + str(Engine.get_meta("hero_status", "hero: ?")) + " | " + str(Engine.get_meta("gun_status", "gun: ?")) + " | FPS %d | gaariyan %s" % [Engine.get_frames_per_second(), str(Engine.get_meta("traffic_status", "?"))]

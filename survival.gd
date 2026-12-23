@@ -43,14 +43,15 @@ func respawn(lines: Array, seed_v: int) -> void:
     holder = Node3D.new()
     var rng := RandomNumberGenerator.new()
     rng.seed = seed_v
-    for i in 48:
+    var ext: float = float(lines[lines.size() - 1]) - 2.5
+    for i in 110:
         var kind := rng.randi() % 3
         var c: float = lines[rng.randi() % lines.size()]
         var off := rng.randf_range(-2.5, 2.5)
         if rng.randf() < 0.5:
             var s := 1.0 if rng.randf() < 0.5 else -1.0
             off = s * rng.randf_range(5.4, 7.0)
-        var along := rng.randf_range(-95.0, 95.0)
+        var along := rng.randf_range(-ext, ext)
         var x := c + off
         var z := along
         if rng.randf() < 0.5:

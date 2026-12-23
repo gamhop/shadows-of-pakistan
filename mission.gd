@@ -90,8 +90,11 @@ func _make_mission(lv: int) -> Dictionary:
 
 func _pick_point(avoid: Vector3, min_d: float) -> Vector3:
     for t in 60:
-        var x: float = lines[rng.randi() % lines.size()]
-        var z: float = lines[rng.randi() % lines.size()]
+        # mission ke points andar wali sadkon par (time limit pehle jaisi rahe)
+        var first := maxi(lines.size() / 2 - 2, 0)
+        var count := mini(lines.size(), 4)
+        var x: float = lines[first + rng.randi() % count]
+        var z: float = lines[first + rng.randi() % count]
         if Vector2(x - avoid.x, z - avoid.z).length() >= min_d:
             return Vector3(x, 0.0, z)
     return Vector3(lines[0], 0.0, lines[lines.size() - 1])
@@ -150,8 +153,9 @@ func respawn(line_list: Array, seed_v: int) -> void:
             holder.get_parent().remove_child(holder)
         holder.queue_free()
     holder = Node3D.new()
-    var cx: float = lines[0]
-    var cz: float = lines[1] if lines.size() > 1 else lines[0]
+    var base := maxi(lines.size() / 2 - 2, 0)
+    var cx: float = lines[base]
+    var cz: float = lines[base + 1]
     shelter_pos = Vector3(cx, 0.0, cz)
     _build_shelter(shelter_pos)
     point_beam = _make_beam(Color(0.2, 0.9, 1.0, 0.3))

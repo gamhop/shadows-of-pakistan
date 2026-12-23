@@ -1,12 +1,12 @@
 extends Node3D
 
-# Grid city: 3x3 blocks, centre block is a plaza with a landmark.
+# Grid city: GRID x GRID blocks (GRID taaq/odd rakhein), beech wala block plaza hai.
 const BLOCK := 50.0
 const DEPTH := 10.0
 const ROAD_W := 15.0
 const PITCH := 65.0
-const GRID := 3
-const HALF := 105.0
+const GRID := 5
+const HALF := GRID * PITCH / 2.0 + 7.5
 
 const PedScript := preload("res://ped.gd")
 
@@ -206,6 +206,35 @@ func _ready() -> void:
     if cfg["mountains"]:
         _build_mountains()
     _build_carts()
+    _limit_far(self)
+
+
+# Door ki cheezein draw na hon (FPS bachane ke liye). Lambi sadkein, deewarein,
+# pahar aur beech ka plaza hamesha dikhte hain.
+func _limit_far(n: Node) -> void:
+    for ch in n.get_children():
+        if ch is CharacterBody3D or ch.get_script() == PedScript:
+            continue
+        var g := ch as GeometryInstance3D
+        if g:
+            var p := g.global_position
+            var sz := g.get_aabb().size
+            var big := maxf(sz.x, maxf(sz.y, sz.z))
+            var dist := 0.0
+            if g is Label3D:
+                dist = 70.0
+            elif big < 2.0:
+                dist = 80.0
+            elif big < 9.0:
+                dist = 140.0
+            elif big < 18.0:
+                dist = 175.0
+            if absf(p.x) < 26.0 and absf(p.z) < 26.0:
+                dist = 0.0
+            if dist > 0.0:
+                g.visibility_range_end = dist
+                g.visibility_range_end_margin = 6.0
+        _limit_far(ch)
 
 
 func _mat(color: Color) -> StandardMaterial3D:
@@ -393,9 +422,10 @@ func _build_blocks() -> void:
         walk_mat = _shader_mat(TILE_SHADER, cfg["sidewalk"])
     for i in GRID:
         for j in GRID:
-            var bx := (i - 1) * PITCH
-            var bz := (j - 1) * PITCH
-            if i == 1 and j == 1:
+            var mid_i := (GRID - 1) / 2
+            var bx := (i - mid_i) * PITCH
+            var bz := (j - mid_i) * PITCH
+            if i == mid_i and j == mid_i:
                 _build_plaza()
                 continue
             var platform := Vector3(BLOCK + 5.0, 0.16, BLOCK + 5.0)
@@ -782,7 +812,7 @@ func _build_vehicles() -> void:
                         4:
                             if not _make_model_vehicle("truck", pos, rot):
                                 _make_car(pos, rot)
-                t += rng.randf_range(17.0, 30.0) / traffic
+                t += rng.randf_range(45.0, 75.0) / traffic
 
 
 # ---------------------------------------------------------------- hand carts
@@ -791,7 +821,7 @@ func _build_carts() -> void:
     var cloth := _mat(Color(0.7, 0.08, 0.08))
     var wood := _mat(Color(0.35, 0.24, 0.14))
     var fruit_cols := [Color(0.95, 0.75, 0.1), Color(0.9, 0.35, 0.1), Color(0.8, 0.1, 0.1), Color(0.35, 0.6, 0.15)]
-    for n in 8:
+    for n in 20:
         var c: float = lines[rng.randi() % lines.size()]
         var along := rng.randf_range(-HALF + 12.0, HALF - 12.0)
         if _near_road(along):
@@ -835,7 +865,7 @@ func _build_carts() -> void:
 func _build_trash() -> void:
     var bag := _mat(Color(0.08, 0.1, 0.08))
     var bag2 := _mat(Color(0.55, 0.5, 0.4))
-    for n in 36:
+    for n in 90:
         var c: float = lines[rng.randi() % lines.size()]
         var along := rng.randf_range(-HALF + 6.0, HALF - 6.0)
         var off := rng.randf_range(5.3, 7.2)
@@ -863,7 +893,7 @@ func _build_trash() -> void:
 # ---------------------------------------------------------------- pedestrians
 
 func _build_pedestrians() -> void:
-    for n in 12:
+    for n in 30:
         var c: float = lines[rng.randi() % lines.size()]
         var side := 1.0 if rng.randf() < 0.5 else -1.0
         var p: Node3D = PedScript.new()
@@ -883,9 +913,9 @@ func _build_mountains() -> void:
     var count := 18
     for i in count:
         var ang := TAU * float(i) / float(count) + rng.randf_range(-0.1, 0.1)
-        var r := rng.randf_range(215.0, 250.0)
         var h := rng.randf_range(40.0, 85.0)
         var br := rng.randf_range(35.0, 60.0)
+        var r := HALF * 1.42 + br + rng.randf_range(10.0, 30.0)
         var mi := _cyl(Vector3(cos(ang) * r, h / 2.0 - 1.0, sin(ang) * r), 1.0, br, h, cfg["mountain_col"], 7)
         mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
