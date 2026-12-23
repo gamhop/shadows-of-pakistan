@@ -73,10 +73,12 @@ jobs:
           ls -l build/android/shadows-of-pakistan.apk
           sha256sum build/android/shadows-of-pakistan.apk
           unzip -tq build/android/shadows-of-pakistan.apk
-      - name: Publish latest APK
+      - name: Publish APK to public releases repo
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: latest
-          name: Latest APK
-          prerelease: true
+          repository: gamhop/shadows-of-pakistan-release
+          token: ${{ secrets.RELEASE_TOKEN }}
+          tag_name: build-${{ github.run_number }}
+          name: Build ${{ github.run_number }}
+          fail_on_unmatched_files: true
           files: build/android/shadows-of-pakistan.apk

@@ -155,6 +155,7 @@ func _ready() -> void:
     add_child(preload("res://audio.gd").new())
     add_child(preload("res://touch_buttons.gd").new())
     add_child(preload("res://city_menu.gd").new())
+    add_child(preload("res://updater.gd").new())
     load_city(0)
 
 
