@@ -8,6 +8,7 @@ extends CharacterBody3D
 # Aage ka rukh hamesha -Z hai.
 
 const LANE := 1.8
+const Roads := preload("res://roads.gd")
 
 enum Mode { PARKED, AI, PLAYER, COAST }
 
@@ -27,6 +28,10 @@ var ai_cruise := 8.0
 var road := 0.0
 var lines: Array = []
 var bound := 105.0
+var grid_origin := Vector3.ZERO    # is gaari ke shehar ka markaz
+var path := -1                     # highway number (-1: shehar ki sadak)
+var path_s := 0.0
+var path_sgn := 1.0
 var plan_line := INF
 var plan_dir := Vector3.ZERO
 var done_line := INF
@@ -93,6 +98,10 @@ func can_enter() -> bool:
 
 
 func take_control() -> void:
+    # shehar mit bhi jaye to aap ki gaari na mite
+    var home := get_parent()
+    if home and home.has_meta("streamed"):
+        reparent.call_deferred(get_tree().current_scene)
     if driver and is_instance_valid(driver):
         driver.queue_free()
         driver = null
@@ -195,17 +204,17 @@ func _drive(delta: float) -> void:
 
 
 # ------------------------------------------------------------ traffic driver
-func _ai(delta: float) -> void:
+func _grid_turns() -> bool:
     var is_z := absf(ai_dir.z) > 0.5
     var da := ai_dir.z if is_z else ai_dir.x
-    var a := global_position.z if is_z else global_position.x
+    var a := global_position.z - grid_origin.z if is_z else global_position.x - grid_origin.x
 
     # shehar ke kinare par wapas mur jao
     if a * da > bound - 14.0:
         ai_dir = -ai_dir
         plan_line = INF
         done_line = INF
-        return
+        return true
 
     # jo chauraha peeche reh gaya usay bhool jao
     if done_line != INF and absf(a - done_line) > 20.0:
@@ -247,7 +256,19 @@ func _ai(delta: float) -> void:
                 road = plan_line
                 ai_dir = plan_dir
                 plan_line = INF
-                return
+                return true
+    return false
+
+
+func _ai(delta: float) -> void:
+    var is_z := absf(ai_dir.z) > 0.5
+    var aim := Vector3.ZERO
+    if path >= 0:
+        aim = _follow_path()
+    elif _grid_turns():
+        return
+    else:
+        is_z = absf(ai_dir.z) > 0.5
 
     # saamne koi rukawat? (aap, dushman, log ya doosri gaari) - _scan_ahead se
     honk_cd = maxf(honk_cd - delta, 0.0)
@@ -273,10 +294,17 @@ func _ai(delta: float) -> void:
             au.call("play3d", "horn", global_position + Vector3(0, 1.2, 0), 0.0)
 
     # apni lane ki taraf narmi se mudna (steering), achanak nahi
-    var lane := Vector3.UP.cross(ai_dir) * LANE
-    var lat_vec := Vector3(1, 0, 0) if is_z else Vector3(0, 0, 1)
-    var err := (road + lane.x - global_position.x) if is_z else (road + lane.z - global_position.z)
-    var want := (ai_dir + lat_vec * clampf(err * 0.35, -0.6, 0.6)).normalized()
+    var want: Vector3
+    if path >= 0:
+        want = aim - global_position
+        want.y = 0.0
+        want = want.normalized()
+    else:
+        var lane := Vector3.UP.cross(ai_dir) * LANE
+        var lat_vec := Vector3(1, 0, 0) if is_z else Vector3(0, 0, 1)
+        var here := global_position - grid_origin
+        var err := (road + lane.x - here.x) if is_z else (road + lane.z - here.z)
+        want = (ai_dir + lat_vec * clampf(err * 0.35, -0.6, 0.6)).normalized()
     var want_yaw := atan2(-want.x, -want.z)
     var diff := angle_difference(rotation.y, want_yaw)
     var turn_rate := 2.2 if size.x >= 1.0 else 3.0
@@ -287,6 +315,19 @@ func _ai(delta: float) -> void:
     speed = move_toward(speed, target, rate * delta)
     var fwd := -global_transform.basis.z
     global_position += fwd * speed * delta
+
+
+# highway par chalna: thora aage ke nuqte ki taraf; sire par wapas
+func _follow_path() -> Vector3:
+    path_s = Roads.project(path, global_position, path_s)
+    var total := Roads.length(path)
+    if (path_sgn > 0.0 and path_s > total - 6.0) or (path_sgn < 0.0 and path_s < 6.0):
+        path_sgn = -path_sgn
+    var info: Array = Roads.at(path, clampf(path_s + path_sgn * 9.0, 0.0, total))
+    var point: Vector3 = info[0]
+    var dir: Vector3 = info[1] * path_sgn
+    ai_dir = dir
+    return point + Vector3.UP.cross(dir) * LANE
 
 
 # ------------------------------------------------------------ driver (chalane wala)

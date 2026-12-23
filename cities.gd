@@ -6,6 +6,7 @@ static func get_all() -> Array:
         {
             "name": "Karachi",
             "tag": "City of lights",
+            "world": true,   # game yahin se shuru: poora mulk (world.gd)
             "seed": 101,
             "colors": [Color(0.85, 0.8, 0.68), Color(0.6, 0.72, 0.8), Color(0.85, 0.65, 0.65), Color(0.8, 0.65, 0.3), Color(0.88, 0.86, 0.82)],
             "shops": ["BURGER POINT", "CHAI HOTEL", "MOBILE CENTER", "BIRYANI", "PAN SHOP", "TYRE SHOP", "KARYANA STORE", "BAKERY"],

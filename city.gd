@@ -9,6 +9,7 @@ const GRID := 5
 const HALF := GRID * PITCH / 2.0 + 7.5
 
 const PedScript := preload("res://ped.gd")
+const WorldScript := preload("res://world.gd")
 
 const CAR_COLORS := [Color(0.9, 0.9, 0.9), Color(0.65, 0.66, 0.7), Color(0.08, 0.08, 0.1), Color(0.7, 0.12, 0.12), Color(0.15, 0.25, 0.6)]
 const VehicleScript := preload("res://vehicle.gd")
@@ -195,15 +196,22 @@ func _ready() -> void:
     black_mat = _mat(Color(0.05, 0.05, 0.05))
     for k in GRID + 1:
         lines.append((k - GRID / 2.0) * PITCH)
+    if bool(cfg.get("world", false)):
+        # ye node khud shehar nahi banata: poora mulk banata hai aur gaariyan yahin banti hain
+        var world: Node3D = WorldScript.new()
+        world.set("city_script", get_script())
+        add_child(world)
+        return
     _build_roads()
     _build_blocks()
-    _build_border_walls()
+    if not bool(cfg.get("open", false)):
+        _build_border_walls()
     _build_poles_and_cables()
     _build_trees()
     _build_vehicles()
     _build_trash()
     _build_pedestrians()
-    if cfg["mountains"]:
+    if cfg["mountains"] and not bool(cfg.get("open", false)):
         _build_mountains()
     _build_carts()
     _limit_far(self)
@@ -217,7 +225,7 @@ func _limit_far(n: Node) -> void:
             continue
         var g := ch as GeometryInstance3D
         if g:
-            var p := g.global_position
+            var p := to_local(g.global_position)
             var sz := g.get_aabb().size
             var big := maxf(sz.x, maxf(sz.y, sz.z))
             var dist := 0.0
