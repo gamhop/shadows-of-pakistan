@@ -148,6 +148,7 @@ func _ready() -> void:
     add_child(mission)
     combat = preload("res://combat.gd").new()
     add_child(combat)
+    add_child(preload("res://gun.gd").new())
     _make_ui()
     add_child(preload("res://settings_menu.gd").new())
     add_child(preload("res://build_label.gd").new())

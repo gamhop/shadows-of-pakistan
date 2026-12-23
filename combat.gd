@@ -22,6 +22,7 @@ var w_damage := DAMAGE
 var w_rate := FIRE_RATE
 var w_mag := MAG_SIZE
 var reload_left := 0.0
+var empty_left := 0.0  # khaali click, phir reload
 var cooldown := 0.0
 var fire_touch := -1
 var kills := 0
@@ -100,6 +101,7 @@ func set_weapon(dmg: float, rate: float, mag: int) -> void:
     w_mag = mag
     ammo = mag
     reload_left = 0.0
+    empty_left = 0.0
 
 
 func flash() -> void:
@@ -188,17 +190,25 @@ func _physics_process(delta: float) -> void:
     if get_tree().paused:
         return
     cooldown = maxf(cooldown - delta, 0.0)
-    if reload_left > 0.0:
+    if empty_left > 0.0:
+        empty_left -= delta
+        if empty_left <= 0.0:
+            reload_left = RELOAD_TIME
+            snd_click.play()
+    elif reload_left > 0.0:
         reload_left -= delta
         if reload_left <= 0.0:
             ammo = w_mag
             snd_click.play()
     elif fire_touch != -1 and cooldown <= 0.0:
+        var rifle := get_tree().get_first_node_in_group("gun")
+        if rifle and rifle.get("model") and not rifle.call("ready_to_fire"):
+            return
         _shoot()
         cooldown = w_rate
         ammo -= 1
         if ammo <= 0:
-            reload_left = RELOAD_TIME
+            empty_left = 0.45
             snd_click.play()
 
 
@@ -252,6 +262,10 @@ func _shoot() -> void:
             snd_wall.play()
             _burst(end, n, Color(0.85, 0.8, 0.65), 6, 3.0)
             _bullet_hole(end, n)
+    var rifle := get_tree().get_first_node_in_group("gun")
+    if rifle and rifle.get("model"):
+        rifle.call("kick", dir)
+        muzzle = rifle.call("muzzle_pos")
     _tracer(muzzle, end)
     _fire_feel(muzzle)
 
