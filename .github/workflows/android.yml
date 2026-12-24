@@ -49,6 +49,12 @@ jobs:
           echo "$KEYSTORE_B64" | base64 -d > /tmp/release.keystore
           mkdir -v -p build/android
           godot --headless --verbose --editor --quit || true
+          JAVA_DIR=$(dirname "$(dirname "$(readlink -f "$(command -v java || command -v jarsigner)")")")
+          test -x "$JAVA_DIR/bin/java" || { echo "Java nahi mila: $JAVA_DIR"; exit 1; }
+          SETTINGS=$(ls ~/.config/godot/editor_settings-4*.tres | head -n 1)
+          sed -i '/^export\/android\/java_sdk_path/d' "$SETTINGS"
+          sed -i "/^\[resource\]/a export/android/java_sdk_path = \"$JAVA_DIR\"" "$SETTINGS"
+          grep -n "export/android/" "$SETTINGS"
           godot --headless --verbose --export-release "Android Release" build/android/shadows-of-pakistan.apk
       - name: Align and sign APK
         env:
