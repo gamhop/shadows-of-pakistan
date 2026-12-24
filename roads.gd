@@ -5,36 +5,42 @@ extends RefCounted
 
 const LANE := 1.8
 
-# har shehar kitne block (x 65 m): Karachi 4 km, baqi 3 km
-const CITY_GRID := [61, 47, 47, 47, 47, 47]
+# har shehar kitne block (x 65 m): 185 block = 12 km
+const CITY_GRID := [185, 185, 185, 185, 185, 185]
 
 # tarteeb cities.gd wali: Karachi, Lahore, Islamabad, Peshawar, Quetta, Multan
 const CITY_POS := [
     Vector3(0, 0, 0),
-    Vector3(8500, 0, -16000),
-    Vector3(3500, 0, -23000),
-    Vector3(-5000, 0, -23000),
-    Vector3(-7500, 0, -7500),
-    Vector3(2500, 0, -10000),
+    Vector3(22000, 0, -33000),
+    Vector3(9000, 0, -47000),
+    Vector3(-12000, 0, -47000),
+    Vector3(-19000, 0, -13000),
+    Vector3(6000, 0, -21000),
 ]
 
 # highways: har ek city ki sadak ke sire se shuru aur khatam hoti hai
 const HIGHWAYS := [
-    [Vector3(32.5, 0, -1990), Vector3(32.5, 0, -2150), Vector3(2532.5, 0, -8300), Vector3(2532.5, 0, -8465)],
-    [Vector3(4035, 0, -9967.5), Vector3(4200, 0, -9967.5), Vector3(8532.5, 0, -14300), Vector3(8532.5, 0, -14465)],
-    [Vector3(8532.5, 0, -17535), Vector3(8532.5, 0, -17700), Vector3(5200, 0, -22967.5), Vector3(5035, 0, -22967.5)],
-    [Vector3(1965, 0, -22967.5), Vector3(1800, 0, -22967.5), Vector3(-3300, 0, -22967.5), Vector3(-3465, 0, -22967.5)],
-    [Vector3(-1990, 0, 32.5), Vector3(-2150, 0, 32.5), Vector3(-7467.5, 0, -5800), Vector3(-7467.5, 0, -5965)],
-    [Vector3(-5965, 0, -7467.5), Vector3(-5800, 0, -7467.5), Vector3(800, 0, -9967.5), Vector3(965, 0, -9967.5)],
+    [Vector3(32.5, 0, -6020), Vector3(32.5, 0, -6150), Vector3(6032.5, 0, -14850), Vector3(6032.5, 0, -14980)],
+    [Vector3(12020, 0, -20967.5), Vector3(12150, 0, -20967.5), Vector3(22032.5, 0, -26850), Vector3(22032.5, 0, -26980)],
+    [Vector3(22032.5, 0, -39020), Vector3(22032.5, 0, -39150), Vector3(15150, 0, -46967.5), Vector3(15020, 0, -46967.5)],
+    [Vector3(2980, 0, -46967.5), Vector3(2850, 0, -46967.5), Vector3(-5850, 0, -46967.5), Vector3(-5980, 0, -46967.5)],
+    [Vector3(-6020, 0, 32.5), Vector3(-6150, 0, 32.5), Vector3(-18967.5, 0, -6850), Vector3(-18967.5, 0, -6980)],
+    [Vector3(-12980, 0, -12967.5), Vector3(-12850, 0, -12967.5), Vector3(-150, 0, -20967.5), Vector3(-20, 0, -20967.5)],
 ]
 
 # pani: pehla Darya-e-Sindh, baqi nehrein aur naale
 const WATERS := [
-    {"w": 60.0, "pts": [Vector3(500, 0, -25500), Vector3(500, 0, -21000), Vector3(1500, 0, -18000), Vector3(-200, 0, -13000), Vector3(-200, 0, -8000), Vector3(2000, 0, -4500), Vector3(-2800, 0, -2500), Vector3(-3000, 0, 2400)]},
-    {"w": 16.0, "pts": [Vector3(5000, 0, -5500), Vector3(-200, 0, -8000), Vector3(-3500, 0, -8200)]},
-    {"w": 14.0, "pts": [Vector3(-200, 0, -13000), Vector3(3500, 0, -13800), Vector3(6800, 0, -13000)]},
-    {"w": 10.0, "pts": [Vector3(1500, 0, -18000), Vector3(6000, 0, -19500), Vector3(10500, 0, -19000)]},
+    {"w": 60.0, "pts": [Vector3(-1000, 0, -56000), Vector3(-1000, 0, -40000), Vector3(-4000, 0, -30000), Vector3(-5000, 0, -23000), Vector3(-3000, 0, -14000), Vector3(3000, 0, -10000), Vector3(-8500, 0, -7000), Vector3(-9000, 0, 6600)]},
+    {"w": 16.0, "pts": [Vector3(3000, 0, -10000), Vector3(12000, 0, -10500), Vector3(18000, 0, -13000)]},
+    {"w": 14.0, "pts": [Vector3(-4000, 0, -30000), Vector3(8000, 0, -34000), Vector3(15000, 0, -33500)]},
+    {"w": 10.0, "pts": [Vector3(-1000, 0, -40000), Vector3(12000, 0, -39800), Vector3(29000, 0, -41000)]},
 ]
+
+
+# bohat door jane par game dunya ko khiska kar khilari ke qareeb rakhti hai (warna sab kaanpta hai)
+# asal naqshe ki jagah = screen wali jagah + offset
+static func offset() -> Vector3:
+    return Engine.get_meta("world_offset", Vector3.ZERO)
 
 
 static func half(i: int) -> float:

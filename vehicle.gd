@@ -224,8 +224,12 @@ func _grid_turns() -> bool:
         # agle chaurahe par kya karna hai (seedha, ya mur jana)
         var best := 999.0
         var next_l := INF
-        for l in lines:
-            var lf: float = l
+        # sadkein barabar faasle par hain: sirf qareeb wali chaar dekho
+        var k0 := 0
+        if lines.size() > 1:
+            k0 = int(floorf((a - float(lines[0])) / (float(lines[1]) - float(lines[0]))))
+        for k in range(maxi(k0 - 1, 0), mini(k0 + 3, lines.size())):
+            var lf: float = lines[k]
             if lf == done_line:
                 continue
             var ahead := (lf - a) * da
@@ -319,7 +323,7 @@ func _ai(delta: float) -> void:
 
 # highway par chalna: thora aage ke nuqte ki taraf; sire par wapas
 func _follow_path() -> Vector3:
-    path_s = Roads.project(path, global_position, path_s)
+    path_s = Roads.project(path, global_position + Roads.offset(), path_s)
     var total := Roads.length(path)
     if (path_sgn > 0.0 and path_s > total - 6.0) or (path_sgn < 0.0 and path_s < 6.0):
         path_sgn = -path_sgn
@@ -327,7 +331,7 @@ func _follow_path() -> Vector3:
     var point: Vector3 = info[0]
     var dir: Vector3 = info[1] * path_sgn
     ai_dir = dir
-    return point + Vector3.UP.cross(dir) * LANE
+    return point - Roads.offset() + Vector3.UP.cross(dir) * LANE
 
 
 # ------------------------------------------------------------ driver (chalane wala)

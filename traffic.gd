@@ -31,6 +31,7 @@ var pitch := 65.0
 var cell_done: Dictionary = {}
 var city_lines: Array = []
 var slice := 0
+var prune_t := 0.0
 
 
 func _ready() -> void:
@@ -67,7 +68,7 @@ func _ensure_cells() -> void:
     if player == null:
         return
     var all: Array = Cities.get_all()
-    var here := player.global_position
+    var here := player.global_position + Roads.offset()
     for ci in Roads.CITY_POS.size():
         var p: Vector3 = Roads.CITY_POS[ci]
         var half := Roads.half(ci)
@@ -88,8 +89,23 @@ func _ensure_cells() -> void:
                 var n := int(CELL_CARS * float(all[ci].get("traffic", 1.0)) * area.get_area() / (CELL * CELL))
                 for i in n:
                     var c := _city_record(ci, area)
+                    c["key"] = key
                     _remember_spot(c)
                     cars.append(c)
+
+
+# bohat door (3 km+) ke khano ki gaariyan bhool jao, wapas aane par dobara banti hain
+func _prune(here: Vector3) -> void:
+    var drop: Dictionary = {}
+    for key in cell_done.keys():
+        var p: Vector3 = Roads.CITY_POS[key.x]
+        var centre := Vector2(p.x + (key.y + 0.5) * CELL, p.z + (key.z + 0.5) * CELL)
+        if centre.distance_to(Vector2(here.x, here.z)) > 3000.0:
+            drop[key] = true
+            cell_done.erase(key)
+    if drop.is_empty():
+        return
+    cars = cars.filter(func(c): return c["node"] != null or not drop.has(c.get("key")))
 
 
 func _remember_spot(c: Dictionary) -> void:
@@ -145,7 +161,11 @@ func _highway_record(hi: int) -> Dictionary:
 
 
 func _replacement(c: Dictionary) -> Dictionary:
-    return _highway_record(c["hw"]) if c.has("hw") else _city_record(c["city"], c["area"])
+    if c.has("hw"):
+        return _highway_record(c["hw"])
+    var n := _city_record(c["city"], c["area"])
+    n["key"] = c.get("key")
+    return n
 
 
 # [jagah, rukh]
@@ -211,7 +231,11 @@ func _process(delta: float) -> void:
     var player := main_node.get("player") as Node3D
     if player == null:
         return
-    var here := player.global_position
+    var here := player.global_position + Roads.offset()
+    prune_t += step
+    if prune_t > 10.0:
+        prune_t = 0.0
+        _prune(here)
     slice = (slice + 1) % SLICES
     for i in range(slice, cars.size(), SLICES):
         var c: Dictionary = cars[i]
@@ -227,7 +251,8 @@ func _sync(budget: int, first: bool) -> void:
     var player := main_node.get("player") as Node3D
     if player == null:
         return
-    var origin := player.global_position
+    var off := Roads.offset()
+    var origin := player.global_position + off
     var cam := get_viewport().get_camera_3d()
     var real := 0
 
@@ -245,7 +270,7 @@ func _sync(budget: int, first: bool) -> void:
             cars[i] = _replacement(c)
             _remember_spot(cars[i])
             continue
-        var p := v.global_position
+        var p := v.global_position + off
         var out := FRONT_OUT if _in_front(cam, p) else BACK_OUT
         if Vector2(p.x - origin.x, p.z - origin.z).length() > out:
             if c.has("hw"):
@@ -268,7 +293,7 @@ func _sync(budget: int, first: bool) -> void:
     var taken: Array = []
     for n in get_tree().get_nodes_in_group("vehicles"):
         if not n.is_queued_for_deletion():
-            taken.append((n as Node3D).global_position)
+            taken.append((n as Node3D).global_position + off)
     var waiting: Array = []
     for c in cars:
         if c["node"] != null or absf(c["wx"] - origin.x) > 200.0 or absf(c["wz"] - origin.z) > 200.0:
@@ -287,7 +312,7 @@ func _sync(budget: int, first: bool) -> void:
         var pos: Vector3 = item[2]
         if first and d < 30.0:
             continue
-        if not first and d < NO_POP and (cam == null or not cam.is_position_behind(pos)):
+        if not first and d < NO_POP and (cam == null or not cam.is_position_behind(pos - off)):
             continue
         var empty := true
         for t in taken:
@@ -296,7 +321,7 @@ func _sync(budget: int, first: bool) -> void:
                 break
         if not empty:
             continue
-        var v := _make_real(c, pos, item[3])
+        var v := _make_real(c, pos, item[3])   # factory ke andar asal naqshe wali jagah
         if v == null:
             continue
         c["node"] = v
@@ -309,7 +334,7 @@ func _sync(budget: int, first: bool) -> void:
 func _in_front(cam: Camera3D, pos: Vector3) -> bool:
     if cam == null:
         return true
-    var to := pos - cam.global_position
+    var to := pos - Roads.offset() - cam.global_position
     to.y = 0.0
     var fwd := -cam.global_transform.basis.z
     fwd.y = 0.0
@@ -341,6 +366,6 @@ func _make_real(c: Dictionary, pos: Vector3, dir: Vector3) -> Node3D:
         v.set("path_sgn", c["sgn"])
         v.call("start_ai", dir, 0.0, [], c["cruise"], 0.0)
     else:
-        v.set("grid_origin", Roads.CITY_POS[c["city"]])
+        v.set("grid_origin", Roads.CITY_POS[c["city"]] - Roads.offset())
         v.call("start_ai", dir, c["road"], city_lines[c["city"]], c["cruise"], Roads.half(c["city"]))
     return v

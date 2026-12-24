@@ -184,7 +184,7 @@ var rng := RandomNumberGenerator.new()
 var building_shader: Shader
 var black_mat: StandardMaterial3D
 var mat_cache: Dictionary = {}
-var grid := 61              # shehar kitne block chora (taaq); world har shehar ka set karta hai
+var grid := 185             # shehar kitne block chora (taaq); world har shehar ka set karta hai
 var city_id := 0
 var floor_lo := 2
 var floor_hi := 5

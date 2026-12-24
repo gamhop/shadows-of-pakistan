@@ -1,9 +1,9 @@
 extends RefCounted
 
-# Shehar ke ilaqe: har ilaqa 13x13 block (845 m), apne naam aur andaaz ke saath.
+# Shehar ke ilaqe: har ilaqa 37x37 block (2.4 km), apne naam aur andaaz ke saath.
 # Naam sirf pehchan ke liye hain, asal naqshe wali jagah par nahi.
 
-const SIZE := 13.0
+const SIZE := 37.0
 enum { BAZAAR, TOWERS, HOUSES, INDUSTRY, MIXED, GARDENS }
 const LABEL := ["Bazaar", "Unchi imaratein", "Rihaishi mohalla", "Sanati ilaqa", "Shehri ilaqa", "Baghat"]
 

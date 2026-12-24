@@ -9,10 +9,12 @@ const Districts := preload("res://districts.gd")
 
 const CELL := 200.0
 const VIEW := 2
-const SEA_Z := 2300.0
-const MIN_X := -10000.0
-const MAX_X := 11000.0
-const MIN_Z := -25500.0
+const SEA_Z := 6600.0
+const MIN_X := -27000.0
+const MAX_X := 30000.0
+const MIN_Z := -56000.0
+const REBASE_AT := 2100.0
+const REBASE_STEP := 4000.0
 
 var city_script: Script
 var cfgs: Array = []
@@ -29,6 +31,7 @@ var meshes: Dictionary = {}
 
 
 func _ready() -> void:
+    Engine.set_meta("world_offset", Vector3.ZERO)
     cfgs = Cities.get_all()
     road_mat = _mat(Color(0.13, 0.13, 0.14))
     water_mat = _mat(Color(0.12, 0.34, 0.5))
@@ -68,12 +71,44 @@ func _process(delta: float) -> void:
     if tick_t < 0.1:
         return
     tick_t = 0.0
+    _rebase()
     var cam := get_viewport().get_camera_3d()
     if cam == null:
         return
-    var pos := cam.global_position
+    var pos := to_local(cam.global_position)    # asal naqshe wali jagah
     _stream_cells(pos)
     _update_place(pos)
+
+
+# khilari markaz se door ho jaye to poori dunya ko wapas qareeb le aao
+func _rebase() -> void:
+    var main := get_tree().current_scene
+    var player := main.get("player") as Node3D
+    if player == null:
+        return
+    var p := player.global_position
+    if absf(p.x) < REBASE_AT and absf(p.z) < REBASE_AT:
+        return
+    var real := p + Roads.offset()
+    var target := Vector3(roundf(real.x / REBASE_STEP) * REBASE_STEP, 0.0, roundf(real.z / REBASE_STEP) * REBASE_STEP)
+    var d := target - Roads.offset()
+    if d == Vector3.ZERO:
+        return
+    Engine.set_meta("world_offset", target)
+    for ch in main.get_children():
+        if ch is Node3D:
+            ch.position -= d
+    # jo cheezein apni jagah yaad rakhti hain
+    for v in get_tree().get_nodes_in_group("vehicles"):
+        v.set("grid_origin", v.get("grid_origin") - d)
+    var combat = main.get("combat")
+    if combat:
+        var holder = combat.get("holder")
+        if holder and is_instance_valid(holder):
+            for e in holder.get_children():
+                if e.get("home") != null:
+                    e.set("home", e.get("home") - d)
+                    e.set("wander_target", e.get("wander_target") - d)
 
 
 # ------------------------------------------------------------ shehar
@@ -102,13 +137,13 @@ func _nearest_city(pos: Vector3) -> int:
 
 
 func _area(x: float, z: float) -> String:
-    if z < -20000.0:
+    if z < -40000.0:
         return "Shumali pahar"
-    if x < -3500.0:
+    if x < -10000.0:
         return "Balochistan"
-    if z < -9000.0 and x > 0.0:
+    if z < -20000.0 and x > -2000.0:
         return "Punjab ke khet"
-    if z < -2000.0:
+    if z < -6500.0:
         return "Sindh ka registan"
     return "Sahil"
 
@@ -158,7 +193,7 @@ func _box_mesh(size: Vector3, mat: Material) -> BoxMesh:
 func _box(parent: Node3D, pos: Vector3, size: Vector3, mat: Material, yaw: float = 0.0) -> void:
     var mi := MeshInstance3D.new()
     mi.mesh = _box_mesh(size, mat)
-    mi.position = pos
+    mi.position = pos - parent.position
     mi.rotation.y = yaw
     mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     parent.add_child(mi)
@@ -166,7 +201,7 @@ func _box(parent: Node3D, pos: Vector3, size: Vector3, mat: Material, yaw: float
 
 func _solid(parent: Node3D, pos: Vector3, size: Vector3, yaw: float = 0.0) -> void:
     var body := StaticBody3D.new()
-    body.position = pos
+    body.position = pos - parent.position
     body.rotation.y = yaw
     var cs := CollisionShape3D.new()
     var bs := BoxShape3D.new()
@@ -184,7 +219,9 @@ func _many(parent: Node3D, mesh: Mesh, list: Array) -> void:
     mm.mesh = mesh
     mm.instance_count = list.size()
     for k in list.size():
-        mm.set_instance_transform(k, list[k])
+        var t: Transform3D = list[k]
+        t.origin -= parent.position
+        mm.set_instance_transform(k, t)
     var mi := MultiMeshInstance3D.new()
     mi.multimesh = mm
     mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -256,6 +293,7 @@ func _build_cell(key: Vector2i) -> Node3D:
     add_child(root)
     var r := Rect2(key.x * CELL, key.y * CELL, CELL, CELL)
     var mid := Vector3(r.position.x + CELL / 2.0, 0.0, r.position.y + CELL / 2.0)
+    root.position = mid
     var rng := RandomNumberGenerator.new()
     rng.seed = hash(key)
     _waters(root, r)
@@ -313,7 +351,7 @@ func _end_sign(root: Node3D, r: Rect2, i: int, s: float, forward: bool) -> void:
     l.text = "%s  %.0f KM" % [str(cfgs[dest]["name"]).to_upper(), km]
     l.font_size = 72
     l.pixel_size = 0.01
-    l.position = pos + Vector3(0, 3.6, 0) - dir * 0.15
+    l.position = pos + Vector3(0, 3.6, 0) - dir * 0.15 - root.position
     l.rotation.y = yaw
     l.visibility_range_end = 100.0
     root.add_child(l)
@@ -469,7 +507,7 @@ func _hill(root: Node3D, pos: Vector3, radius: float, height: float, green: bool
     cm.material = _mat(Color(0.3, 0.4, 0.3) if green else Color(0.45, 0.38, 0.3))
     var mi := MeshInstance3D.new()
     mi.mesh = cm
-    mi.position = pos + Vector3(0, height / 2.0 - 0.5, 0)
+    mi.position = pos + Vector3(0, height / 2.0 - 0.5, 0) - root.position
     mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     root.add_child(mi)
     _solid(root, pos + Vector3(0, 5.0, 0), Vector3(radius * 1.2, 10.0, radius * 1.2))
