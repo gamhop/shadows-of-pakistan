@@ -10,7 +10,7 @@ const SHOT_RANGE := 70.0
 const HEAD_MULT := 2.5
 const HEAD_MIN_Y := 1.5
 const MAX_HOLES := 24
-const AIM_Y := 0.2  # ooper dekhte hue crosshair ki jagah
+const AIM_Y := 0.38  # ooper dekhte hue crosshair ki jagah
 const HEAD_GAP := 0.06  # sar aur crosshair ka fasla (chhota = sar ke qareeb)
 const FEET_PITCH := -0.7   # itna neeche dekhne par paon-assist chalu
 const FEET_RADIUS := 2.0   # paon se itni doori tak ka dushman lagta hai
