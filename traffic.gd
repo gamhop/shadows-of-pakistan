@@ -18,39 +18,85 @@ const NO_POP := 45.0       # is se qareeb aur saamne nayi gaari achanak na bane
 const MAX_REAL := 24       # ek waqt mein itni asli gaariyan (FPS ke liye)
 const HW_GAP := 170.0      # highway par ausatan har itne meter par ek gaari
 const TICK := 0.2
+const CELL := 500.0         # shehar 500 m ke khano mein; khana pehli baar qareeb aane par bharta hai
+const CELL_CARS := 70.0     # ek khane mein chalti gaariyan (x shehar ka traffic)
+const SLICES := 5           # door ki gaariyan baari baari aage barhti hain
 
 var main_node: Node
 var city_node: Node = null
-var road_lines: Array = []
-var bound := 105.0
 var cars: Array = []
 var rng := RandomNumberGenerator.new()
 var tick_t := 0.0
+var pitch := 65.0
+var cell_done: Dictionary = {}
+var city_lines: Array = []
+var slice := 0
 
 
 func _ready() -> void:
     main_node = get_parent()
 
 
-func respawn(city: Node, lines: Array, seed_v: int) -> void:
+func respawn(city: Node, _lines: Array, seed_v: int) -> void:
     cars.clear()
+    cell_done.clear()
     city_node = city
-    road_lines = lines
-    if city == null or lines.size() < 2:
+    if city == null:
         return
     rng.seed = seed_v
     var consts: Dictionary = city.get_script().get_script_constant_map()
-    if consts.has("HALF"):
-        bound = float(consts["HALF"])
-    var all: Array = Cities.get_all()
-    for ci in all.size():
-        var total := int(clampf(70.0 * float(all[ci].get("traffic", 1.0)), 30.0, 100.0))
-        for i in total:
-            cars.append(_city_record(ci))
+    pitch = float(consts["PITCH"])
+    city_lines = []
+    for g in Roads.CITY_GRID:
+        var list: Array = []
+        for k in int(g) + 1:
+            list.append((k - g / 2.0) * pitch)
+        city_lines.append(list)
     for hi in Roads.HIGHWAYS.size():
         for i in int(Roads.length(hi) / HW_GAP):
-            cars.append(_highway_record(hi))
+            var c := _highway_record(hi)
+            _remember_spot(c)
+            cars.append(c)
+    _ensure_cells()
     _sync(MAX_REAL, true)
+
+
+# shehar ka koi khana pehli baar qareeb aaye to us ki gaariyan banti hain, phir yaad rehti hain
+func _ensure_cells() -> void:
+    var player := main_node.get("player") as Node3D
+    if player == null:
+        return
+    var all: Array = Cities.get_all()
+    var here := player.global_position
+    for ci in Roads.CITY_POS.size():
+        var p: Vector3 = Roads.CITY_POS[ci]
+        var half := Roads.half(ci)
+        var lx := here.x - p.x
+        var lz := here.z - p.z
+        if absf(lx) > half + 400.0 or absf(lz) > half + 400.0:
+            continue
+        for kx in range(int(floorf((lx - 350.0) / CELL)), int(floorf((lx + 350.0) / CELL)) + 1):
+            for kz in range(int(floorf((lz - 350.0) / CELL)), int(floorf((lz + 350.0) / CELL)) + 1):
+                var key := Vector3i(ci, kx, kz)
+                if cell_done.has(key):
+                    continue
+                cell_done[key] = true
+                # khane ka shehar ke andar wala hissa
+                var area := Rect2(kx * CELL, kz * CELL, CELL, CELL).intersection(Rect2(-half + 7.0, -half + 7.0, half * 2.0 - 14.0, half * 2.0 - 14.0))
+                if area.size.x < pitch or area.size.y < pitch:
+                    continue
+                var n := int(CELL_CARS * float(all[ci].get("traffic", 1.0)) * area.get_area() / (CELL * CELL))
+                for i in n:
+                    var c := _city_record(ci, area)
+                    _remember_spot(c)
+                    cars.append(c)
+
+
+func _remember_spot(c: Dictionary) -> void:
+    var info := _place_of(c)
+    var p: Vector3 = info[0]
+    c["wx"] = p.x
+    c["wz"] = p.z
 
 
 func _kind() -> Dictionary:
@@ -69,13 +115,22 @@ func _kind() -> Dictionary:
     return {"kind": kind, "cruise": cruise, "look": rng.randi(), "node": null}
 
 
-func _city_record(ci: int) -> Dictionary:
+func _city_record(ci: int, area: Rect2) -> Dictionary:
     var c := _kind()
     var axis_z := rng.randf() < 0.5
     var sgn := 1.0 if rng.randf() < 0.5 else -1.0
+    var first: float = city_lines[ci][0]
+    var lo := area.position.x if axis_z else area.position.y
+    var span := area.size.x if axis_z else area.size.y
+    var k0 := int(ceilf((lo - first) / pitch))
+    var k1 := int(floorf((lo + span - first) / pitch))
     c["city"] = ci
-    c["road"] = float(road_lines[rng.randi() % road_lines.size()])
-    c["along"] = rng.randf_range(-bound + 20.0, bound - 20.0)
+    c["area"] = area
+    c["road"] = first + rng.randi_range(k0, maxi(k0, k1)) * pitch
+    var a0 := area.position.y if axis_z else area.position.x
+    var a1 := area.end.y if axis_z else area.end.x
+    var limit := Roads.half(ci) - 20.0
+    c["along"] = clampf(rng.randf_range(a0, a1), -limit, limit)
     c["dir"] = Vector3(0, 0, sgn) if axis_z else Vector3(sgn, 0, 0)
     return c
 
@@ -90,7 +145,7 @@ func _highway_record(hi: int) -> Dictionary:
 
 
 func _replacement(c: Dictionary) -> Dictionary:
-    return _highway_record(c["hw"]) if c.has("hw") else _city_record(c["city"])
+    return _highway_record(c["hw"]) if c.has("hw") else _city_record(c["city"], c["area"])
 
 
 # [jagah, rukh]
@@ -124,23 +179,24 @@ func _advance(c: Dictionary, delta: float) -> void:
     var da := dir.z if is_z else dir.x
     var a: float = c["along"]
     var b := a + da * float(c["cruise"]) * delta
-    if b * da > bound - 14.0:
+    var half := Roads.half(c["city"])
+    if b * da > half - 14.0:
         c["dir"] = -dir
         return
     c["along"] = b
-    for l in road_lines:
-        var lf: float = l
-        if (lf - a) * da > 0.0 and (lf - b) * da <= 0.0:
-            var r := rng.randf()
-            if r < 0.4:
-                var turn := Vector3.UP.cross(dir)
-                if r >= 0.2:
-                    turn = -turn
-                var old_road: float = c["road"]
-                c["dir"] = turn
-                c["road"] = lf
-                c["along"] = old_road
-            return
+    var first: float = city_lines[c["city"]][0]
+    var ka := int(floorf((a - first) / pitch))
+    var kb := int(floorf((b - first) / pitch))
+    if ka != kb:
+        var r := rng.randf()
+        if r < 0.4:
+            var turn := Vector3.UP.cross(dir)
+            if r >= 0.2:
+                turn = -turn
+            var old_road: float = c["road"]
+            c["dir"] = turn
+            c["road"] = first + maxi(ka, kb) * pitch
+            c["along"] = old_road
 
 
 func _process(delta: float) -> void:
@@ -151,9 +207,19 @@ func _process(delta: float) -> void:
         return
     var step := minf(tick_t, 0.5)
     tick_t = 0.0
-    for c in cars:
-        if c["node"] == null:
-            _advance(c, step)
+    _ensure_cells()
+    var player := main_node.get("player") as Node3D
+    if player == null:
+        return
+    var here := player.global_position
+    slice = (slice + 1) % SLICES
+    for i in range(slice, cars.size(), SLICES):
+        var c: Dictionary = cars[i]
+        # shehar ki door wali gaariyan wahin ruki yaad rehti hain
+        if c["node"] != null or (c.has("city") and (absf(c["wx"] - here.x) > 700.0 or absf(c["wz"] - here.z) > 700.0)):
+            continue
+        _advance(c, step * SLICES)
+        _remember_spot(c)
     _sync(3, false)
 
 
@@ -172,10 +238,12 @@ func _sync(budget: int, first: bool) -> void:
             continue
         if not is_instance_valid(c["node"]):
             cars[i] = _replacement(c)
+            _remember_spot(cars[i])
             continue
         var v: Node3D = c["node"]
         if v.get("mode") != VehicleScript.Mode.AI:
             cars[i] = _replacement(c)
+            _remember_spot(cars[i])
             continue
         var p := v.global_position
         var out := FRONT_OUT if _in_front(cam, p) else BACK_OUT
@@ -190,6 +258,8 @@ func _sync(budget: int, first: bool) -> void:
                 c["road"] = v.get("road")
                 c["along"] = local.z if absf(dir.z) > 0.5 else local.x
             c["node"] = null
+            c["wx"] = p.x
+            c["wz"] = p.z
             v.queue_free()
         else:
             real += 1
@@ -201,12 +271,8 @@ func _sync(budget: int, first: bool) -> void:
             taken.append((n as Node3D).global_position)
     var waiting: Array = []
     for c in cars:
-        if c["node"] != null:
+        if c["node"] != null or absf(c["wx"] - origin.x) > 200.0 or absf(c["wz"] - origin.z) > 200.0:
             continue
-        if not c.has("hw"):
-            var cp: Vector3 = Roads.CITY_POS[c["city"]]
-            if absf(cp.x - origin.x) > 400.0 or absf(cp.z - origin.z) > 400.0:
-                continue
         var info := _place_of(c)
         var wp: Vector3 = info[0]
         var wd := Vector2(wp.x - origin.x, wp.z - origin.z).length()
@@ -273,8 +339,8 @@ func _make_real(c: Dictionary, pos: Vector3, dir: Vector3) -> Node3D:
         v.set("path", c["hw"])
         v.set("path_s", c["s"])
         v.set("path_sgn", c["sgn"])
-        v.call("start_ai", dir, 0.0, [], c["cruise"], bound)
+        v.call("start_ai", dir, 0.0, [], c["cruise"], 0.0)
     else:
         v.set("grid_origin", Roads.CITY_POS[c["city"]])
-        v.call("start_ai", dir, c["road"], road_lines, c["cruise"], bound)
+        v.call("start_ai", dir, c["road"], city_lines[c["city"]], c["cruise"], Roads.half(c["city"]))
     return v

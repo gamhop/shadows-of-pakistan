@@ -5,20 +5,17 @@ extends Node3D
 
 const Roads := preload("res://roads.gd")
 const Cities := preload("res://cities.gd")
+const Districts := preload("res://districts.gd")
 
 const CELL := 200.0
 const VIEW := 2
-const CITY_IN := 650.0
-const CITY_OUT := 850.0
-const CITY_HALF := 200.0
-const SEA_Z := 400.0
-const MIN_X := -7500.0
-const MAX_X := 8000.0
-const MIN_Z := -23200.0
+const SEA_Z := 2300.0
+const MIN_X := -10000.0
+const MAX_X := 11000.0
+const MIN_Z := -25500.0
 
 var city_script: Script
 var cfgs: Array = []
-var cities: Dictionary = {}
 var cells: Dictionary = {}
 var tick_t := 0.0
 var region := -1
@@ -56,11 +53,12 @@ func _ready() -> void:
     place.mouse_filter = Control.MOUSE_FILTER_IGNORE
     layer.add_child(place)
     place.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-    place.offset_left = -760.0
+    place.offset_left = -1100.0
     place.offset_right = -40.0
     place.offset_top = 260.0
     place.offset_bottom = 340.0
-    _load_city(0)
+    for i in cfgs.size():
+        _load_city(i)
     for i in 25:
         _stream_cells(Vector3.ZERO)
 
@@ -75,34 +73,20 @@ func _process(delta: float) -> void:
         return
     var pos := cam.global_position
     _stream_cells(pos)
-    _stream_cities(pos)
     _update_place(pos)
 
 
 # ------------------------------------------------------------ shehar
+# har shehar ka ek node; us ke block sirf qareeb aane par bante hain
 func _load_city(i: int) -> void:
     var cfg: Dictionary = cfgs[i].duplicate()
     cfg.erase("world")
-    cfg["open"] = true
+    cfg["grid"] = Roads.CITY_GRID[i]
+    cfg["city_id"] = i
     var c: Node3D = city_script.new()
     c.set("cfg", cfg)
     c.position = Roads.CITY_POS[i]
-    c.set_meta("streamed", true)
     add_child(c)
-    cities[i] = c
-
-
-func _stream_cities(pos: Vector3) -> void:
-    for i in cfgs.size():
-        var p: Vector3 = Roads.CITY_POS[i]
-        var d := Vector2(pos.x - p.x, pos.z - p.z).length()
-        if cities.has(i):
-            if d > CITY_OUT:
-                cities[i].queue_free()
-                cities.erase(i)
-        elif d < CITY_IN:
-            _load_city(i)
-            return
 
 
 func _nearest_city(pos: Vector3) -> int:
@@ -118,13 +102,13 @@ func _nearest_city(pos: Vector3) -> int:
 
 
 func _area(x: float, z: float) -> String:
-    if z < -18500.0:
+    if z < -20000.0:
         return "Shumali pahar"
-    if x < -2200.0:
+    if x < -3500.0:
         return "Balochistan"
-    if z < -9500.0 and x > 900.0:
+    if z < -9000.0 and x > 0.0:
         return "Punjab ke khet"
-    if z < -1200.0:
+    if z < -2000.0:
         return "Sindh ka registan"
     return "Sahil"
 
@@ -133,8 +117,9 @@ func _update_place(pos: Vector3) -> void:
     var i := _nearest_city(pos)
     var p: Vector3 = Roads.CITY_POS[i]
     var cname := str(cfgs[i]["name"])
-    if absf(pos.x - p.x) < CITY_HALF and absf(pos.z - p.z) < CITY_HALF:
-        place.text = cname.to_upper()
+    if absf(pos.x - p.x) < Roads.half(i) and absf(pos.z - p.z) < Roads.half(i):
+        var z := Districts.zone(int(floorf((pos.x - p.x) / 65.0 + 0.5)), int(floorf((pos.z - p.z) / 65.0 + 0.5)))
+        place.text = "%s  |  %s" % [cname.to_upper(), Districts.title(i, z)]
     else:
         var km := Vector2(pos.x - p.x, pos.z - p.z).length() / 1000.0
         place.text = "%s  |  %s %.1f km" % [_area(pos.x, pos.z), cname, km]
@@ -233,8 +218,9 @@ func _dist_seg(x: float, z: float, a: Vector3, b: Vector3) -> float:
 
 # sadak, pani ya shehar ke upar kuch na lage
 func _blocked(x: float, z: float, margin: float) -> bool:
-    for p in Roads.CITY_POS:
-        if absf(x - p.x) < CITY_HALF + margin and absf(z - p.z) < CITY_HALF + margin:
+    for i in Roads.CITY_POS.size():
+        var p: Vector3 = Roads.CITY_POS[i]
+        if absf(x - p.x) < Roads.half(i) + margin and absf(z - p.z) < Roads.half(i) + margin:
             return true
     for h in Roads.HIGHWAYS:
         for k in range(h.size() - 1):

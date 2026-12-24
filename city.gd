@@ -1,12 +1,13 @@
 extends Node3D
 
-# Grid city: GRID x GRID blocks (GRID taaq/odd rakhein), beech wala block plaza hai.
+# Grid city: grid x grid blocks (grid taaq/odd rakhein), beech wala block plaza hai.
 const BLOCK := 50.0
 const DEPTH := 10.0
 const ROAD_W := 15.0
 const PITCH := 65.0
-const GRID := 5
-const HALF := GRID * PITCH / 2.0 + 7.5
+const LOAD_R := 2           # aap ke gird itne block bante hain
+const KEEP_R := 3
+const Districts := preload("res://districts.gd")
 
 const PedScript := preload("res://ped.gd")
 const WorldScript := preload("res://world.gd")
@@ -183,38 +184,262 @@ var rng := RandomNumberGenerator.new()
 var building_shader: Shader
 var black_mat: StandardMaterial3D
 var mat_cache: Dictionary = {}
+var grid := 61              # shehar kitne block chora (taaq); world har shehar ka set karta hai
+var city_id := 0
+var floor_lo := 2
+var floor_hi := 5
+var blocks: Dictionary = {}
+var tick_t := 0.0
 var shops: Array = []
 var palette: Array = []
 
 
 func _ready() -> void:
+    # 1) ek block: apni cheezein bana kar bas
+    if cfg.has("block"):
+        set_process(false)
+        _build_block(cfg["block"])
+        _limit_far(self)
+        return
     rng.seed = int(cfg["seed"])
+    grid = int(cfg.get("grid", grid))
+    city_id = int(cfg.get("city_id", 0))
     shops = cfg["shops"]
     palette = cfg["colors"]
     building_shader = Shader.new()
     building_shader.code = SHADER
     black_mat = _mat(Color(0.05, 0.05, 0.05))
-    for k in GRID + 1:
-        lines.append((k - GRID / 2.0) * PITCH)
+    for k in grid + 1:
+        lines.append((k - grid / 2.0) * PITCH)
     if bool(cfg.get("world", false)):
-        # ye node khud shehar nahi banata: poora mulk banata hai aur gaariyan yahin banti hain
+        # 2) ye node khud shehar nahi banata: poora mulk banata hai aur gaariyan yahin banti hain
+        set_process(false)
         var world: Node3D = WorldScript.new()
         world.set("city_script", get_script())
         add_child(world)
+        # missions, dushman aur saman Karachi ke markaz mein hi rahen
+        var centre := (grid - 1) / 2
+        lines = lines.slice(centre - 2, centre + 4)
         return
-    _build_roads()
-    _build_blocks()
-    if not bool(cfg.get("open", false)):
-        _build_border_walls()
-    _build_poles_and_cables()
-    _build_trees()
-    _build_vehicles()
-    _build_trash()
-    _build_pedestrians()
-    if cfg["mountains"] and not bool(cfg.get("open", false)):
-        _build_mountains()
-    _build_carts()
-    _limit_far(self)
+    # 3) poora shehar: block aap ke qareeb aane par bante hain
+    _stream(to_local(Vector3.ZERO), 100)
+
+
+func _process(delta: float) -> void:
+    tick_t += delta
+    if tick_t < 0.05:
+        return
+    tick_t = 0.0
+    var cam := get_viewport().get_camera_3d()
+    if cam:
+        _stream(to_local(cam.global_position), 1)
+
+
+func _stream(pos: Vector3, budget: int) -> void:
+    var centre := (grid - 1) / 2
+    var ci := int(floorf(pos.x / PITCH + 0.5)) + centre
+    var cj := int(floorf(pos.z / PITCH + 0.5)) + centre
+    for key in blocks.keys():
+        if absi(key.x - ci) > KEEP_R or absi(key.y - cj) > KEEP_R:
+            blocks[key].queue_free()
+            blocks.erase(key)
+    for ring in LOAD_R + 1:
+        for di in range(-ring, ring + 1):
+            for dj in range(-ring, ring + 1):
+                var key := Vector2i(ci + di, cj + dj)
+                if key.x < 0 or key.x >= grid or key.y < 0 or key.y >= grid or blocks.has(key):
+                    continue
+                blocks[key] = _new_block(key)
+                budget -= 1
+                if budget <= 0:
+                    return    # ek baar mein ek block, taake jhatka na lage
+
+
+func _new_block(key: Vector2i) -> Node3D:
+    var b: Node3D = get_script().new()
+    var c := cfg.duplicate()
+    c["block"] = key
+    b.set("cfg", c)
+    # materials aur textures sab block mil kar istemal karte hain
+    b.set("mat_cache", mat_cache)
+    b.set("tex_cache", tex_cache)
+    b.set("building_shader", building_shader)
+    b.set("black_mat", black_mat)
+    b.set("shops", shops)
+    b.set("palette", palette)
+    b.set("lines", lines)
+    b.set("grid", grid)
+    b.set("city_id", city_id)
+    b.set_meta("streamed", true)
+    add_child(b)
+    return b
+
+
+func _build_block(key: Vector2i) -> void:
+    var centre := (grid - 1) / 2
+    var bx := (key.x - centre) * PITCH
+    var bz := (key.y - centre) * PITCH
+    rng.seed = hash(Vector3i(int(cfg["seed"]), key.x, key.y))
+    var walk_mat: Material = _pbr_mat("concrete_1", 0.35, cfg["sidewalk"], 0.3)
+    if walk_mat == null:
+        walk_mat = _shader_mat(TILE_SHADER, cfg["sidewalk"])
+    var platform := Vector3(BLOCK + 5.0, 0.16, BLOCK + 5.0)
+    var kind := Districts.kind(city_id, Districts.zone(key.x - centre, key.y - centre))
+    var park_chance := 0.55 if kind == Districts.GARDENS else 0.05
+    if key.x == centre and key.y == centre:
+        _build_plaza()
+    elif rng.randf() < park_chance:
+        _park(bx, bz, platform)
+    else:
+        _mesh_box(Vector3(bx, 0, bz), platform, walk_mat, null, true)
+        _solid(Vector3(bx, 0, bz), platform)
+        if kind == Districts.INDUSTRY:
+            _industry(bx, bz)
+        else:
+            match kind:
+                Districts.TOWERS:
+                    floor_lo = 6
+                    floor_hi = 11
+                Districts.HOUSES, Districts.GARDENS:
+                    floor_lo = 1
+                    floor_hi = 2
+                Districts.BAZAAR:
+                    floor_lo = 2
+                    floor_hi = 3
+            var edge := BLOCK / 2.0
+            var mid := edge - DEPTH / 2.0
+            _strip(0, bx - edge, BLOCK, bz - mid, -1.0)
+            _strip(0, bx - edge, BLOCK, bz + mid, 1.0)
+            _strip(1, bz - edge + DEPTH, BLOCK - 2.0 * DEPTH, bx - mid, -1.0)
+            _strip(1, bz - edge + DEPTH, BLOCK - 2.0 * DEPTH, bx + mid, 1.0)
+        if kind == Districts.BAZAAR:
+            for n in 2:
+                _cart(bx - 30.0 + 2.6, bz + rng.randf_range(-20.0, 20.0), 0.0)
+    # har block apni baayen aur ooper wali sadak banata hai (kinare wale baqi bhi)
+    var half := PITCH / 2.0
+    _road(true, bx - half, bz)
+    _road(false, bz - half, bx)
+    if key.x == grid - 1:
+        _road(true, bx + half, bz)
+    if key.y == grid - 1:
+        _road(false, bz + half, bx)
+    _street(bx, bz)
+
+
+# sadak ka ek tukra; along_z: x = line par, z ke rukh
+func _road(along_z: bool, line: float, mid: float) -> void:
+    var road_mat: Material = _pbr_mat("road_2", 0.25, cfg["road"], 0.35)
+    if road_mat == null:
+        road_mat = _shader_mat(ROAD_SHADER, cfg["road"])
+    var key := "dash_x" if not along_z else "dash_z"
+    if not mat_cache.has(key):
+        var sh := Shader.new()
+        sh.code = DASH_SHADER
+        var dm := ShaderMaterial.new()
+        dm.shader = sh
+        dm.set_shader_parameter("use_x", 0.0 if along_z else 1.0)
+        mat_cache[key] = dm
+    var cable := _mat(Color(0.05, 0.05, 0.05))
+    if along_z:
+        _mesh_box(Vector3(line, 0, mid), Vector3(10, 0.06, PITCH), road_mat, null, true)
+        _mesh_box(Vector3(line, 0.034, mid), Vector3(0.18, 0.01, PITCH), mat_cache[key], null, true)
+    else:
+        _mesh_box(Vector3(mid, 0, line), Vector3(PITCH, 0.06, 10), road_mat, null, true)
+        _mesh_box(Vector3(mid, 0.034, line), Vector3(PITCH, 0.01, 0.18), mat_cache[key], null, true)
+    for o in [-0.8, 0.0, 0.8]:
+        if along_z:
+            _mesh_box(Vector3(line + 5.4 + o, 7.45, mid), Vector3(0.04, 0.04, PITCH), cable, null, true)
+        else:
+            _mesh_box(Vector3(mid, 7.45, line + 5.4 + o), Vector3(PITCH, 0.04, 0.04), cable, null, true)
+
+
+# khambe, darakht, khari gaariyan, kachra, thele aur log
+func _street(bx: float, bz: float) -> void:
+    var lx := bx - PITCH / 2.0
+    var lz := bz - PITCH / 2.0
+    for d in [-15.0, 15.0]:
+        _pole(lx + 5.4, bz + d, false)
+        _pole(bx + d, lz + 5.4, true)
+    for side in [-1.0, 1.0]:
+        if rng.randf() < 0.7:
+            _tree(lx + side * 6.5, bz + rng.randf_range(-8.0, 8.0))
+        if rng.randf() < 0.7:
+            _tree(bx + rng.randf_range(-8.0, 8.0), lz + side * 6.5)
+    var traffic: float = cfg["traffic"]
+    for orient in 2:
+        if rng.randf() < 0.4 * traffic:
+            _parked(orient, lx if orient == 0 else lz, (bz if orient == 0 else bx) + rng.randf_range(-20.0, 20.0))
+    for n in 3:
+        var off := rng.randf_range(5.3, 7.2) * (1.0 if rng.randf() < 0.5 else -1.0)
+        var along := rng.randf_range(-25.0, 25.0)
+        if rng.randf() < 0.5:
+            _trash(lx + off, bz + along)
+        else:
+            _trash(bx + along, lz + off)
+    if rng.randf() < 0.35:
+        var off2 := 5.6 if rng.randf() < 0.5 else -5.6
+        var along2 := rng.randf_range(-18.0, 18.0)
+        if rng.randf() < 0.5:
+            _cart(lx + off2, bz + along2, 0.0)
+        else:
+            _cart(bx + along2, lz + off2, PI / 2.0)
+    for orient in 2:
+        var side := 1.0 if rng.randf() < 0.5 else -1.0
+        var p: Node3D = PedScript.new()
+        var mid := bz if orient == 0 else bx
+        p.set("orient", orient)
+        p.set("line_c", (lx if orient == 0 else lz) + side * 7.0)
+        p.set("lo", mid - 30.0)
+        p.set("hi", mid + 30.0)
+        p.set("t", mid + rng.randf_range(-30.0, 30.0))
+        p.set("dir", 1.0 if rng.randf() < 0.5 else -1.0)
+        p.set("seed_v", rng.randi() % 100000)
+        add_child(p)
+
+
+# karkhane: chhat wale godown, chimni aur container
+func _industry(bx: float, bz: float) -> void:
+    var shed := _mat(Color(0.45, 0.46, 0.48))
+    var rust := _mat(Color(0.5, 0.28, 0.16))
+    for s in [-1.0, 1.0]:
+        var pos := Vector3(bx, 3.0, bz + s * 14.0)
+        _mesh_box(pos, Vector3(40.0, 6.0, 14.0), shed)
+        _solid(pos, Vector3(40.0, 6.0, 14.0))
+        _mesh_box(pos + Vector3(0, 3.2, 0), Vector3(41.0, 0.4, 15.0), rust, null, true)
+    _cyl(Vector3(bx + 17.0, 9.0, bz), 1.0, 1.4, 18.0, Color(0.55, 0.3, 0.22), 10)
+    _solid(Vector3(bx + 17.0, 2.0, bz), Vector3(2.6, 4.0, 2.6))
+    for n in 3:
+        var cp := Vector3(bx - 16.0 + n * 9.0, 1.4, bz + rng.randf_range(-2.0, 2.0))
+        _mesh_box(cp, Vector3(6.0, 2.6, 2.5), _mat(palette[rng.randi() % palette.size()]))
+        _solid(cp, Vector3(6.0, 2.6, 2.5))
+
+
+func _park(bx: float, bz: float, platform: Vector3) -> void:
+    var grass := _mat(Color(0.22, 0.38, 0.16))
+    _mesh_box(Vector3(bx, 0, bz), platform, grass, null, true)
+    _solid(Vector3(bx, 0, bz), platform)
+    for n in 14:
+        _tree(bx + rng.randf_range(-23.0, 23.0), bz + rng.randf_range(-23.0, 23.0))
+
+
+func _parked(orient: int, line: float, along: float) -> void:
+    var offs := [3.8, 4.1, 4.4, 4.6]
+    var kind := rng.randi() % 3
+    if rng.randf() < 0.06:
+        kind = 3
+    var off: float = offs[kind] * (1.0 if rng.randf() < 0.5 else -1.0)
+    var pos := Vector3(line + off, 0.03, along) if orient == 0 else Vector3(along, 0.03, line + off)
+    var rot := 0.0 if orient == 0 else PI / 2.0
+    match kind:
+        0:
+            _make_car(pos, rot)
+        1:
+            _make_rickshaw(pos, rot)
+        2:
+            _make_bike(pos, rot)
+        _:
+            if not _make_model_vehicle("humvee", pos, rot):
+                _make_car(pos, rot)
 
 
 # Door ki cheezein draw na hon (FPS bachane ke liye). Lambi sadkein, deewarein,
@@ -401,53 +626,7 @@ func _dome(pos: Vector3, r: float, color: Color) -> void:
 
 # ---------------------------------------------------------------- roads
 
-func _build_roads() -> void:
-    var length := GRID * PITCH + ROAD_W
-    var road_mat: Material = _pbr_mat("road_2", 0.25, cfg["road"], 0.35)
-    if road_mat == null:
-        road_mat = _shader_mat(ROAD_SHADER, cfg["road"])
-    var dash_shader := Shader.new()
-    dash_shader.code = DASH_SHADER
-    var dash_z := ShaderMaterial.new()
-    dash_z.shader = dash_shader
-    dash_z.set_shader_parameter("use_x", 0.0)
-    var dash_x := ShaderMaterial.new()
-    dash_x.shader = dash_shader
-    dash_x.set_shader_parameter("use_x", 1.0)
-    for i in lines.size():
-        var c: float = lines[i]
-        _mesh_box(Vector3(c, 0, 0), Vector3(10, 0.06, length), road_mat, null, true)
-        _mesh_box(Vector3(0, 0, c), Vector3(length, 0.06, 10), road_mat, null, true)
-        _mesh_box(Vector3(c, 0.034, 0), Vector3(0.18, 0.01, length), dash_z, null, true)
-        _mesh_box(Vector3(0, 0.034, c), Vector3(length, 0.01, 0.18), dash_x, null, true)
-
-
 # ---------------------------------------------------------------- blocks
-
-func _build_blocks() -> void:
-    var walk_mat: Material = _pbr_mat("concrete_1", 0.35, cfg["sidewalk"], 0.3)
-    if walk_mat == null:
-        walk_mat = _shader_mat(TILE_SHADER, cfg["sidewalk"])
-    for i in GRID:
-        for j in GRID:
-            var mid_i := (GRID - 1) / 2
-            var bx := (i - mid_i) * PITCH
-            var bz := (j - mid_i) * PITCH
-            if i == mid_i and j == mid_i:
-                _build_plaza()
-                continue
-            var platform := Vector3(BLOCK + 5.0, 0.16, BLOCK + 5.0)
-            _mesh_box(Vector3(bx, 0, bz), platform, walk_mat, null, true)
-            _solid(Vector3(bx, 0, bz), platform)
-            var edge := BLOCK / 2.0
-            var mid := edge - DEPTH / 2.0
-            # north and south strips run along x
-            _strip(0, bx - edge, BLOCK, bz - mid, -1.0)
-            _strip(0, bx - edge, BLOCK, bz + mid, 1.0)
-            # west and east strips run along z (between the corners)
-            _strip(1, bz - edge + DEPTH, BLOCK - 2.0 * DEPTH, bx - mid, -1.0)
-            _strip(1, bz - edge + DEPTH, BLOCK - 2.0 * DEPTH, bx + mid, 1.0)
-
 
 func _strip(axis: int, start: float, length: float, across: float, outward: float) -> void:
     var p := start
@@ -456,7 +635,7 @@ func _strip(axis: int, start: float, length: float, across: float, outward: floa
         var w := rng.randf_range(10.0, 16.0)
         if p + w > stop or stop - (p + w) < 6.0:
             w = stop - p
-        var floors := rng.randi_range(2, 5)
+        var floors := rng.randi_range(floor_lo, floor_hi)
         var h := floors * 3.2 + 0.4
         var mid := p + w / 2.0
         var size: Vector3
@@ -527,27 +706,6 @@ func _add_sign(axis: int, outward: float, across: float, mid: float, w: float) -
     add_child(label)
 
 
-func _build_border_walls() -> void:
-    var mat := ShaderMaterial.new()
-    mat.shader = building_shader
-    mat.set_shader_parameter("base_color", cfg["wall"])
-    mat.set_shader_parameter("half_h", 7.0)
-    var wall_t := _tex("concrete_3_diff")
-    if wall_t != null:
-        mat.set_shader_parameter("wall_tex", wall_t)
-        mat.set_shader_parameter("use_tex", 1.0)
-        mat.set_shader_parameter("tex_scale", 0.3)
-        mat.set_shader_parameter("tint", 0.5)
-    var span := 2.0 * HALF + 4.0
-    for s in [-1.0, 1.0]:
-        var pz := Vector3(0, 7.0, s * (HALF + 1.0))
-        _mesh_box(pz, Vector3(span, 14, 2), mat)
-        _solid(pz, Vector3(span, 14, 2))
-        var px := Vector3(s * (HALF + 1.0), 7.0, 0)
-        _mesh_box(px, Vector3(2, 14, span), mat)
-        _solid(px, Vector3(2, 14, span))
-
-
 # ---------------------------------------------------------------- poles, trees
 
 func _pole(x: float, z: float, along_x: bool) -> void:
@@ -556,23 +714,6 @@ func _pole(x: float, z: float, along_x: bool) -> void:
     var arm := Vector3(0.15, 0.15, 2.0) if along_x else Vector3(2.0, 0.15, 0.15)
     _mesh_box(Vector3(x, 7.4, z), arm, wood, null, true)
     _solid(Vector3(x, 4.0, z), Vector3(0.25, 8.0, 0.25))
-
-
-func _build_poles_and_cables() -> void:
-    var cable := _mat(Color(0.05, 0.05, 0.05))
-    var cable_len := 2.0 * HALF
-    for i in lines.size():
-        var c: float = lines[i]
-        var off := 5.4
-        var t := -HALF + 12.0
-        while t < HALF - 8.0:
-            if not _near_road(t):
-                _pole(c + off, t, false)
-                _pole(t, c + off, true)
-            t += 30.0
-        for o in [-0.8, 0.0, 0.8]:
-            _mesh_box(Vector3(c + off + o, 7.45, 0), Vector3(0.04, 0.04, cable_len), cable, null, true)
-            _mesh_box(Vector3(0, 7.45, c + off + o), Vector3(cable_len, 0.04, 0.04), cable, null, true)
 
 
 func _tree(x: float, z: float) -> void:
@@ -590,19 +731,6 @@ func _tree(x: float, z: float) -> void:
     crown.mesh = sm
     crown.position = Vector3(x, 4.2, z)
     add_child(crown)
-
-
-func _build_trees() -> void:
-    for i in lines.size():
-        var c: float = lines[i]
-        for side in [-1.0, 1.0]:
-            var t := -HALF + 8.0 + rng.randf_range(0.0, 10.0)
-            while t < HALF - 8.0:
-                if not _near_road(t):
-                    _tree(c + side * 6.5, t)
-                if t + 11.0 < HALF - 8.0 and not _near_road(t + 11.0):
-                    _tree(t + 11.0, c + side * 6.5)
-                t += rng.randf_range(26.0, 40.0)
 
 
 # ---------------------------------------------------------------- vehicles
@@ -779,154 +907,13 @@ func _make_bike(pos: Vector3, rot: float) -> void:
     _wheel(body, Vector3(0, 0.3, 0.7), 0.3, 0.15)
 
 
-func _build_vehicles() -> void:
-    var traffic: float = cfg["traffic"]
-    var offs := [3.8, 4.1, 4.4, 4.6, 5.3]
-    var humvees := 0
-    var trucks := 0
-    for i in lines.size():
-        var c: float = lines[i]
-        for orient in 2:
-            var t := -HALF + 14.0 + rng.randf_range(0.0, 8.0)
-            while t < HALF - 14.0:
-                if not _near_road(t):
-                    var side := 1.0 if rng.randf() < 0.5 else -1.0
-                    var kind := rng.randi() % 3
-                    var roll := rng.randf()
-                    if roll < 0.15 and humvees < 4:
-                        kind = 3
-                        humvees += 1
-                    elif roll > 0.93 and trucks < 1:
-                        kind = 4
-                        trucks += 1
-                    var off: float = offs[kind] * side
-                    var pos: Vector3
-                    var rot := 0.0
-                    if orient == 0:
-                        pos = Vector3(c + off, 0.03, t)
-                    else:
-                        pos = Vector3(t, 0.03, c + off)
-                        rot = PI / 2.0
-                    match kind:
-                        0:
-                            _make_car(pos, rot)
-                        1:
-                            _make_rickshaw(pos, rot)
-                        2:
-                            _make_bike(pos, rot)
-                        3:
-                            if not _make_model_vehicle("humvee", pos, rot):
-                                _make_car(pos, rot)
-                        4:
-                            if not _make_model_vehicle("truck", pos, rot):
-                                _make_car(pos, rot)
-                t += rng.randf_range(45.0, 75.0) / traffic
-
-
 # ---------------------------------------------------------------- hand carts
-
-func _build_carts() -> void:
-    var cloth := _mat(Color(0.7, 0.08, 0.08))
-    var wood := _mat(Color(0.35, 0.24, 0.14))
-    var fruit_cols := [Color(0.95, 0.75, 0.1), Color(0.9, 0.35, 0.1), Color(0.8, 0.1, 0.1), Color(0.35, 0.6, 0.15)]
-    for n in 20:
-        var c: float = lines[rng.randi() % lines.size()]
-        var along := rng.randf_range(-HALF + 12.0, HALF - 12.0)
-        if _near_road(along):
-            continue
-        var off := 5.6 if rng.randf() < 0.5 else -5.6
-        var x := c + off
-        var z := along
-        var rot := 0.0
-        if rng.randf() < 0.5:
-            x = along
-            z = c + off
-            rot = PI / 2.0
-        var root := Node3D.new()
-        root.position = Vector3(x, 0.16, z)
-        root.rotation.y = rot
-        add_child(root)
-        _mesh_box(Vector3(0, 0.85, 0), Vector3(0.9, 0.08, 1.6), wood, root)
-        _mesh_box(Vector3(0, 0.95, 0), Vector3(1.0, 0.04, 1.7), cloth, root, true)
-        for sx in [-0.45, 0.45]:
-            for sz in [-0.7, 0.7]:
-                _mesh_box(Vector3(sx, 0.42, sz), Vector3(0.06, 0.85, 0.06), wood, root, true)
-        for k in 14:
-            var f := MeshInstance3D.new()
-            var sm := SphereMesh.new()
-            sm.radius = 0.09
-            sm.height = 0.18
-            sm.radial_segments = 6
-            sm.rings = 3
-            sm.material = _mat(fruit_cols[rng.randi() % fruit_cols.size()])
-            f.mesh = sm
-            f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-            f.position = Vector3(rng.randf_range(-0.38, 0.38), 1.06, rng.randf_range(-0.7, 0.7))
-            root.add_child(f)
-        _wheel(root, Vector3(-0.52, 0.3, 0.0), 0.3, 0.05)
-        _wheel(root, Vector3(0.52, 0.3, 0.0), 0.3, 0.05)
-        _solid(Vector3(x, 0.7, z), Vector3(1.1, 1.4, 1.8) if rot == 0.0 else Vector3(1.8, 1.4, 1.1))
-
 
 # ---------------------------------------------------------------- trash
 
-func _build_trash() -> void:
-    var bag := _mat(Color(0.08, 0.1, 0.08))
-    var bag2 := _mat(Color(0.55, 0.5, 0.4))
-    for n in 90:
-        var c: float = lines[rng.randi() % lines.size()]
-        var along := rng.randf_range(-HALF + 6.0, HALF - 6.0)
-        var off := rng.randf_range(5.3, 7.2)
-        if rng.randf() < 0.5:
-            off = -off
-        var x := c + off
-        var z := along
-        if rng.randf() < 0.5:
-            x = along
-            z = c + off
-        for j in rng.randi_range(2, 4):
-            var mi := MeshInstance3D.new()
-            var sm := SphereMesh.new()
-            sm.radius = rng.randf_range(0.2, 0.35)
-            sm.height = sm.radius * 1.6
-            sm.radial_segments = 8
-            sm.rings = 4
-            sm.material = bag if rng.randf() < 0.6 else bag2
-            mi.mesh = sm
-            mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-            mi.position = Vector3(x + rng.randf_range(-0.5, 0.5), 0.1 + sm.radius * 0.7, z + rng.randf_range(-0.5, 0.5))
-            add_child(mi)
-
-
 # ---------------------------------------------------------------- pedestrians
 
-func _build_pedestrians() -> void:
-    for n in 30:
-        var c: float = lines[rng.randi() % lines.size()]
-        var side := 1.0 if rng.randf() < 0.5 else -1.0
-        var p: Node3D = PedScript.new()
-        p.set("orient", rng.randi() % 2)
-        p.set("line_c", c + side * 7.0)
-        p.set("lo", -HALF + 10.0)
-        p.set("hi", HALF - 10.0)
-        p.set("t", rng.randf_range(-HALF + 10.0, HALF - 10.0))
-        p.set("dir", 1.0 if rng.randf() < 0.5 else -1.0)
-        p.set("seed_v", int(cfg["seed"]) * 10 + n)
-        add_child(p)
-
-
 # ---------------------------------------------------------------- mountains
-
-func _build_mountains() -> void:
-    var count := 18
-    for i in count:
-        var ang := TAU * float(i) / float(count) + rng.randf_range(-0.1, 0.1)
-        var h := rng.randf_range(40.0, 85.0)
-        var br := rng.randf_range(35.0, 60.0)
-        var r := HALF * 1.42 + br + rng.randf_range(10.0, 30.0)
-        var mi := _cyl(Vector3(cos(ang) * r, h / 2.0 - 1.0, sin(ang) * r), 1.0, br, h, cfg["mountain_col"], 7)
-        mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
 
 # ---------------------------------------------------------------- plaza + landmarks
 
@@ -1016,3 +1003,50 @@ func _lm_shrine(c: Color) -> void:
             _mesh_box(Vector3(sx, 5, sz), Vector3(3, 10, 3), wall)
             _dome(Vector3(sx, 10, sz), 2.2, c)
             _solid(Vector3(sx, 5, sz), Vector3(3, 10, 3))
+
+
+func _cart(x: float, z: float, rot: float) -> void:
+    var cloth := _mat(Color(0.7, 0.08, 0.08))
+    var wood := _mat(Color(0.35, 0.24, 0.14))
+    var fruit_cols := [Color(0.95, 0.75, 0.1), Color(0.9, 0.35, 0.1), Color(0.8, 0.1, 0.1), Color(0.35, 0.6, 0.15)]
+    var root := Node3D.new()
+    root.position = Vector3(x, 0.16, z)
+    root.rotation.y = rot
+    add_child(root)
+    _mesh_box(Vector3(0, 0.85, 0), Vector3(0.9, 0.08, 1.6), wood, root)
+    _mesh_box(Vector3(0, 0.95, 0), Vector3(1.0, 0.04, 1.7), cloth, root, true)
+    for sx in [-0.45, 0.45]:
+        for sz in [-0.7, 0.7]:
+            _mesh_box(Vector3(sx, 0.42, sz), Vector3(0.06, 0.85, 0.06), wood, root, true)
+    for k in 14:
+        var f := MeshInstance3D.new()
+        var sm := SphereMesh.new()
+        sm.radius = 0.09
+        sm.height = 0.18
+        sm.radial_segments = 6
+        sm.rings = 3
+        sm.material = _mat(fruit_cols[rng.randi() % fruit_cols.size()])
+        f.mesh = sm
+        f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        f.position = Vector3(rng.randf_range(-0.38, 0.38), 1.06, rng.randf_range(-0.7, 0.7))
+        root.add_child(f)
+    _wheel(root, Vector3(-0.52, 0.3, 0.0), 0.3, 0.05)
+    _wheel(root, Vector3(0.52, 0.3, 0.0), 0.3, 0.05)
+    _solid(Vector3(x, 0.7, z), Vector3(1.1, 1.4, 1.8) if rot == 0.0 else Vector3(1.8, 1.4, 1.1))
+
+
+func _trash(x: float, z: float) -> void:
+    var bag := _mat(Color(0.08, 0.1, 0.08))
+    var bag2 := _mat(Color(0.55, 0.5, 0.4))
+    for j in rng.randi_range(2, 4):
+        var mi := MeshInstance3D.new()
+        var sm := SphereMesh.new()
+        sm.radius = rng.randf_range(0.2, 0.35)
+        sm.height = sm.radius * 1.6
+        sm.radial_segments = 8
+        sm.rings = 4
+        sm.material = bag if rng.randf() < 0.6 else bag2
+        mi.mesh = sm
+        mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        mi.position = Vector3(x + rng.randf_range(-0.5, 0.5), 0.1 + sm.radius * 0.7, z + rng.randf_range(-0.5, 0.5))
+        add_child(mi)
