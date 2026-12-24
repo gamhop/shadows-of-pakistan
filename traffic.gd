@@ -19,7 +19,7 @@ const MAX_REAL := 24       # ek waqt mein itni asli gaariyan (FPS ke liye)
 const HW_GAP := 170.0      # highway par ausatan har itne meter par ek gaari
 const TICK := 0.2
 const CELL := 500.0         # shehar 500 m ke khano mein; khana pehli baar qareeb aane par bharta hai
-const CELL_CARS := 70.0     # ek khane mein chalti gaariyan (x shehar ka traffic)
+const CELL_CARS := 170.0    # ek khane mein chalti gaariyan (x shehar ka traffic)
 const SLICES := 5           # door ki gaariyan baari baari aage barhti hain
 
 var main_node: Node

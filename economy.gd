@@ -110,4 +110,4 @@ func _process(delta: float) -> void:
 
 func _draw_ui() -> void:
     var font := ThemeDB.fallback_font
-    ui.draw_string(font, Vector2(660, 74), "Rs " + fmt(money) + "  Lv " + str(level), HORIZONTAL_ALIGNMENT_LEFT, 500, 28, Color(0.6, 1.0, 0.6))
+    ui.draw_string(font, Vector2(660, 74), "Rs " + fmt(money), HORIZONTAL_ALIGNMENT_LEFT, 500, 28, Color(0.6, 1.0, 0.6))
