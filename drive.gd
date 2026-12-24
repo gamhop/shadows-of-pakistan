@@ -152,7 +152,10 @@ func _enter(v: CharacterBody3D) -> void:
     var avatar := main_node.get("avatar") as Node3D
     if avatar:
         avatar.visible = true
-        avatar.position = _seat(v)
+        var lift := Vector3.ZERO
+        if avatar.has_method("sit_in"):
+            lift = avatar.call("sit_in")
+        avatar.position = _seat(v) + lift
     if ejected:
         var au := get_tree().get_first_node_in_group("audio")
         if au:
@@ -191,6 +194,8 @@ func _after_exit() -> void:
     if avatar:
         avatar.visible = true
         avatar.position = Vector3.ZERO
+        if avatar.has_method("stand_out"):
+            avatar.call("stand_out")
     _set_player_collision(true)
     var arm := _arm()
     if arm:
