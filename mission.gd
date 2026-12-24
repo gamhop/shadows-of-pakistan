@@ -161,7 +161,7 @@ func respawn(line_list: Array, seed_v: int) -> void:
     point_beam = _make_beam(Color(0.2, 0.9, 1.0, 0.3))
     point_beam.visible = false
     main_node.add_child.call_deferred(holder)
-    start_mission(_current_level(), false)
+    _go_idle()    # mission lazmi nahi: START dabayen tab shuru
 
 
 func _build_shelter(pos: Vector3) -> void:
@@ -196,6 +196,21 @@ func _build_shelter(pos: Vector3) -> void:
 
 
 # ------------------------------------------------------------ mission start / flow
+
+# koi mission nahi: aazadi se ghoomein
+func _go_idle() -> void:
+    active = false
+    finished = false
+    show_arrow = false
+    points.clear()
+    end_menu.visible = false
+    action_btn.visible = false
+    if shelter_beam:
+        shelter_beam.visible = false
+    if point_beam:
+        point_beam.visible = false
+    if door:
+        door.position = door_home
 
 func start_mission(lv: int, new_world: bool) -> void:
     level = lv
@@ -385,7 +400,9 @@ func _process(delta: float) -> void:
         start_btn.visible = false
         return
     ui.queue_redraw()
-    start_btn.visible = not active
+    start_btn.visible = not finished or not active
+    if active:
+        start_btn.text = "MISSION CHHOREIN"
     if not active:
         start_btn.text = "START MISSION %d" % _current_level()
         action_btn.visible = false
@@ -571,6 +588,9 @@ func _fail(reason: String) -> void:
 
 
 func _on_start() -> void:
+    if active:
+        _go_idle()
+        return
     start_mission(_current_level(), true)
 
 
