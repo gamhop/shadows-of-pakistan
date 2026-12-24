@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  GODOT_VERSION: 4.2.1
+  GODOT_VERSION: 4.2.2
 
 jobs:
   build:
@@ -18,7 +18,7 @@ jobs:
     permissions:
       contents: write
     container:
-      image: barichello/godot-ci:4.2.1
+      image: barichello/godot-ci:4.2.2
     steps:
       - uses: actions/checkout@v4
       - name: Setup

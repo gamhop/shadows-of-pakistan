@@ -10,7 +10,8 @@ const SHOT_RANGE := 70.0
 const HEAD_MULT := 2.5
 const HEAD_MIN_Y := 1.5
 const MAX_HOLES := 24
-const AIM_Y := 0.2  # crosshair height on screen (0 = top, 0.5 = centre). Chhota = zyada upar
+const AIM_Y := 0.2  # ooper dekhte hue crosshair ki jagah
+const HEAD_GAP := 0.06  # sar aur crosshair ka fasla (chhota = sar ke qareeb)
 const FEET_PITCH := -0.7   # itna neeche dekhne par paon-assist chalu
 const FEET_RADIUS := 2.0   # paon se itni doori tak ka dushman lagta hai
 
@@ -213,9 +214,17 @@ func _physics_process(delta: float) -> void:
 
 
 func _aim_point() -> Vector2:
-    # crosshair fixed: camera ke sath hi upar-neeche hota hai, koi slide nahi
+    # crosshair sar tak: neeche dekhte hue hero ke sar ke thora ooper aa jata hai
     var vp := get_viewport().get_visible_rect().size
-    return Vector2(vp.x / 2.0, vp.y * AIM_Y)
+    var y := vp.y * AIM_Y
+    var cam := get_viewport().get_camera_3d()
+    var player := main_node.get("player") as Node3D
+    if cam and player:
+        var head := cam.unproject_position(player.global_position + Vector3(0, 1.85, 0))
+        var low := clampf(head.y - vp.y * HEAD_GAP, vp.y * AIM_Y, vp.y * 0.47)
+        var pitch: float = main_node.get("cam_pitch")
+        y = lerpf(y, low, clampf((0.1 - pitch) / 0.22, 0.0, 1.0))
+    return Vector2(vp.x / 2.0, y)
 
 
 func _shoot() -> void:
