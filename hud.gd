@@ -16,6 +16,7 @@ var hooked: Dictionary = {}
 var menu_btn: Button           # sirf yahi dikhta hai; dabane par baqi gol ghere mein
 var items: Dictionary = {}     # jagah (0..4) -> Button
 var menu_left := 0.0           # itni der baad menu khud band
+var cross_left := 0.0          # goli ke baad itni der crosshair rahe
 
 const HUB := Vector2(-470, -300)   # neeche daayen kone se
 const HUB_R := 190.0
@@ -143,6 +144,11 @@ func _process(delta: float) -> void:
     var paused := get_tree().paused
     var driving := bool(main_node.get("driving"))
     menu_left = 0.0 if driving or paused else maxf(menu_left - delta, 0.0)
+    var shooter = main_node.get("combat")
+    if shooter and int(shooter.get("fire_touch")) != -1 and not driving and not paused:
+        cross_left = 1.2
+    else:
+        cross_left = 0.0 if driving else maxf(cross_left - delta, 0.0)
     menu_btn.visible = not driving and not paused
     menu_btn.text = "CLOSE" if menu_left > 0.0 else "GUN"
 
@@ -280,16 +286,8 @@ func _draw_combat() -> void:
     var combat: Node = main_node.get("combat")
     var ui: Control = combat.get("ui")
     var vp := get_viewport().get_visible_rect().size
-    var c: Vector2 = combat.call("_aim_point")
-    var cc := Color(1, 0.3, 0.3) if float(combat.get("hit_t")) > 0.0 else Color(1, 1, 1, 0.9)
-    var head := float(combat.get("head_t"))
-    if head > 0.0:
-        cc = Color(1, 0.85, 0.1)
-        var k := 1.0 + head / 0.25 * 0.3
-        for d in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
-            ui.draw_line(c + d * 30.0 * k, c + d * 16.0, cc, 4.0)
-    for d in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
-        ui.draw_line(c + d * 8.0, c + d * 22.0, cc, 3.0)
+    if _crosshair_on():
+        _draw_crosshair(combat, ui)
 
     if not bool(main_node.get("driving")):
         var fb: Vector2 = combat.call("_fire_base")
@@ -302,6 +300,29 @@ func _draw_combat() -> void:
     var flash := float(combat.get("flash_t"))
     if flash > 0.0:
         ui.draw_rect(Rect2(Vector2.ZERO, vp), Color(0.8, 0.0, 0.0, flash))
+
+
+# crosshair sirf tab: FIRE daba ho (ya abhi chhora ho) ya AIM on ho
+func _crosshair_on() -> bool:
+    if bool(main_node.get("driving")):
+        return false
+    var gun := get_tree().get_first_node_in_group("gun")
+    if gun and gun.get("holstered"):
+        return false
+    return cross_left > 0.0 or (gun != null and bool(gun.get("aiming")))
+
+
+func _draw_crosshair(combat: Node, ui: Control) -> void:
+    var c: Vector2 = combat.call("_aim_point")
+    var cc := Color(1, 0.3, 0.3) if float(combat.get("hit_t")) > 0.0 else Color(1, 1, 1, 0.9)
+    var head := float(combat.get("head_t"))
+    if head > 0.0:
+        cc = Color(1, 0.85, 0.1)
+        var k := 1.0 + head / 0.25 * 0.3
+        for d in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+            ui.draw_line(c + d * 30.0 * k, c + d * 16.0, cc, 4.0)
+    for d in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+        ui.draw_line(c + d * 8.0, c + d * 22.0, cc, 3.0)
 
 
 # gaari ke andar gol arrows (dabne ki jagah wahi purani bari hai)
