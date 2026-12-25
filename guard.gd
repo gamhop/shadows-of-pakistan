@@ -9,7 +9,8 @@ const FIRE_CD := 0.5
 const DAMAGE := 16.0
 const WALK := 5.5
 const RUN := 9.5
-const ModelAvatarScript := preload("res://model_avatar.gd")
+const SoldierRig := preload("res://soldier_rig.gd")
+const MAG := 20
 
 var main_node: Node
 var slot := 0
@@ -19,6 +20,8 @@ var cd := 0.0
 var scan_t := 0.0
 var target: Node3D = null
 var was_driving := false
+var ammo := MAG
+var reload_left := 0.0
 
 
 func _ready() -> void:
@@ -32,8 +35,8 @@ func _ready() -> void:
     shape.position.y = 0.9
     add_child(shape)
 
-    var ma := ModelAvatarScript.new()
-    if ma.call("setup"):
+    var ma := SoldierRig.new()
+    if ma.call("setup", "fauji"):
         avatar = ma
     else:
         ma.free()
@@ -107,8 +110,17 @@ func _shoot(n: Node3D) -> void:
     var end := n.global_position + Vector3(0, 1.2, 0)
     var dir := (end - from).normalized()
     n.call("take_damage", DAMAGE, end, dir, false)
-    combat.call("_tracer", from + dir * 0.6, end)
+    var muzzle: Vector3 = from + dir * 0.6
+    if avatar.has_method("fire"):
+        avatar.call("fire")
+        muzzle = avatar.call("muzzle_pos")
+    combat.call("_tracer", muzzle, end)
     cd = FIRE_CD + randf() * 0.2
+    ammo -= 1
+    if ammo <= 0:
+        reload_left = 1.8
+        if avatar.has_method("reload"):
+            avatar.call("reload")
 
 
 func _physics_process(delta: float) -> void:
@@ -157,15 +169,23 @@ func _physics_process(delta: float) -> void:
         scan_t = 0.25
         target = _find_target(player)
     cd = maxf(cd - delta, 0.0)
+    if reload_left > 0.0:
+        reload_left = maxf(reload_left - delta, 0.0)
+        if reload_left <= 0.0:
+            ammo = MAG
     var face := dir
     if target != null and is_instance_valid(target) and not bool(target.get("dead")):
         face = target.global_position - global_position
         face.y = 0.0
-        if cd <= 0.0:
+        if avatar.has_method("aim"):
+            avatar.call("aim", target.global_position + Vector3(0, 1.2, 0))
+        if cd <= 0.0 and reload_left <= 0.0:
             _shoot(target)
     else:
         target = null
+        if avatar.has_method("lower"):
+            avatar.call("lower")
     if face.length() > 0.05:
         rotation.y = lerp_angle(rotation.y, atan2(-face.x, -face.z), 10.0 * delta)
     if avatar.has_method("animate"):
-        avatar.call("animate", Vector2(velocity.x, velocity.z).length(), d > 6.0, delta)
+        avatar.call("animate", Vector2(velocity.x, velocity.z).length(), delta)

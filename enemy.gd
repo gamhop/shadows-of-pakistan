@@ -11,6 +11,11 @@ const ATTACK_RANGE := 1.9
 const ATTACK_DAMAGE := 8.0
 const ATTACK_COOLDOWN := 1.0
 const MAX_HEALTH := 100.0
+# bandook: itni door tak ruk kar goli chalata hai
+const SHOOT_RANGE := 18.0
+const SHOOT_CD := 1.2
+const SHOT_DAMAGE := 4.0
+const MAG := 8
 const SoldierRig := preload("res://soldier_rig.gd")
 
 var health := MAX_HEALTH
@@ -38,6 +43,8 @@ var stagger := 0.0
 var flinch := 0.0
 var was_head := false
 var rng := RandomNumberGenerator.new()
+var ammo := MAG
+var reload_left := 0.0
 
 
 func _ready() -> void:
@@ -55,7 +62,7 @@ func _ready() -> void:
     add_child(col_shape)
 
     var r := SoldierRig.new()
-    if r.call("setup"):
+    if r.call("setup", "dushman"):
         rig = r
         add_child(rig)
     else:
@@ -156,6 +163,27 @@ func _hit_player() -> void:
         au.call("play2d", "punch", -2.0)
 
 
+func _shoot(dist: float) -> void:
+    attack_cd = SHOOT_CD + rng.randf() * 0.6
+    ammo -= 1
+    rig.call("fire")
+    var hit := rng.randf() < lerpf(0.55, 0.2, clampf(dist / SHOOT_RANGE, 0.0, 1.0))
+    var end := player.global_position + Vector3(0, 1.2, 0)
+    if not hit:
+        end += Vector3(rng.randf_range(-1.2, 1.2), rng.randf_range(-0.3, 1.0), rng.randf_range(-1.2, 1.2))
+    var combat := get_tree().get_first_node_in_group("combat")
+    if combat:
+        combat.call("_tracer", rig.call("muzzle_pos"), end)
+    if hit:
+        var h: float = main_node.get("health")
+        main_node.set("health", h - SHOT_DAMAGE)
+        if combat:
+            combat.call("flash")
+    if ammo <= 0:
+        reload_left = 1.8
+        rig.call("reload")
+
+
 func take_damage(amount: float, hit_pos: Vector3 = Vector3.ZERO, hit_dir: Vector3 = Vector3.ZERO, head: bool = false) -> void:
     if dead:
         return
@@ -201,12 +229,15 @@ func _die() -> void:
     col_shape.set_deferred("disabled", true)
     bar_bg.visible = false
     bar_fg.visible = false
-    rotation_degrees.x = -90.0
-    position.y += 0.4
+    if rig:
+        rotation.x = 0.0
+    else:
+        rotation_degrees.x = -90.0
+        position.y += 0.4
     if was_head:
         velocity = Vector3.ZERO
     if rig:
-        rig.call("stop")
+        rig.call("die")
     elif body_mat:
         body_mat.emission_enabled = false
     get_tree().create_timer(6.0).timeout.connect(queue_free)
@@ -220,6 +251,10 @@ func _physics_process(delta: float) -> void:
         if player == null:
             return
     attack_cd = maxf(attack_cd - delta, 0.0)
+    if reload_left > 0.0:
+        reload_left = maxf(reload_left - delta, 0.0)
+        if reload_left <= 0.0:
+            ammo = MAG
     growl_cd = maxf(growl_cd - delta, 0.0)
     stagger = maxf(stagger - delta, 0.0)
     flinch = maxf(flinch - delta * 6.0, 0.0)
@@ -242,7 +277,20 @@ func _physics_process(delta: float) -> void:
             home = global_position
             idle_time = 1.0
 
-    if chasing:
+    var shooting := rig != null and chasing and sees and dist > ATTACK_RANGE and dist <= SHOOT_RANGE
+    if rig:
+        if chasing and sees:
+            rig.call("aim", player.global_position + Vector3(0, 1.2, 0))
+        else:
+            rig.call("lower")
+
+    if shooting:
+        _face(flat, delta)
+        velocity.x = 0.0
+        velocity.z = 0.0
+        if attack_cd <= 0.0 and reload_left <= 0.0 and stagger <= 0.0:
+            _shoot(dist)
+    elif chasing:
         _face(flat, delta)
         var dir := flat.normalized() if dist > ATTACK_RANGE * 0.8 else Vector3.ZERO
         velocity.x = dir.x * CHASE_SPEED
