@@ -23,6 +23,7 @@ var path := ""
 var last_got := 0
 var still := 0.0      # kitni der se download aage nahi barha
 var tick := 0.0
+var why := ""          # Android wala download kyun nahi chala (screen par dikhta hai)
 
 
 func _ready() -> void:
@@ -137,6 +138,12 @@ func _on_pressed() -> void:
 
 
 func _download() -> void:
+    # wajah dikh chuki thi: ab dabane par browser se
+    if why != "":
+        why = ""
+        OS.shell_open(apk_url)
+        btn.text = "Browser mein download khola"
+        return
     var folder := _folder()
     _clean(folder)
     var file_name := "update-%d-%d.apk" % [latest, int(Time.get_unix_time_from_system())]
@@ -152,34 +159,65 @@ func _download() -> void:
         state = SYSTEM
         btn.text = "Download shuru..."
         return
-    # warna phone ka browser download kare
-    OS.shell_open(apk_url)
+    # pehle wajah dikhao (screenshot ke liye); dobara dabane par browser
     state = IDLE
-    btn.text = "Browser mein download khola"
+    btn.add_theme_font_size_override("font_size", 24)
+    btn.text = "FAIL: " + why
 
 
 # Android ke DownloadManager ko kaam de do (notification mein bhi progress)
 func _system_download() -> bool:
-    if apk_size <= 0 or not Engine.has_singleton("AndroidRuntime"):
-        return false
+    why = ""
+    if apk_size <= 0:
+        return _fail_at("1 size nahi mila")
+    if not Engine.has_singleton("AndroidRuntime"):
+        return _fail_at("2 AndroidRuntime nahi")
     var activity = Engine.get_singleton("AndroidRuntime").getActivity()
+    if activity == null:
+        return _fail_at("3 activity nahi")
     var uri_class = JavaClassWrapper.wrap("android.net.Uri")
     var file_class = JavaClassWrapper.wrap("java.io.File")
     var request_class = JavaClassWrapper.wrap("android.app.DownloadManager$Request")
     var manager = activity.getSystemService("download")
-    if uri_class == null or file_class == null or request_class == null or manager == null:
-        return false
+    if uri_class == null or file_class == null:
+        return _fail_at("4 Uri/File class nahi")
+    if request_class == null:
+        return _fail_at("5 Request class nahi")
+    if manager == null:
+        return _fail_at("6 manager nahi")
     var source = uri_class.parse(apk_url)
+    if source == null:
+        return _fail_at("7 link parse nahi hua")
     var request = request_class.call("Request", source)
     if request == null:
         request = request_class.call("DownloadManager$Request", source)
     if request == null:
-        return false
-    request.setDestinationUri(uri_class.fromFile(file_class.File(path)))
+        return _fail_at("8 Request nahi bani")
+    var file = file_class.File(path)
+    if file == null:
+        return _fail_at("9 file nahi bani")
+    request.setDestinationUri(uri_class.fromFile(file))
+    var e1 := _java_error()
     request.setMimeType("application/vnd.android.package-archive")
     request.setNotificationVisibility(1)    # download ke baad bhi notification rahe
     var id = manager.enqueue(request)
-    return id != null and int(id) > 0
+    if id == null or int(id) <= 0:
+        return _fail_at("10 enqueue %s %s %s" % [str(id), e1, _java_error()])
+    return true
+
+
+func _fail_at(text: String) -> bool:
+    why = text.strip_edges()
+    print("update download: ", why)
+    return false
+
+
+# Java ki aakhri ghalti (agar Godot batata ho)
+func _java_error() -> String:
+    if not JavaClassWrapper.has_method("get_exception"):
+        return ""
+    var e = JavaClassWrapper.call("get_exception")
+    return "" if e == null else str(e.toString()).left(90)
 
 
 func _show_progress(got: int, total: int, note: String) -> void:
