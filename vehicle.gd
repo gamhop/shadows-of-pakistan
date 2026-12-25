@@ -85,7 +85,7 @@ func _cull() -> void:
 
 func _cull_node(n: Node) -> void:
     var g := n as GeometryInstance3D
-    if g:
+    if g and not g.has_meta("lod"):
         g.visibility_range_end = 170.0
         g.visibility_range_end_margin = 6.0
     for c in n.get_children():
@@ -371,6 +371,8 @@ func _add_driver() -> void:
         seat = Vector3(0.95, 1.7, -2.6)
     elif size.x > 2.3:
         seat = Vector3(0.62, 1.1, -0.25)
+    if size.y < 1.3:
+        seat = Vector3(0.36, 0.45, -0.05)
     driver.position = seat
     add_child(driver)
     _cull_node(driver)

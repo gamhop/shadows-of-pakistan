@@ -15,6 +15,17 @@ const WorldScript := preload("res://world.gd")
 const CAR_COLORS := [Color(0.9, 0.9, 0.9), Color(0.65, 0.66, 0.7), Color(0.08, 0.08, 0.1), Color(0.7, 0.12, 0.12), Color(0.15, 0.25, 0.6)]
 const VehicleScript := preload("res://vehicle.gd")
 const VEHICLE_MODELS := {
+    "supercar": {"path": "res://assets/models/supercar.glb", "scale": 1.0, "flip": true, "collider": Vector3(2.1, 1.2, 4.5)},
+    "bike_scooter": {"path": "res://assets/models/scooter.glb", "scale": 1.0, "flip": true, "collider": Vector3(0.6, 1.1, 1.9)},
+    "bike_cafe": {"path": "res://assets/models/cafe-racer.glb", "scale": 1.0, "flip": true, "collider": Vector3(0.6, 1.1, 1.9)},
+    "bike_street": {"path": "res://assets/models/street-motorcycle.glb", "scale": 1.0, "flip": true, "collider": Vector3(0.6, 1.1, 1.9)},
+    "bike_enduro": {"path": "res://assets/models/enduro-motorcycle.glb", "scale": 1.0, "flip": true, "collider": Vector3(0.6, 1.1, 1.9)},
+    "bike_chopper": {"path": "res://assets/models/chopper.glb", "scale": 1.0, "flip": true, "collider": Vector3(0.6, 1.1, 1.9)},
+    "bike_cruiser": {"path": "res://assets/models/cruiser-motorcycle.glb", "scale": 1.0, "flip": true, "collider": Vector3(0.6, 1.1, 1.9)},
+    "bike_sport": {"path": "res://assets/models/sport-motorcycle.glb", "scale": 1.0, "flip": true, "collider": Vector3(0.6, 1.1, 1.9)},
+    "bike_touring": {"path": "res://assets/models/touring-motorcycle.glb", "scale": 1.0, "flip": true, "collider": Vector3(0.6, 1.1, 1.9)},
+    "bike_race": {"path": "res://assets/models/race-sport-bike.glb", "scale": 1.0, "flip": true, "collider": Vector3(0.8, 1.2, 2.6)},
+    "bike_canopy": {"path": "res://assets/models/future-canopy-bike.glb", "scale": 1.0, "flip": true, "collider": Vector3(0.8, 1.2, 2.6)},
     "humvee": {"path": "res://assets/models/vehicle_humvee.glb", "scale": 1.0, "flip": true, "collider": Vector3(2.5, 2.2, 4.7)},
     "truck": {"path": "res://assets/models/vehicle_truck.glb", "scale": 0.37, "flip": true, "collider": Vector3(4.0, 3.3, 7.5)},
 }
@@ -438,7 +449,8 @@ func _parked(orient: int, line: float, along: float) -> void:
         2:
             _make_bike(pos, rot)
         _:
-            if not _make_model_vehicle("humvee", pos, rot):
+            var k := "supercar" if rng.randf() < 0.3 else "humvee"
+            if not _make_model_vehicle(k, pos, rot):
                 _make_car(pos, rot)
 
 
@@ -852,7 +864,36 @@ func _make_model_vehicle(key: String, pos: Vector3, rot: float) -> bool:
         inst.rotation.y = PI
     body.add_child(inst)
     _limit_view(inst, 90.0)
+    if key == "supercar":
+        _setup_lods(inst)
+        var anim := preload("res://car_anim.gd").new()
+        anim.setup(inst)
+        body.add_child(anim)
+        body.set("max_speed", 34.0)
+        body.set("accel", 14.0)
+        body.set("brake", 30.0)
     return true
+
+
+# Model mein teen detail level hain: qareeb wala sirf qareeb dikhana
+func _setup_lods(n: Node) -> void:
+    var nm := str(n.name)
+    if nm.begins_with("COL_"):
+        n.queue_free()
+        return
+    var g := n as GeometryInstance3D
+    if g:
+        g.set_meta("lod", true)
+        if nm.ends_with("LOD1"):
+            g.visibility_range_begin = 15.0
+            g.visibility_range_end = 40.0
+        elif nm.ends_with("LOD2"):
+            g.visibility_range_begin = 40.0
+            g.visibility_range_end = 170.0
+        else:
+            g.visibility_range_end = 15.0
+    for ch in n.get_children():
+        _setup_lods(ch)
 
 
 func _limit_view(n: Node, dist: float) -> void:
@@ -897,7 +938,27 @@ func _make_rickshaw(pos: Vector3, rot: float) -> void:
     _wheel(body, Vector3(0.6, 0.3, 0.75), 0.3, 0.2)
 
 
-func _make_bike(pos: Vector3, rot: float) -> void:
+const BIKE_KEYS := ["bike_scooter", "bike_cafe", "bike_street", "bike_enduro", "bike_chopper", "bike_cruiser", "bike_sport", "bike_touring", "bike_race", "bike_canopy"]
+
+
+func _strip_extras(n: Node) -> void:
+    var nm := str(n.name)
+    if nm.begins_with("COL_") or nm.begins_with("Puff_"):
+        n.queue_free()
+        return
+    for ch in n.get_children():
+        _strip_extras(ch)
+
+
+func _make_bike(pos: Vector3, rot: float, key: String = "") -> void:
+    if key == "":
+        key = BIKE_KEYS[rng.randi() % BIKE_KEYS.size()]
+    if _make_model_vehicle(key, pos, rot):
+        _strip_extras(last_vehicle)
+        var stand := preload("res://bike_stand.gd").new()
+        stand.setup(last_vehicle)
+        last_vehicle.add_child(stand)
+        return
     var body := _vehicle_body(pos, Vector3(0.6, 1.1, 1.9), rot)
     var bike_c := Color.from_hsv(rng.randf(), 0.6, 0.6)
     var cm := _tmat("metal_diff", bike_c, 0.8, bike_c)

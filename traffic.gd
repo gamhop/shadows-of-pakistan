@@ -125,6 +125,9 @@ func _kind() -> Dictionary:
     elif roll >= 0.55 and roll < 0.88:
         kind = "bike"
         cruise = rng.randf_range(9.0, 13.0)
+    elif roll >= 0.95:
+        kind = "supercar"
+        cruise = rng.randf_range(9.0, 13.0)
     elif roll >= 0.88:
         kind = "humvee"
         cruise = rng.randf_range(7.0, 10.0)
@@ -352,6 +355,9 @@ func _make_real(c: Dictionary, pos: Vector3, dir: Vector3) -> Node3D:
             city_node.call("_make_rickshaw", pos, rot)
         "bike":
             city_node.call("_make_bike", pos, rot)
+        "supercar":
+            if not city_node.call("_make_model_vehicle", "supercar", pos, rot):
+                city_node.call("_make_car", pos, rot)
         "humvee":
             if not city_node.call("_make_model_vehicle", "humvee", pos, rot):
                 city_node.call("_make_car", pos, rot)

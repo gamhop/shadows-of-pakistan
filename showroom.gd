@@ -10,11 +10,21 @@ const MAX_GARAGE := 6
 const MAX_GUARDS := 3
 
 const VEHICLES := [
-    {"key": "bike", "name": "Bike", "price": 1500},
+    {"key": "bike_scooter", "name": "Scooter", "price": 1500},
+    {"key": "bike_cafe", "name": "Cafe Racer", "price": 3000},
+    {"key": "bike_street", "name": "Street", "price": 3500},
+    {"key": "bike_enduro", "name": "Enduro", "price": 4000},
+    {"key": "bike_chopper", "name": "Chopper", "price": 5500},
+    {"key": "bike_cruiser", "name": "Cruiser", "price": 6000},
+    {"key": "bike_sport", "name": "Sport", "price": 8000},
+    {"key": "bike_touring", "name": "Touring", "price": 9000},
+    {"key": "bike_race", "name": "Race Sport", "price": 12000},
+    {"key": "bike_canopy", "name": "Future Canopy", "price": 20000},
     {"key": "rickshaw", "name": "Rickshaw", "price": 2500},
     {"key": "car", "name": "Car (Mehran)", "price": 5000},
     {"key": "truck", "name": "Truck", "price": 12000},
     {"key": "humvee", "name": "Humvee", "price": 15000},
+    {"key": "supercar", "name": "Supercar (vinish.dev, CC BY 4.0)", "price": 50000},
 ]
 const GUARD_PRICES := [4000, 6000, 9000]
 const WEAPONS := [
@@ -100,6 +110,26 @@ func _box(pos: Vector3, size: Vector3, color: Color, solid: bool = true) -> void
         holder.add_child(mi)
 
 
+# Counter par teen helmet (sirf numaish)
+func _show_helmets(c: Vector3) -> void:
+    var files := ["motorcycle-helmet", "motocross-helmet", "combat-helmet"]
+    for i in files.size():
+        var path := "res://assets/models/%s.glb" % files[i]
+        if not ResourceLoader.exists(path):
+            continue
+        var h := (load(path) as PackedScene).instantiate() as Node3D
+        h.position = c + Vector3(-2.2 + 2.2 * i, 1.02, -1.8)
+        h.scale = Vector3.ONE * 1.5
+        holder.add_child(h)
+
+    var credit := Label3D.new()
+    credit.text = "3D models: vinish.dev (CC BY 4.0)"
+    credit.font_size = 40
+    credit.pixel_size = 0.006
+    credit.position = c + Vector3(0, 2.6, -3.25)
+    holder.add_child(credit)
+
+
 func _build_showroom() -> void:
     var c := SHOP_POS
     var wall := Color(0.9, 0.88, 0.8)
@@ -110,6 +140,8 @@ func _build_showroom() -> void:
     _box(c + Vector3(0, 3.5, 3.5), Vector3(18, 1.0, 0.4), Color(0.05, 0.3, 0.15))
     _box(c + Vector3(0, 0.12, 0), Vector3(17, 0.03, 6.4), Color(0.45, 0.08, 0.08), false)
     _box(c + Vector3(0, 0.5, -1.8), Vector3(7, 1.0, 1.0), Color(0.35, 0.22, 0.12))
+
+    _show_helmets(c)
 
     var sign_label := Label3D.new()
     sign_label.text = "SHOWROOM"
@@ -172,11 +204,11 @@ func _spawn_vehicle(key: String, pos: Vector3) -> bool:
         return false
     var rot := 0.0
     match key:
-        "bike":
-            city.call("_make_bike", pos, rot)
+        "bike", "bike_scooter", "bike_cafe", "bike_street", "bike_enduro", "bike_chopper", "bike_cruiser", "bike_sport", "bike_touring", "bike_race", "bike_canopy":
+            city.call("_make_bike", pos, rot, "" if key == "bike" else key)
         "rickshaw":
             city.call("_make_rickshaw", pos, rot)
-        "truck", "humvee":
+        "truck", "humvee", "supercar":
             if not bool(city.call("_make_model_vehicle", key, pos, rot)):
                 city.call("_make_car", pos, rot)
         _:
@@ -374,7 +406,12 @@ func _build_ui() -> void:
 
     rows = VBoxContainer.new()
     rows.add_theme_constant_override("separation", 10)
-    box.add_child(rows)
+    var scroll := ScrollContainer.new()
+    scroll.custom_minimum_size = Vector2(0, 450)
+    scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+    rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    scroll.add_child(rows)
+    box.add_child(scroll)
 
     status_label = Label.new()
     status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -410,6 +447,7 @@ func _row(text: String, enabled: bool, cb: Callable) -> void:
     var b := _btn(text, Vector2(0, 80), 32)
     b.disabled = not enabled
     b.pressed.connect(cb)
+    b.mouse_filter = Control.MOUSE_FILTER_PASS   # ungli se list scroll ho
     rows.add_child(b)
 
 
