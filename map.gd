@@ -1,13 +1,19 @@
 extends CanvasLayer
 
-# Naqsha: kone mein chhota naqsha, dabane par poora mulk. Bare naqshe par kisi jagah
+# Naqsha: kone mein maujooda shehar ka naqsha, dabane par bara. Bare naqshe par kisi jagah
 # ko chhoo kar nishan lagao; peeli lakeer aur upar wala teer raasta batate hain.
 # Uttar (north) hamesha upar. Naqshe ki har jagah asal (offset wali) jagah hai.
 
 const Roads := preload("res://roads.gd")
 const Cities := preload("res://cities.gd")
+const Districts := preload("res://districts.gd")
 
-const MINI_ZOOM := 0.45            # pixel fi meter
+const MINI_SIZE := Vector2(400, 400)
+const MINI_ROAD_ZOOM := 0.055      # shehar se bahar chhote naqshe ka zoom (pixel fi meter)
+const CELL_M := 2405.0             # ek ilaqe ki chaurai (37 block x 65 m)
+const SHOP := Vector2(0.0, 22.5)
+# ilaqon ke rang, districts.gd ki tarteeb mein
+const KIND_COLOR := [Color(0.72, 0.45, 0.2), Color(0.3, 0.42, 0.62), Color(0.55, 0.5, 0.42), Color(0.45, 0.33, 0.48), Color(0.4, 0.42, 0.44), Color(0.22, 0.48, 0.25)]
 const MAX_ZOOM := 0.6
 const SEA_Z := 6600.0
 const LAND := Rect2(-27000, -56000, 57000, 62600)
@@ -34,6 +40,7 @@ var trail := PackedVector2Array()  # aap kahan se aaye
 var last_city := ""
 var tick := 0.0
 var slow := 1.0
+var shop_moved := false
 
 
 func _ready() -> void:
@@ -45,8 +52,8 @@ func _ready() -> void:
 
     mini = Button.new()
     mini.focus_mode = Control.FOCUS_NONE
-    mini.position = Vector2(40, 100)
-    mini.size = Vector2(320, 250)
+    mini.position = Vector2(40, 90)
+    mini.size = MINI_SIZE
     mini.pressed.connect(_open)
     add_child(mini)
     mini_view = Control.new()
@@ -76,11 +83,9 @@ func _ready() -> void:
     canvas.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     canvas.draw.connect(_draw_full)
     canvas.gui_input.connect(_map_input)
-    _btn("BAND KARO", Control.PRESET_TOP_RIGHT, Vector2(-340, 30), _close)
-    _btn("+", Control.PRESET_TOP_RIGHT, Vector2(-340, 160), _zoom_by.bind(1.8))
-    _btn("-", Control.PRESET_TOP_RIGHT, Vector2(-340, 280), _zoom_by.bind(1.0 / 1.8))
-    _btn("MAIN KAHAN", Control.PRESET_TOP_RIGHT, Vector2(-340, 400), _find_me)
-    _btn("NISHAN HATAO", Control.PRESET_TOP_RIGHT, Vector2(-340, 520), _clear_dest)
+    var list := [["BAND KARO", _close], ["+", _zoom_by.bind(1.8)], ["-", _zoom_by.bind(1.0 / 1.8)], ["SHEHAR", _show_city], ["PURA MULK", _show_country], ["MAIN KAHAN", _find_me], ["NISHAN HATAO", _clear_dest]]
+    for i in list.size():
+        _btn(list[i][0], Control.PRESET_TOP_RIGHT, Vector2(-330, 30 + i * 112), list[i][1])
 
 
 func _btn(text: String, preset: int, at: Vector2, cb: Callable) -> void:
@@ -91,7 +96,7 @@ func _btn(text: String, preset: int, at: Vector2, cb: Callable) -> void:
     full.add_child(b)
     b.set_anchors_preset(preset)
     b.offset_left = at.x
-    b.offset_right = at.x + 300.0
+    b.offset_right = at.x + 290.0
     b.offset_top = at.y
     b.offset_bottom = at.y + 95.0
     b.pressed.connect(cb)
@@ -132,6 +137,15 @@ func _process(delta: float) -> void:
         return
     slow += tick
     tick = 0.0
+    if not shop_moved:
+        # showroom ka button naqshe ke neeche
+        var showroom = main_node.get("showroom")
+        if showroom:
+            var sb = showroom.get("shop_btn")
+            if sb:
+                sb.offset_top = 505.0
+                sb.offset_bottom = 590.0
+                shop_moved = true
     var other_menu := get_tree().paused and not full.visible
     mini.visible = not other_menu and not full.visible
     arrow.visible = mini.visible
@@ -318,12 +332,19 @@ func _to_screen(w: Vector2, centre: Vector2, z: float, box: Vector2) -> Vector2:
     return box / 2.0 + (w - centre) * z
 
 
+# beech mein likha hua naam
+func _label(on: Control, at: Vector2, t: String, fs: int, color: Color = Color.WHITE) -> void:
+    var font := ThemeDB.fallback_font
+    var w := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+    _text(on, at - Vector2(w / 2.0, -fs * 0.35), t, fs, color)
+
+
+# zameen, samandar, shehar (rang-barange ilaqe), darya aur highway
 func _draw_world(on: Control, centre: Vector2, z: float) -> void:
     var box := on.size
     var seen := Rect2(centre - box / (2.0 * z), box / z)
     on.draw_rect(Rect2(Vector2.ZERO, box), Color(0.05, 0.12, 0.22))
-    var a := _to_screen(LAND.position, centre, z, box)
-    on.draw_rect(Rect2(a, LAND.size * z), Color(0.55, 0.47, 0.3))
+    on.draw_rect(Rect2(_to_screen(LAND.position, centre, z, box), LAND.size * z), Color(0.62, 0.54, 0.36))
     var sea := _to_screen(Vector2(LAND.position.x, SEA_Z), centre, z, box)
     on.draw_rect(Rect2(sea, Vector2(LAND.size.x * z, maxf(box.y - sea.y, 0.0))), Color(0.1, 0.3, 0.55))
 
@@ -333,21 +354,24 @@ func _draw_world(on: Control, centre: Vector2, z: float) -> void:
         var r := Rect2(c - Vector2(h, h), Vector2(h, h) * 2.0)
         if not r.intersects(seen):
             continue
-        on.draw_rect(Rect2(_to_screen(r.position, centre, z, box), r.size * z), Color(0.38, 0.38, 0.4))
-        # shehar ki sadkein (zoom kam ho to har chauthi)
-        var step := 1
-        while 65.0 * step * z < 14.0 and step < 64:
-            step *= 4
-        if 65.0 * step * z < 14.0:
-            continue
-        var grid: int = Roads.CITY_GRID[i]
-        var w := maxf(10.0 * z, 2.0)
-        for k in range(0, grid + 1, step):
-            var off := (k - grid / 2.0) * 65.0
-            if c.x + off > seen.position.x and c.x + off < seen.end.x:
-                on.draw_line(_to_screen(Vector2(c.x + off, r.position.y), centre, z, box), _to_screen(Vector2(c.x + off, r.end.y), centre, z, box), Color(0.75, 0.75, 0.75), w)
-            if c.y + off > seen.position.y and c.y + off < seen.end.y:
-                on.draw_line(_to_screen(Vector2(r.position.x, c.y + off), centre, z, box), _to_screen(Vector2(r.end.x, c.y + off), centre, z, box), Color(0.75, 0.75, 0.75), w)
+        for zx in range(-2, 3):
+            for zz in range(-2, 3):
+                var mid := c + Vector2(zx, zz) * CELL_M
+                var cell := Rect2(mid - Vector2(CELL_M, CELL_M) / 2.0, Vector2(CELL_M, CELL_M))
+                var kind: int = Districts.kind(i, Districts.zone(zx * 37, zz * 37))
+                var sr := Rect2(_to_screen(cell.position, centre, z, box), cell.size * z)
+                on.draw_rect(sr, KIND_COLOR[kind])
+                on.draw_rect(sr, Color(0, 0, 0, 0.35), false, 2.0)
+        # sadkein sirf bohat qareeb se
+        if z >= 0.22:
+            var grid: int = Roads.CITY_GRID[i]
+            var w := maxf(10.0 * z, 2.0)
+            for k in grid + 1:
+                var off := (k - grid / 2.0) * 65.0
+                if c.x + off > seen.position.x and c.x + off < seen.end.x:
+                    on.draw_line(_to_screen(Vector2(c.x + off, r.position.y), centre, z, box), _to_screen(Vector2(c.x + off, r.end.y), centre, z, box), Color(0.15, 0.15, 0.17), w)
+                if c.y + off > seen.position.y and c.y + off < seen.end.y:
+                    on.draw_line(_to_screen(Vector2(r.position.x, c.y + off), centre, z, box), _to_screen(Vector2(r.end.x, c.y + off), centre, z, box), Color(0.15, 0.15, 0.17), w)
 
     for water in Roads.WATERS:
         var line := PackedVector2Array()
@@ -359,6 +383,15 @@ func _draw_world(on: Control, centre: Vector2, z: float) -> void:
         for q in h:
             line.append(_to_screen(_flat(q), centre, z, box))
         on.draw_polyline(line, Color(0.93, 0.93, 0.93), maxf(10.0 * z, 4.0))
+
+
+# highway ke dono sire par jo shehar hai
+func _city_near(p: Vector2) -> int:
+    var best := 0
+    for i in Roads.CITY_POS.size():
+        if p.distance_to(_flat(Roads.CITY_POS[i])) < p.distance_to(_flat(Roads.CITY_POS[best])):
+            best = i
+    return best
 
 
 func _draw_line_world(on: Control, pts: PackedVector2Array, centre: Vector2, z: float, color: Color, w: float) -> void:
@@ -390,39 +423,69 @@ func _text(on: Control, at: Vector2, t: String, fs: int, color: Color = Color.WH
 
 
 # qareeb ki gaariyan (peeli) aur dushman (lal)
-func _draw_people(centre: Vector2, z: float) -> void:
-    var box := mini_view.size
-    var reach := box.length() / (2.0 * z) + 20.0
+func _draw_people(on: Control, centre: Vector2, z: float, cars: bool) -> void:
+    var box := on.size
+    var reach := minf(box.length() / (2.0 * z) + 20.0, 1500.0)
     var off := Roads.offset()
     var mine = null
     var drive = main_node.get("drive")
     if drive and bool(main_node.get("driving")):
         mine = drive.get("car")
-    for n in get_tree().get_nodes_in_group("vehicles"):
-        var v := n as Node3D
-        if v == null or v == mine:
-            continue
-        var w := _flat(v.global_position + off)
-        if w.distance_to(centre) < reach:
-            mini_view.draw_circle(_to_screen(w, centre, z, box), 6.0, Color(1.0, 0.85, 0.2))
-    var traffic = main_node.get("traffic")
-    if traffic:
-        for c in traffic.get("cars"):
-            if c["node"] != null or absf(float(c["wx"]) - centre.x) > reach + 200.0 or absf(float(c["wz"]) - centre.y) > reach + 200.0:
+    if cars:
+        for n in get_tree().get_nodes_in_group("vehicles"):
+            var v := n as Node3D
+            if v == null or v == mine:
                 continue
-            var info: Array = traffic.call("_place_of", c)
-            var w := _flat(info[0])
+            var w := _flat(v.global_position + off)
             if w.distance_to(centre) < reach:
-                mini_view.draw_circle(_to_screen(w, centre, z, box), 5.0, Color(0.8, 0.7, 0.3))
+                on.draw_circle(_to_screen(w, centre, z, box), 7.0, Color(1.0, 0.85, 0.2))
+        var traffic = main_node.get("traffic")
+        if traffic:
+            for c in traffic.get("cars"):
+                if c["node"] != null or absf(float(c["wx"]) - centre.x) > reach + 200.0 or absf(float(c["wz"]) - centre.y) > reach + 200.0:
+                    continue
+                var info: Array = traffic.call("_place_of", c)
+                var w := _flat(info[0])
+                if w.distance_to(centre) < reach:
+                    on.draw_circle(_to_screen(w, centre, z, box), 6.0, Color(0.95, 0.75, 0.2))
     var combat = main_node.get("combat")
     if combat:
         var holder = combat.get("holder")
         if holder != null and is_instance_valid(holder):
             for e in holder.get_children():
                 if e is Node3D and e.get("dead") == false:
-                    var w := _flat(e.global_position + off)
-                    if w.distance_to(centre) < reach:
-                        mini_view.draw_circle(_to_screen(w, centre, z, box), 7.0, Color(1.0, 0.15, 0.1))
+                    var at := _to_screen(_flat(e.global_position + off), centre, z, box)
+                    on.draw_circle(at, 6.0, Color(1.0, 0.15, 0.1))
+
+
+func _draw_shop(on: Control, at: Vector2, fs: int) -> void:
+    on.draw_rect(Rect2(at - Vector2(9, 9), Vector2(18, 18)), Color(0.2, 1.0, 0.4))
+    on.draw_rect(Rect2(at - Vector2(9, 9), Vector2(18, 18)), Color.BLACK, false, 2.0)
+    _label(on, at + Vector2(0, -fs), "SHOWROOM", fs, Color(0.4, 1.0, 0.55))
+
+
+# shehar se nikalne wali sadkein: "Lahore ->"
+func _draw_exits(on: Control, city: int, centre: Vector2, z: float, fs: int) -> void:
+    var c := _flat(Roads.CITY_POS[city])
+    var h: float = Roads.half(city)
+    for hi in Roads.HIGHWAYS.size():
+        var total: float = Roads.length(hi)
+        var a := _flat(Roads.at(hi, 0.0)[0])
+        var b := _flat(Roads.at(hi, total)[0])
+        for pair in [[a, b], [b, a]]:
+            var here: Vector2 = pair[0]
+            if _city_near(here) != city:
+                continue
+            var there: int = _city_near(pair[1])
+            var dir := Vector2.ZERO
+            if absf(here.x - c.x) > absf(here.y - c.y):
+                dir.x = signf(here.x - c.x)
+            else:
+                dir.y = signf(here.y - c.y)
+            var mark := "^ " if dir.y < 0.0 else ("v " if dir.y > 0.0 else ("< " if dir.x < 0.0 else "> "))
+            var at := _to_screen(here - dir * h * 0.04, centre, z, on.size)
+            at = at.clamp(Vector2(70, 24), on.size - Vector2(70, 14))
+            _label(on, at, mark + names[there], fs, Color(1.0, 0.95, 0.6))
 
 
 func _draw_mini() -> void:
@@ -431,20 +494,54 @@ func _draw_mini() -> void:
         return
     var p: Vector2 = me[0]
     var box := mini_view.size
-    var z := MINI_ZOOM
-    _draw_world(mini_view, p, z)
-    _draw_line_world(mini_view, trail, p, z, Color(0.3, 0.8, 1.0, 0.7), 4.0)
-    _draw_line_world(mini_view, route, p, z, Color(1.0, 0.85, 0.1), 8.0)
-    _draw_people(p, z)
+    var city := _city_at(p)
+    var centre := p
+    var z := MINI_ROAD_ZOOM
+    if city >= 0:
+        # poora shehar ek saath
+        centre = _flat(Roads.CITY_POS[city])
+        z = box.x / (Roads.half(city) * 2.0)
+    _draw_world(mini_view, centre, z)
+    _draw_line_world(mini_view, trail, centre, z, Color(0.3, 0.85, 1.0, 0.8), 3.0)
+    _draw_line_world(mini_view, route, centre, z, Color(1.0, 0.85, 0.1), 6.0)
+
+    var font := ThemeDB.fallback_font
+    if city >= 0:
+        # har ilaqe ka naam
+        var cell := CELL_M * z
+        for zx in range(-2, 3):
+            for zz in range(-2, 3):
+                var zi: int = Districts.zone(zx * 37, zz * 37)
+                var words: PackedStringArray = str(Districts.NAMES[city][zi]).split(" ")
+                var at := _to_screen(centre + Vector2(zx, zz) * CELL_M, centre, z, box)
+                for k in words.size():
+                    var fs := 17
+                    while fs > 11 and font.get_string_size(words[k], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > cell - 4.0:
+                        fs -= 1
+                    _label(mini_view, at + Vector2(0, (k - (words.size() - 1) / 2.0) * 18.0), words[k], fs)
+        _draw_exits(mini_view, city, centre, z, 20)
+        if city == 0:
+            _draw_shop(mini_view, _to_screen(SHOP, centre, z, box), 18)
+    else:
+        for i in Roads.CITY_POS.size():
+            _label(mini_view, _to_screen(_flat(Roads.CITY_POS[i]), centre, z, box), names[i].to_upper(), 24)
+
+    _draw_people(mini_view, centre, z, false)
     if has_dest:
-        var at := _to_screen(dest, p, z, box).clamp(Vector2(20, 40), box - Vector2(32, 20))
-        _draw_flag(mini_view, at)
-    _draw_me(mini_view, box / 2.0, me[1])
-    _text(mini_view, Vector2(box.x - 34, 34), "N", 30)
+        _draw_flag(mini_view, _to_screen(dest, centre, z, box).clamp(Vector2(20, 40), box - Vector2(32, 20)))
+    _draw_me(mini_view, _to_screen(p, centre, z, box), me[1])
+
+    var head := last_city
+    if city >= 0:
+        var zi: int = Districts.zone(int(floorf((p.x - centre.x) / 65.0 + 0.5)), int(floorf((p.y - centre.y) / 65.0 + 0.5)))
+        head = "%s: %s" % [names[city], Districts.NAMES[city][zi]]
+    elif last_city != "":
+        head = "Aaye: " + last_city
+    mini_view.draw_rect(Rect2(0, box.y - 34, box.x, 34), Color(0, 0, 0, 0.7))
+    _text(mini_view, Vector2(10, box.y - 9), head, 24)
     if has_dest:
-        _text(mini_view, Vector2(10, box.y - 44), "Jana: %s  %.1f km" % [dest_name, route_len / 1000.0], 24, Color(1.0, 0.9, 0.3))
-    if last_city != "":
-        _text(mini_view, Vector2(10, box.y - 14), ("Shehar: " if _city_at(p) >= 0 else "Aaye: ") + last_city, 24)
+        mini_view.draw_rect(Rect2(0, box.y - 66, box.x, 32), Color(0, 0, 0, 0.7))
+        _text(mini_view, Vector2(10, box.y - 42), "Jana: %s  %.1f km" % [dest_name, route_len / 1000.0], 22, Color(1.0, 0.9, 0.3))
     mini_view.draw_rect(Rect2(Vector2.ZERO, box), Color.WHITE, false, 4.0)
 
 
@@ -467,28 +564,67 @@ func _draw_arrow() -> void:
 
 func _draw_full() -> void:
     _draw_world(canvas, view, zoom)
-    _draw_line_world(canvas, trail, view, zoom, Color(0.3, 0.8, 1.0), 5.0)
-    _draw_line_world(canvas, route, view, zoom, Color(1.0, 0.85, 0.1), 9.0)
     var box := canvas.size
+    _draw_line_world(canvas, trail, view, zoom, Color(0.3, 0.85, 1.0), 5.0)
+    _draw_line_world(canvas, route, view, zoom, Color(1.0, 0.85, 0.1), 9.0)
+
+    # ilaqon, darya aur sadkon ke naam
+    _label(canvas, _to_screen(Vector2(1500, 10500) if zoom > 0.03 else Vector2(1500, 6900), view, zoom, box), "SAMANDAR", 34, Color(0.6, 0.85, 1.0))
+    if zoom < 0.04:
+        for area in [["BALOCHISTAN", Vector2(-19000, -31000)], ["SINDH KA REGISTAN", Vector2(12000, -10000)], ["PUNJAB KE KHET", Vector2(10000, -28000)], ["SHUMALI PAHAR", Vector2(-4000, -53000)]]:
+            _label(canvas, _to_screen(area[1], view, zoom, box), area[0], 26, Color(0.25, 0.14, 0.05))
+    _label(canvas, _to_screen(Vector2(-4500, -26500), view, zoom, box), "Darya-e-Sindh", 28, Color(0.75, 0.9, 1.0))
+    for i in range(1, Roads.WATERS.size()):
+        var pts: Array = Roads.WATERS[i]["pts"]
+        _label(canvas, _to_screen((_flat(pts[0]) + _flat(pts[1])) / 2.0, view, zoom, box), "Nehar", 24, Color(0.75, 0.9, 1.0))
+    for hi in Roads.HIGHWAYS.size():
+        var total: float = Roads.length(hi)
+        var from := _city_near(_flat(Roads.at(hi, 0.0)[0]))
+        var to := _city_near(_flat(Roads.at(hi, total)[0]))
+        var at := _to_screen(_flat(Roads.at(hi, total / 2.0)[0]), view, zoom, box)
+        _label(canvas, at, "%s - %s (%.0f km)" % [names[from], names[to], total / 1000.0], 22)
+
     for i in Roads.CITY_POS.size():
-        var at := _to_screen(_flat(Roads.CITY_POS[i]), view, zoom, box)
-        _text(canvas, at + Vector2(-60, -8), names[i].to_upper(), 34)
-    if zoom > 0.03:
-        var shop := _to_screen(Vector2(0, 22.5), view, zoom, box)
-        canvas.draw_circle(shop, 9.0, Color(0.2, 1.0, 0.4))
-        _text(canvas, shop + Vector2(14, 8), "Showroom", 26)
-    if has_dest:
-        _draw_flag(canvas, _to_screen(dest, view, zoom, box))
+        var c := _flat(Roads.CITY_POS[i])
+        if zoom * CELL_M >= 110.0:
+            # qareeb: har ilaqe ka naam aur qisam
+            for zx in range(-2, 3):
+                for zz in range(-2, 3):
+                    var zi: int = Districts.zone(zx * 37, zz * 37)
+                    var at := _to_screen(c + Vector2(zx, zz) * CELL_M, view, zoom, box)
+                    if not Rect2(Vector2(-200, -100), box + Vector2(400, 200)).has_point(at):
+                        continue
+                    _label(canvas, at + Vector2(0, -14), str(Districts.NAMES[i][zi]), 28)
+                    _label(canvas, at + Vector2(0, 20), str(Districts.LABEL[Districts.kind(i, zi)]), 20, Color(0.85, 0.85, 0.85))
+            if _city_at(view) == i:
+                _draw_exits(canvas, i, view, zoom, 28)
+            _label(canvas, _to_screen(c + Vector2(0, -Roads.half(i)), view, zoom, box) + Vector2(0, -24), names[i].to_upper(), 40, Color(1.0, 0.95, 0.6))
+        else:
+            _label(canvas, _to_screen(c, view, zoom, box), names[i].to_upper(), 34)
+    if zoom > 0.04:
+        _draw_shop(canvas, _to_screen(SHOP, view, zoom, box), 24)
+
     var me := _me()
     if not me.is_empty():
+        if zoom >= 0.2:
+            _draw_people(canvas, view, zoom, true)
         var at := _to_screen(me[0], view, zoom, box)
         _draw_me(canvas, at, me[1])
-        _text(canvas, at + Vector2(24, 34), "AAP", 28, Color(1.0, 0.5, 0.4))
+        _label(canvas, at + Vector2(0, 40), "AAP", 28, Color(1.0, 0.55, 0.45))
+    if has_dest:
+        _draw_flag(canvas, _to_screen(dest, view, zoom, box))
+
+    # rang ka matlab
+    canvas.draw_rect(Rect2(20, 20, 330, 6 * 40 + 16), Color(0, 0, 0, 0.7))
+    for k in KIND_COLOR.size():
+        canvas.draw_rect(Rect2(36, 34 + k * 40, 28, 28), KIND_COLOR[k])
+        _text(canvas, Vector2(78, 58 + k * 40), Districts.LABEL[k], 26)
+
     var help := "Jahan jana hai wahan chhuo. Ungli ghasit kar naqsha hilao."
     if has_dest:
         help = "Jana: %s, %.1f km (peeli lakeer)" % [dest_name, route_len / 1000.0]
-    _text(canvas, Vector2(40, box.y - 90), help, 34)
-    _text(canvas, Vector2(40, box.y - 40), "Neeli lakeer: aap jahan se aaye", 30, Color(0.5, 0.85, 1.0))
+    _text(canvas, Vector2(40, box.y - 80), help, 34)
+    _text(canvas, Vector2(40, box.y - 32), "Neeli lakeer: aap jahan se aaye", 28, Color(0.5, 0.85, 1.0))
 
 
 # ------------------------------------------------------------ bara naqsha
@@ -510,12 +646,31 @@ func _open() -> void:
     full.visible = true
     mini.visible = false
     arrow.visible = false
+    var me := _me()
+    if not me.is_empty() and _city_at(me[0]) >= 0:
+        _show_city()
+    else:
+        _show_country()
+    if not me.is_empty():
+        _make_route(me[0])
+    canvas.queue_redraw()
+
+
+func _show_city() -> void:
+    var me := _me()
+    if me.is_empty():
+        return
+    var i := _city_near(me[0])
+    var box := get_viewport().get_visible_rect().size
+    view = _flat(Roads.CITY_POS[i])
+    zoom = minf(box.x, box.y) / (Roads.half(i) * 2.15)
+    canvas.queue_redraw()
+
+
+func _show_country() -> void:
     var box := get_viewport().get_visible_rect().size
     zoom = minf(box.x / LAND.size.x, box.y / LAND.size.y)
     view = LAND.get_center()
-    var me := _me()
-    if not me.is_empty():
-        _make_route(me[0])
     canvas.queue_redraw()
 
 
@@ -525,7 +680,7 @@ func _close() -> void:
 
 
 func _zoom_by(k: float) -> void:
-    var box := canvas.size
+    var box := get_viewport().get_visible_rect().size
     var least := minf(box.x / LAND.size.x, box.y / LAND.size.y)
     zoom = clampf(zoom * k, least, MAX_ZOOM)
     canvas.queue_redraw()
@@ -551,10 +706,17 @@ func _set_dest(w: Vector2) -> void:
     dest_name = "Nishan"
     var c := _city_at(dest)
     if c >= 0:
-        dest_name = names[c]
-        # door se poora shehar chuna ho to us ke markaz par
+        var centre := _flat(Roads.CITY_POS[c])
         if zoom < 0.04:
-            dest = _flat(Roads.CITY_POS[c]) + Vector2(32.5, 32.5)
+            # door se poora shehar chuna: us ke markaz par
+            dest = centre + Vector2(32.5, 32.5)
+            dest_name = names[c]
+        else:
+            var zi: int = Districts.zone(int(floorf((dest.x - centre.x) / 65.0 + 0.5)), int(floorf((dest.y - centre.y) / 65.0 + 0.5)))
+            dest_name = "%s, %s" % [Districts.NAMES[c][zi], names[c]]
+    if zoom > 0.04 and dest.distance_to(SHOP) * zoom < 50.0:
+        dest = SHOP
+        dest_name = "Showroom"
     has_dest = true
     var me := _me()
     if not me.is_empty():
