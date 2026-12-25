@@ -134,18 +134,10 @@ func _download() -> void:
         state = SYSTEM
         btn.text = "Download shuru..."
         return
-    # Android wala tareeqa na chale to game khud download karta hai
-    down = HTTPRequest.new()
-    down.use_threads = true
-    down.download_chunk_size = 262144
-    down.download_file = path + ".part"
-    add_child(down)
-    down.request_completed.connect(_on_downloaded)
-    if down.request(apk_url, ["User-Agent: shadows-of-pakistan"]) != OK:
-        _failed()
-        return
-    state = DOWNLOADING
-    btn.text = "Download shuru..."
+    # warna phone ka browser download kare
+    OS.shell_open(apk_url)
+    state = IDLE
+    btn.text = "Browser mein download khola"
 
 
 # Android ke DownloadManager ko kaam de do (notification mein bhi progress)
