@@ -5,6 +5,7 @@ extends Node3D
 # setup("fauji" | "dushman" | "police"), animate(speed, delta), aim(point), lower(),
 # fire(), reload(), flash(), die().
 
+const Pose := preload("res://pose.gd")
 const MODEL_PATH := "res://assets/models/hero_pak.glb"
 const RIFLE_PATH := "res://assets/models/rifle.glb"
 const UNIFORMS := {
@@ -45,6 +46,9 @@ var reload_left := 0.0
 var fire_left := 0.0
 var flash_v := 0.0
 var dead := false
+var pose: RefCounted
+var melee_kind := ""
+var melee_t := 0.0
 
 
 # true agar model load ho gaya
@@ -79,6 +83,7 @@ func setup(uniform: String = "fauji") -> bool:
     arm_r = _arm("Right")
     arm_l = _arm("Left")
     _build_rifle()
+    pose = Pose.new(skel)
     process_priority = 10      # animation ke baad haath rifle par rakhte hain
     _play("rifle_idle", 0.0)
     return true
@@ -172,6 +177,11 @@ func reload() -> void:
         gun_anim.play("reload", 0.05)
 
 
+func melee(kind: String) -> void:
+    melee_kind = kind
+    melee_t = 0.0
+
+
 func flash() -> void:
     flash_v = 0.9
     if mat:
@@ -223,6 +233,16 @@ func _process(delta: float) -> void:
         if gun_anim.has_animation("idle"):
             gun_anim.play("idle", 0.1)
     _hold_rifle()
+    if melee_kind == "kick":
+        melee_t += delta
+        pose.kick(global_transform.basis, sin(PI * clampf(melee_t / 0.6, 0.0, 1.0)))
+        if melee_t >= 0.6:
+            pose.rest("kick")
+            melee_kind = ""
+    elif melee_kind != "":
+        melee_t += delta
+        if melee_t >= 0.4:
+            melee_kind = ""
 
 
 # rifle seene ke aage, naali nishane ki taraf; dono haath us par
@@ -242,6 +262,8 @@ func _hold_rifle() -> void:
         pitch = clampf(atan2(d.y, Vector2(d.x, d.z).length()), -1.1, 1.1)
         grip_pos = shoulders + Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch) * HOLD
     var b := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)
+    if melee_kind == "punch":
+        grip_pos += -b.z * 0.35 * sin(PI * clampf(melee_t / 0.4, 0.0, 1.0))
     weapon.global_transform = Transform3D(b, grip_pos - b * (GRIP * LENGTH))
     if body == null:
         return

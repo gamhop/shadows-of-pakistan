@@ -150,6 +150,8 @@ func _ready() -> void:
     add_child(preload("res://touch_buttons.gd").new())
     add_child(preload("res://updater.gd").new())
     add_child(preload("res://map.gd").new())
+    add_child(preload("res://police.gd").new())
+    add_child(preload("res://melee.gd").new())
     load_city(0)
 
 

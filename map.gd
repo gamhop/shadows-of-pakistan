@@ -602,7 +602,15 @@ func _draw_mini() -> void:
                 if e is Node3D and e.get("dead") == false:
                     var w := _flat(e.global_position + off3)
                     if w.distance_to(p) < reach:
-                        mini_view.draw_circle(mid + (w - p).rotated(turn) * z, 8.0, Color(1.0, 0.15, 0.1))
+                        var dot := Color(0.25, 0.5, 1.0) if e.get("uniform") == "police" else Color(1.0, 0.15, 0.1)
+                        mini_view.draw_circle(mid + (w - p).rotated(turn) * z, 8.0, dot)
+    # police ki gaariyan: laal-neeli jhapakti, door hon to kinare par
+    var blink := Color(1.0, 0.15, 0.15) if Time.get_ticks_msec() % 600 < 300 else Color(0.2, 0.45, 1.0)
+    for n in get_tree().get_nodes_in_group("police_car"):
+        var v := n as Node3D
+        if v:
+            var at := mid + ((_flat(v.global_position + off3) - p).rotated(turn) * z).limit_length(mid.x - 18.0)
+            mini_view.draw_rect(Rect2(at - Vector2(9, 9), Vector2(18, 18)), blink)
     var rim := mid.x - 26.0
     var shop := (SHOP - p).rotated(turn) * z
     if p.distance_to(SHOP) < 1500.0:

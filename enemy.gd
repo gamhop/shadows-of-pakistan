@@ -45,6 +45,9 @@ var was_head := false
 var rng := RandomNumberGenerator.new()
 var ammo := MAG
 var reload_left := 0.0
+var uniform := "dushman"    # "police" bhi
+var hunter := false         # police: hamesha aap ke peeche
+var holds_fire := false     # police 1 star par goli nahi chalati
 
 
 func _ready() -> void:
@@ -62,7 +65,7 @@ func _ready() -> void:
     add_child(col_shape)
 
     var r := SoldierRig.new()
-    if r.call("setup", "dushman"):
+    if r.call("setup", uniform):
         rig = r
         add_child(rig)
     else:
@@ -263,7 +266,10 @@ func _physics_process(delta: float) -> void:
     var flat := player.global_position - global_position
     flat.y = 0.0
     var dist := flat.length()
-    var sees := dist < SIGHT_RANGE and _has_line_of_sight()
+    var sees := dist < (45.0 if hunter else SIGHT_RANGE) and _has_line_of_sight()
+    if hunter:
+        chasing = true
+        lost_time = 0.0
     if sees:
         if not chasing and growl_cd <= 0.0:
             _snd("e_growl", 0.0)
@@ -277,7 +283,7 @@ func _physics_process(delta: float) -> void:
             home = global_position
             idle_time = 1.0
 
-    var shooting := rig != null and chasing and sees and dist > ATTACK_RANGE and dist <= SHOOT_RANGE
+    var shooting := rig != null and not holds_fire and chasing and sees and dist > ATTACK_RANGE and dist <= SHOOT_RANGE
     if rig:
         if chasing and sees:
             rig.call("aim", player.global_position + Vector3(0, 1.2, 0))
@@ -297,6 +303,8 @@ func _physics_process(delta: float) -> void:
         velocity.z = dir.z * CHASE_SPEED
         if dist <= ATTACK_RANGE and attack_cd <= 0.0:
             attack_cd = ATTACK_COOLDOWN
+            if rig:
+                rig.call("melee", "kick" if rng.randf() < 0.5 else "punch")
             _hit_player()
     elif idle_time > 0.0:
         idle_time -= delta
