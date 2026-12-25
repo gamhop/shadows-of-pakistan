@@ -12,6 +12,7 @@ enum { IDLE, DOWNLOADING, SYSTEM, READY }
 const CFG := "user://update.cfg"    # kaunsi file download ho rahi thi
 
 var btn: Button
+var check_http: HTTPRequest
 var fill: ColorRect
 var apk_url := ""
 var apk_size := 0
@@ -51,22 +52,36 @@ func _ready() -> void:
 
     if BuildInfo.BUILD == "dev":
         return
-    var http := HTTPRequest.new()
-    http.timeout = 15.0
-    add_child(http)
-    http.request_completed.connect(_on_checked)
-    http.request(API, ["User-Agent: shadows-of-pakistan", "Accept: application/vnd.github+json"])
+    check_http = HTTPRequest.new()
+    check_http.timeout = 30.0
+    add_child(check_http)
+    check_http.request_completed.connect(_on_checked)
+    btn.visible = true
+    _check()
+
+
+func _check() -> void:
+    if check_http == null or state != IDLE:
+        return
+    var err := check_http.request(API, ["User-Agent: shadows-of-pakistan", "Accept: application/vnd.github+json"])
+    if err == OK:
+        btn.text = "Check ho raha hai..."
+    elif err != ERR_BUSY:
+        btn.text = "Check nahi hua. Dobara"
 
 
 func _on_checked(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
     if result != HTTPRequest.RESULT_SUCCESS or code != 200:
-        return    # internet nahi ya release nahi: chup chaap game chalta rahe
+        btn.text = "Check nahi hua (%d/%d). Dobara" % [result, code]
+        return
     var data = JSON.parse_string(body.get_string_from_utf8())
     if not (data is Dictionary):
+        btn.text = "Check nahi hua. Dobara"
         return
     latest = int(str(data.get("tag_name", "")).trim_prefix("build-"))
     var mine := int(str(BuildInfo.BUILD).get_slice("-", 0))
     if latest <= mine:
+        btn.text = "Naya update nahi. CHECK UPDATE"
         _clean(_folder())       # install ho chuki, purani files hata do
         return
     for a in data.get("assets", []):
@@ -74,6 +89,7 @@ func _on_checked(result: int, code: int, _headers: PackedStringArray, body: Pack
             apk_url = str(a.get("browser_download_url", ""))
             apk_size = int(a.get("size", 0))
     if apk_url == "":
+        btn.text = "APK abhi nahi aayi. Dobara"
         return
     btn.text = "UPDATE (%d)  %.0f MB" % [latest, apk_size / 1048576.0]
     # pehle se shuru ki hui download?
@@ -112,7 +128,9 @@ func _clean(folder: String) -> void:
 
 
 func _on_pressed() -> void:
-    if state == IDLE or (state == SYSTEM and still > 30.0):
+    if apk_url == "":
+        _check()
+    elif state == IDLE or (state == SYSTEM and still > 30.0):
         _download()
     elif state == READY:
         _install()
