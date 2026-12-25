@@ -402,8 +402,8 @@ func _input(event: InputEvent) -> void:
         if d.index == stick_touch:
             _update_stick(d.position)
         elif d.index == look_touch:
-            cam_yaw -= d.relative.x * 0.005 * float(Engine.get_meta("cam_sens", 1.0))
-            cam_pitch = clampf(cam_pitch - d.relative.y * 0.0045 * float(Engine.get_meta("cam_sens", 1.0)), PITCH_MIN, PITCH_MAX)
+            cam_yaw -= d.relative.x * 0.005 * minf(cam.fov / 60.0, 1.0) * float(Engine.get_meta("cam_sens", 1.0))
+            cam_pitch = clampf(cam_pitch - d.relative.y * 0.0045 * minf(cam.fov / 60.0, 1.0) * float(Engine.get_meta("cam_sens", 1.0)), PITCH_MIN, PITCH_MAX)
 
 
 # kya is jagah koi button hai? (to wahan se camera na ghume)

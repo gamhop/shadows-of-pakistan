@@ -45,6 +45,10 @@ var body: Node3D
 var aiming := false
 var holstered := false
 var fov_now := 60.0
+const ZOOMS := [40.0, 28.0, 18.0, 10.0]     # chhota = zyada zoom
+var zoom_i := 0
+var zoom_in_btn: Button
+var zoom_out_btn: Button
 var melee_left := 0.0
 var melee_done := true
 var buttons: CanvasLayer
@@ -251,6 +255,8 @@ func _build_buttons() -> void:
     root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     aim_btn = _button(root, "AIM", -920.0, -500.0)
     aim_btn.pressed.connect(_on_aim)
+    zoom_out_btn = _zoom_button(root, "ZOOM -", -230.0, -1)
+    zoom_in_btn = _zoom_button(root, "ZOOM +", 30.0, 1)
     _button(root, "MELEE", -690.0, -500.0).pressed.connect(_on_melee)
     holster_btn = _button(root, "HOLSTER", -920.0, -620.0)
     holster_btn.pressed.connect(_on_holster)
@@ -280,6 +286,23 @@ func _reloading() -> bool:
     var r: float = combat.get("reload_left")
     var e: float = combat.get("empty_left")
     return r > 0.0 or e > 0.0
+
+
+func _zoom_button(root: Control, text: String, x: float, step: int) -> Button:
+    var b := Button.new()
+    b.text = text
+    b.focus_mode = Control.FOCUS_NONE
+    b.visible = false
+    b.add_theme_font_size_override("font_size", 30)
+    b.anchor_left = 0.5
+    b.anchor_right = 0.5
+    b.offset_left = x
+    b.offset_right = x + 200.0
+    b.offset_top = 120.0
+    b.offset_bottom = 200.0
+    b.pressed.connect(func(): zoom_i = clampi(zoom_i + step, 0, ZOOMS.size() - 1))
+    root.add_child(b)
+    return b
 
 
 func _on_aim() -> void:
@@ -407,6 +430,10 @@ func _process(delta: float) -> void:
     if main_node.get("run_on"):
         aiming = false
     aim_btn.text = "AIM ON" if aiming else "AIM"
+    if not aiming:
+        zoom_i = 0
+    zoom_in_btn.visible = aiming
+    zoom_out_btn.visible = aiming
 
     if melee_left > 0.0:
         melee_left -= delta
@@ -425,7 +452,7 @@ func _process(delta: float) -> void:
     var cam := main_node.get("cam") as Camera3D
     if cam:
         if aiming:
-            fov_now = lerpf(fov_now, AIM_FOV, clampf(12.0 * delta, 0.0, 1.0))
+            fov_now = lerpf(fov_now, ZOOMS[zoom_i], clampf(12.0 * delta, 0.0, 1.0))
             cam.fov = fov_now
         else:
             fov_now = cam.fov

@@ -79,13 +79,14 @@ func _physics_process(delta: float) -> void:
     flash_t += delta
     var red := fmod(flash_t, 0.5) < 0.25
     for c in cars:
-        c.get_meta("red").visible = red
-        c.get_meta("blue").visible = not red
+        var on: bool = not c.get_meta("empty")
+        c.get_meta("red").visible = on and red
+        c.get_meta("blue").visible = on and not red
         _drive_car(c, me, driving, delta)
 
     var seen := false
     for c in cars:
-        if c.global_position.distance_to(me) < LOST_DIST:
+        if not c.get_meta("empty") and c.global_position.distance_to(me) < LOST_DIST:
             seen = true
     for o in officers.duplicate():
         if o.get("dead"):
@@ -120,7 +121,7 @@ func _physics_process(delta: float) -> void:
 
     spawn_t -= delta
     var want_cars := 1 if wanted <= 2 else (2 if wanted <= 4 else 3)
-    if spawn_t <= 0.0 and cars.size() < want_cars:
+    if spawn_t <= 0.0 and _active_cars() < want_cars:
         spawn_t = 6.0
         _spawn_car(me)
 
@@ -160,7 +161,7 @@ func _police_near(me: Vector3, r: float) -> bool:
         if not o.get("dead") and o.global_position.distance_to(me) < r:
             return true
     for c in cars:
-        if c.global_position.distance_to(me) < r:
+        if not c.get_meta("empty") and c.global_position.distance_to(me) < r:
             return true
     return false
 
@@ -234,12 +235,16 @@ func _spawn_car(me: Vector3) -> void:
             dir = Vector3(-sgn, 0, 0)
     at.y = 0.0
     var car := _make_car()
+    _make_solid(car)
+    car.set_meta("crew_n", 2)
+    car.set_meta("crew", [])
+    car.set_meta("empty", false)
     holder.add_child(car)
     car.global_position = at - off
     car.set_meta("dir", dir)
     car.set_meta("deployed", false)
     cars.append(car)
-    if siren and cars.size() == 1:
+    if siren and _active_cars() == 0:
         var s := AudioStreamPlayer3D.new()
         s.stream = siren
         s.unit_size = 8.0
@@ -258,14 +263,32 @@ func _drive_car(car: Node3D, me: Vector3, driving: bool, delta: float) -> void:
         cars.erase(car)
         car.queue_free()
         return
+    if car.get_meta("empty"):
+        if dist > 120.0:
+            cars.erase(car)
+            car.queue_free()
+        return
+    if car.get_meta("deployed"):
+        var alive := _crew_alive(car)
+        if alive.is_empty():
+            _empty(car)
+            return
+        # khilari bhaag gaya: zinda sipahi wapas baithte hain, phir gaari chalti hai
+        var far := dist > 45.0 and alive.all(func(o): return o.global_position.distance_to(me) > 30.0)
+        if far or (driving and dist > 20.0):
+            for o in alive:
+                officers.erase(o)
+                o.queue_free()
+            car.set_meta("crew_n", alive.size())
+            car.set_meta("crew", [])
+            car.set_meta("deployed", false)
+        else:
+            return
     var stop := 7.0 if driving else 16.0
     if dist <= stop:
-        if not driving and not car.get_meta("deployed"):
-            car.set_meta("deployed", true)
+        if not driving:
             _deploy(car)
         return
-    if not driving and dist > 45.0:
-        car.set_meta("deployed", false)
     var step := minf((15.0 + wanted) * delta, dist)
     var pos := car.global_position + off
     var city := _city_of(pos)
@@ -318,9 +341,10 @@ func _deploy(car: Node3D) -> void:
     if h == null or not is_instance_valid(h) or not h.is_inside_tree():
         return
     var most := mini(1 + wanted, 5)
-    for i in 2:
+    var crew: Array = []
+    for i in int(car.get_meta("crew_n")):
         if officers.size() >= most:
-            return
+            break
         var e = EnemyScript.new()
         e.set("uniform", "police")
         e.set("hunter", true)
@@ -331,6 +355,49 @@ func _deploy(car: Node3D) -> void:
         e.global_position = car.global_position + side + Vector3(0, 0.1, 0)
         e.set_meta("hp", e.get("health"))
         officers.append(e)
+        crew.append(e)
+    if not crew.is_empty():
+        car.set_meta("crew", crew)
+        car.set_meta("deployed", true)
+
+
+func _crew_alive(car: Node3D) -> Array:
+    var out: Array = []
+    for o in car.get_meta("crew"):
+        if is_instance_valid(o) and officers.has(o) and not o.get("dead"):
+            out.append(o)
+    return out
+
+
+# amla maara gaya: siren aur batti band, gaari wahin khari
+func _empty(car: Node3D) -> void:
+    car.set_meta("empty", true)
+    car.get_meta("red").visible = false
+    car.get_meta("blue").visible = false
+    for c in car.get_children():
+        if c is AudioStreamPlayer3D:
+            c.stop()
+
+
+func _active_cars() -> int:
+    var n := 0
+    for c in cars:
+        if not c.get_meta("empty"):
+            n += 1
+    return n
+
+
+# gaari ke aar paar na guzar sakein
+func _make_solid(car: Node3D) -> void:
+    var body := AnimatableBody3D.new()
+    body.sync_to_physics = false
+    var shape := CollisionShape3D.new()
+    var box := BoxShape3D.new()
+    box.size = Vector3(1.9, 1.4, 4.3)
+    shape.shape = box
+    shape.position.y = 0.75
+    body.add_child(shape)
+    car.add_child(body)
 
 
 func _on_officer_died() -> void:

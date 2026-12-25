@@ -337,7 +337,7 @@ func _crosshair_on() -> bool:
     var gun := get_tree().get_first_node_in_group("gun")
     if gun and gun.get("holstered"):
         return false
-    return cross_left > 0.0 or (gun != null and bool(gun.get("aiming")))
+    return true
 
 
 func _draw_crosshair(combat: Node, ui: Control) -> void:
@@ -405,7 +405,7 @@ func _draw_info() -> void:
     h.draw_rect(Rect2(right - 237.0, 171, 234.0 * hp, 10), Color(0.95, 0.25, 0.35))
     # stars sirf jab police peeche ho
     var wanted := int(Engine.get_meta("wanted", 0))
-    if wanted > 0:
+    if true:
         for k in 6:
             var at2 := Vector2(right - 16.0 - (5 - k) * 38.0, 214.0)
             map.call("_star", h, at2, 17.0, Color.BLACK)
