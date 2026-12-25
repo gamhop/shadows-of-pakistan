@@ -20,6 +20,7 @@ const VEHICLES := [
     {"key": "bike_touring", "name": "Touring", "price": 9000},
     {"key": "bike_race", "name": "Race Sport", "price": 12000},
     {"key": "bike_canopy", "name": "Future Canopy", "price": 20000},
+    {"key": "dog_trike", "name": "Dog Carrier Trike", "price": 2500},
     {"key": "rickshaw", "name": "Rickshaw", "price": 2500},
     {"key": "car", "name": "Car (Mehran)", "price": 5000},
     {"key": "truck", "name": "Truck", "price": 12000},
@@ -122,12 +123,26 @@ func _show_helmets(c: Vector3) -> void:
         h.scale = Vector3.ONE * 1.5
         holder.add_child(h)
 
+    _display("fedora", c + Vector3(-1.1, 1.02, -1.8), 1.5)
+    _display("beret", c + Vector3(1.1, 1.02, -1.8), 1.5)
+    _display("soft-serve-machine", c + Vector3(-5.0, 0.09, -1.8), 1.0)
+
     var credit := Label3D.new()
     credit.text = "3D models: vinish.dev (CC BY 4.0)"
     credit.font_size = 40
     credit.pixel_size = 0.006
     credit.position = c + Vector3(0, 2.6, -3.25)
     holder.add_child(credit)
+
+
+func _display(file: String, pos: Vector3, size: float) -> void:
+    var path := "res://assets/models/%s.glb" % file
+    if not ResourceLoader.exists(path):
+        return
+    var n := (load(path) as PackedScene).instantiate() as Node3D
+    n.position = pos
+    n.scale = Vector3.ONE * size
+    holder.add_child(n)
 
 
 func _build_showroom() -> void:
@@ -208,7 +223,7 @@ func _spawn_vehicle(key: String, pos: Vector3) -> bool:
             city.call("_make_bike", pos, rot, "" if key == "bike" else key)
         "rickshaw":
             city.call("_make_rickshaw", pos, rot)
-        "truck", "humvee", "supercar":
+        "truck", "humvee", "supercar", "dog_trike":
             if not bool(city.call("_make_model_vehicle", key, pos, rot)):
                 city.call("_make_car", pos, rot)
         _:

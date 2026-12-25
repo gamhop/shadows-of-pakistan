@@ -26,6 +26,9 @@ const VEHICLE_MODELS := {
     "bike_touring": {"path": "res://assets/models/touring-motorcycle.glb", "scale": 1.0, "flip": true, "collider": Vector3(0.6, 1.1, 1.9)},
     "bike_race": {"path": "res://assets/models/race-sport-bike.glb", "scale": 1.0, "flip": true, "collider": Vector3(0.8, 1.2, 2.6)},
     "bike_canopy": {"path": "res://assets/models/future-canopy-bike.glb", "scale": 1.0, "flip": true, "collider": Vector3(0.8, 1.2, 2.6)},
+    "aa_tank": {"path": "res://assets/models/anti-aircraft-tank.glb", "scale": 1.0, "flip": true, "collider": Vector3(3.4, 2.8, 6.6)},
+    "cannon": {"path": "res://assets/models/self-propelled-cannon.glb", "scale": 1.0, "flip": true, "collider": Vector3(3.7, 3.0, 9.0)},
+    "dog_trike": {"path": "res://assets/models/dog-carrier-trike.glb", "scale": 1.0, "flip": true, "collider": Vector3(0.95, 1.0, 2.3)},
     "humvee": {"path": "res://assets/models/vehicle_humvee.glb", "scale": 1.0, "flip": true, "collider": Vector3(2.5, 2.2, 4.7)},
     "truck": {"path": "res://assets/models/vehicle_truck.glb", "scale": 0.37, "flip": true, "collider": Vector3(4.0, 3.3, 7.5)},
 }
@@ -297,8 +300,13 @@ func _build_block(key: Vector2i) -> void:
     var platform := Vector3(BLOCK + 5.0, 0.16, BLOCK + 5.0)
     var kind := Districts.kind(city_id, Districts.zone(key.x - centre, key.y - centre))
     var park_chance := 0.55 if kind == Districts.GARDENS else 0.05
+    var spot := key - Vector2i(centre, centre)
     if key.x == centre and key.y == centre:
         _build_plaza()
+    elif city_id == 0 and SPECIAL.has(spot):
+        _mesh_box(Vector3(bx, 0, bz), platform, walk_mat, null, true)
+        _solid(Vector3(bx, 0, bz), platform)
+        _special_block(str(SPECIAL[spot]), bx, bz)
     elif rng.randf() < park_chance:
         _park(bx, bz, platform)
     else:
@@ -866,11 +874,11 @@ func _make_model_vehicle(key: String, pos: Vector3, rot: float) -> bool:
         inst.rotation.y = PI
     body.add_child(inst)
     if key == "supercar":
+        _setup_lods(inst)
         preload("res://sedan.gd").repaint(inst, rng)
     _limit_view(inst, 90.0)
     if key == "supercar":
-        _setup_lods(inst)
-        var anim := preload("res://car_anim.gd").new()
+        var anim = preload("res://car_anim.gd").new()
         anim.setup(inst)
         body.add_child(anim)
         body.set("max_speed", 34.0)
@@ -942,6 +950,48 @@ func _make_rickshaw(pos: Vector3, rot: float) -> void:
     _wheel(body, Vector3(0.6, 0.3, 0.75), 0.3, 0.2)
 
 
+# Karachi markaz ke paas khaas block (markaz se ginti: x = mashriq, y = junoob)
+const SPECIAL := {Vector2i(1, 0): "ramp", Vector2i(2, 0): "loop", Vector2i(-1, 0): "army", Vector2i(0, 1): "rooms"}
+
+
+func _special_block(what: String, bx: float, bz: float) -> void:
+    match what:
+        "ramp":
+            _prop("spiral-ramp", Vector3(bx, 0.08, bz), true)
+        "loop":
+            _prop("track-loop", Vector3(bx, 0.08, bz), true)
+        "army":
+            _make_model_vehicle("aa_tank", Vector3(bx - 10.0, 0.1, bz), 0.0)
+            _make_model_vehicle("cannon", Vector3(bx + 10.0, 0.1, bz), 0.0)
+        "rooms":
+            _prop("art-deco-bathroom", Vector3(bx - 16.0, 0.09, bz - 10.0), true)
+            _prop("formal-dining-room", Vector3(bx, 0.09, bz - 10.0), true)
+            _prop("minimal-white-bathroom", Vector3(bx + 16.0, 0.09, bz - 10.0), true)
+            _prop("glass-garden-living-room", Vector3(bx - 9.0, 0.09, bz + 10.0), true)
+            _prop("garden-conservatory-dining-room", Vector3(bx + 9.0, 0.09, bz + 10.0), true)
+
+
+# Sajawat / stunt model, chahein to thos (collision) ke saath
+func _prop(file: String, pos: Vector3, solid: bool) -> void:
+    var path := "res://assets/models/%s.glb" % file
+    if not ResourceLoader.exists(path):
+        return
+    var inst := (load(path) as PackedScene).instantiate() as Node3D
+    inst.position = pos
+    add_child(inst)
+    _prop_setup(inst, solid)
+
+
+func _prop_setup(n: Node, solid: bool) -> void:
+    var mi := n as MeshInstance3D
+    if mi:
+        mi.visibility_range_end = 120.0
+        if solid:
+            mi.create_trimesh_collision()
+    for ch in n.get_children():
+        _prop_setup(ch, solid)
+
+
 const BIKE_KEYS := ["bike_scooter", "bike_cafe", "bike_street", "bike_enduro", "bike_chopper", "bike_cruiser", "bike_sport", "bike_touring", "bike_race", "bike_canopy"]
 
 
@@ -959,7 +1009,7 @@ func _make_bike(pos: Vector3, rot: float, key: String = "") -> void:
         key = BIKE_KEYS[rng.randi() % BIKE_KEYS.size()]
     if _make_model_vehicle(key, pos, rot):
         _strip_extras(last_vehicle)
-        var stand := preload("res://bike_stand.gd").new()
+        var stand = preload("res://bike_stand.gd").new()
         stand.setup(last_vehicle)
         last_vehicle.add_child(stand)
         return
