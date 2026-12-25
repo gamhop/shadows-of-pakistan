@@ -335,5 +335,5 @@ func _seat(v: Node3D) -> Vector3:
     if sz.x > 2.3:
         return Vector3(0.62, 0.0, -0.25)
     if sz.y < 1.3:
-        return Vector3(0.36, -0.52, -0.05)
-    return Vector3(0.45, -0.35, -0.15)
+        return Vector3(0.36, -0.78, -0.05)
+    return Vector3(0.40, -0.65, -0.15)
