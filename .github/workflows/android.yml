@@ -93,3 +93,16 @@ jobs:
           name: Build ${{ github.run_number }}
           fail_on_unmatched_files: true
           files: build/android/shadows-of-pakistan.apk
+      - name: Purane releases delete karo
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.RELEASE_TOKEN }}
+          script: |
+            const repo = { owner: 'gamhop', repo: 'shadows-of-pakistan-release' };
+            const all = await github.paginate(github.rest.repos.listReleases, { ...repo, per_page: 100 });
+            for (const r of all) {
+              const m = /^build-(\d+)$/.exec(r.tag_name);
+              if (!m || Number(m[1]) >= context.runNumber) continue;
+              await github.rest.repos.deleteRelease({ ...repo, release_id: r.id });
+              await github.rest.git.deleteRef({ ...repo, ref: 'tags/' + r.tag_name }).catch(() => {});
+            }
