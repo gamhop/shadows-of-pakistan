@@ -156,6 +156,8 @@ func _enter(v: CharacterBody3D) -> void:
         if avatar.has_method("sit_in"):
             lift = avatar.call("sit_in")
         avatar.position = _seat(v) + lift
+        if (v.get("size") as Vector3).x >= 1.5:
+            avatar.visible = false    # bund gaari: driver andar hai
     if ejected:
         var au := get_tree().get_first_node_in_group("audio")
         if au:
