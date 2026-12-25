@@ -1,6 +1,7 @@
 #!/bin/sh
-# GitHub build mein: 3D models ki tasveerein 512px tak chhoti karo (APK halki ho).
-# Sirf assets/models wali; splash aur icon waise hi rehte hain.
+# GitHub build mein APK halki karo:
+#  - 3D models ki tasveerein 512px tak (sirf assets/models)
+#  - shadow meshes band (game mein asli saaye istemal nahi hote)
 godot --headless --import || true
 n=0
 for f in assets/models/*.png.import assets/models/*.jpg.import; do
@@ -9,6 +10,13 @@ for f in assets/models/*.png.import assets/models/*.jpg.import; do
   rm -f ".godot/imported/$(basename "$f" .import)-"*
   n=$((n+1))
 done
-echo "$n" > /tmp/shrunk.txt
-echo "Model textures 512 par: $n"
+m=0
+for f in assets/models/*.glb.import; do
+  [ -f "$f" ] || continue
+  sed -i 's|^meshes/create_shadow_meshes=.*|meshes/create_shadow_meshes=false|' "$f"
+  rm -f ".godot/imported/$(basename "$f" .import)-"*
+  m=$((m+1))
+done
+echo "$n (models bina shadow mesh: $m)" > /tmp/shrunk.txt
+echo "Model textures 512 par: $n, models: $m"
 godot --headless --import || true
