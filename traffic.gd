@@ -352,7 +352,7 @@ func _make_real(c: Dictionary, pos: Vector3, dir: Vector3) -> Node3D:
     city_rng.seed = c["look"]
     match str(c["kind"]):
         "rickshaw":
-            city_node.call("_make_rickshaw", pos, rot)
+            city_node.call("_make_car", pos, rot)
         "bike":
             city_node.call("_make_bike", pos, rot)
         "supercar":

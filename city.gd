@@ -445,7 +445,7 @@ func _parked(orient: int, line: float, along: float) -> void:
         0:
             _make_car(pos, rot)
         1:
-            _make_rickshaw(pos, rot)
+            _make_car(pos, rot)
         2:
             _make_bike(pos, rot)
         _:
@@ -820,6 +820,8 @@ func _plate_label(parent: Node3D, pos: Vector3, text: String, facing_back: bool)
 
 
 func _make_car(pos: Vector3, rot: float) -> void:
+    if preload("res://sedan.gd").make(self, pos, rot):
+        return
     # Suzuki Mehran style hatchback. Front is -Z.
     var body := _vehicle_body(pos, Vector3(1.9, 1.5, 4.2), rot)
     var car_c: Color = CAR_COLORS[rng.randi() % CAR_COLORS.size()]
@@ -863,6 +865,8 @@ func _make_model_vehicle(key: String, pos: Vector3, rot: float) -> bool:
     if info["flip"]:
         inst.rotation.y = PI
     body.add_child(inst)
+    if key == "supercar":
+        preload("res://sedan.gd").repaint(inst, rng)
     _limit_view(inst, 90.0)
     if key == "supercar":
         _setup_lods(inst)
