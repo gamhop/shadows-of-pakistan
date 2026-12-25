@@ -33,10 +33,10 @@ func _ready() -> void:
     btn.add_theme_font_size_override("font_size", 32)
     root.add_child(btn)
     btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-    btn.offset_left = -560.0
-    btn.offset_right = -40.0
-    btn.offset_top = 360.0
-    btn.offset_bottom = 460.0
+    btn.offset_left = -760.0
+    btn.offset_right = -320.0
+    btn.offset_top = 30.0
+    btn.offset_bottom = 120.0
     btn.pressed.connect(_on_pressed)
     fill = ColorRect.new()                       # progress ki hari patti
     fill.color = Color(0.2, 0.85, 0.35, 0.35)
