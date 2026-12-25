@@ -55,6 +55,7 @@ jobs:
           sed -i '/^export\/android\/java_sdk_path/d' "$SETTINGS"
           sed -i "/^\[resource\]/a export/android/java_sdk_path = \"$JAVA_DIR\"" "$SETTINGS"
           grep -n "export/android/" "$SETTINGS"
+          sh ci_shrink.sh
           godot --headless --verbose --export-release "Android Release" build/android/shadows-of-pakistan.apk
       - name: Align and sign APK
         env:
@@ -84,6 +85,8 @@ jobs:
           echo "$MANIFEST" | grep -iE "fileprovider|REQUEST_INSTALL" || true
           echo "$MANIFEST" | grep -q "shadowsofpakistan.fileprovider" || echo "::warning::APK mein FileProvider nahi mila"
           echo "$MANIFEST" | grep -q "REQUEST_INSTALL_PACKAGES" || echo "::warning::APK mein install ki ijazat nahi mili"
+      - name: APK size report
+        run: sh ci_size.sh build/android/shadows-of-pakistan.apk
       - name: Publish APK to public releases repo
         uses: softprops/action-gh-release@v2
         with:
