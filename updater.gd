@@ -1,13 +1,15 @@
 extends CanvasLayer
 
 # App ke andar update: nayi build ho to UPDATE button, dabane par usi button mein
-# download ki progress, phir INSTALL. Browser nahi khulta.
+# download ki progress, phir INSTALL. Download Android ka apna DownloadManager karta
+# hai, is liye game band karne par bhi chalta rehta hai.
 # Koi token nahi chahiye (releases repo public hai). Yahan token KABHI na daalein.
 
 const BuildInfo := preload("res://build_info.gd")
 const API := "https://api.github.com/repos/gamhop/shadows-of-pakistan-release/releases/latest"
 
-enum { IDLE, DOWNLOADING, READY }
+enum { IDLE, DOWNLOADING, SYSTEM, READY }
+const CFG := "user://update.cfg"    # kaunsi file download ho rahi thi
 
 var btn: Button
 var fill: ColorRect
@@ -17,6 +19,9 @@ var latest := 0
 var state := IDLE
 var down: HTTPRequest
 var path := ""
+var last_got := 0
+var still := 0.0      # kitni der se download aage nahi barha
+var tick := 0.0
 
 
 func _ready() -> void:
@@ -62,6 +67,7 @@ func _on_checked(result: int, code: int, _headers: PackedStringArray, body: Pack
     latest = int(str(data.get("tag_name", "")).trim_prefix("build-"))
     var mine := int(str(BuildInfo.BUILD).get_slice("-", 0))
     if latest <= mine:
+        _clean(_folder())       # install ho chuki, purani files hata do
         return
     for a in data.get("assets", []):
         if str(a.get("name", "")).ends_with(".apk"):
@@ -69,11 +75,16 @@ func _on_checked(result: int, code: int, _headers: PackedStringArray, body: Pack
             apk_size = int(a.get("size", 0))
     if apk_url == "":
         return
-    path = _folder().path_join("update-%d.apk" % latest)
-    if apk_size > 0 and _file_size(path) == apk_size:
-        _ready_to_install()      # pehle hi download ho chuki
-    else:
-        btn.text = "UPDATE (%d)  %.0f MB" % [latest, apk_size / 1048576.0]
+    btn.text = "UPDATE (%d)  %.0f MB" % [latest, apk_size / 1048576.0]
+    # pehle se shuru ki hui download?
+    var cfg := ConfigFile.new()
+    if cfg.load(CFG) == OK and int(cfg.get_value("update", "build", 0)) == latest:
+        path = _folder().path_join(str(cfg.get_value("update", "file", "")))
+        if apk_size > 0 and _file_size(path) == apk_size:
+            _ready_to_install()
+        else:
+            state = SYSTEM
+            btn.text = "Download jari hai..."
     btn.visible = true
 
 
@@ -94,19 +105,36 @@ func _file_size(p: String) -> int:
     return f.get_length() if f else 0
 
 
+func _clean(folder: String) -> void:
+    for f in DirAccess.get_files_at(folder):
+        if f.begins_with("update-"):
+            DirAccess.remove_absolute(folder.path_join(f))
+
+
 func _on_pressed() -> void:
-    if state == IDLE:
+    if state == IDLE or (state == SYSTEM and still > 30.0):
         _download()
     elif state == READY:
         _install()
 
 
 func _download() -> void:
-    # purani update files hata do
-    var folder := path.get_base_dir()
-    for f in DirAccess.get_files_at(folder):
-        if f.begins_with("update-"):
-            DirAccess.remove_absolute(folder.path_join(f))
+    var folder := _folder()
+    _clean(folder)
+    var file_name := "update-%d-%d.apk" % [latest, int(Time.get_unix_time_from_system())]
+    path = folder.path_join(file_name)
+    last_got = 0
+    still = 0.0
+    fill.size = Vector2.ZERO
+    if _system_download():
+        var cfg := ConfigFile.new()
+        cfg.set_value("update", "build", latest)
+        cfg.set_value("update", "file", file_name)
+        cfg.save(CFG)
+        state = SYSTEM
+        btn.text = "Download shuru..."
+        return
+    # Android wala tareeqa na chale to game khud download karta hai
     down = HTTPRequest.new()
     down.use_threads = true
     down.download_chunk_size = 262144
@@ -120,17 +148,64 @@ func _download() -> void:
     btn.text = "Download shuru..."
 
 
-func _process(_delta: float) -> void:
-    if state != DOWNLOADING or down == null:
+# Android ke DownloadManager ko kaam de do (notification mein bhi progress)
+func _system_download() -> bool:
+    if apk_size <= 0 or not Engine.has_singleton("AndroidRuntime"):
+        return false
+    var activity = Engine.get_singleton("AndroidRuntime").getActivity()
+    var uri_class = JavaClassWrapper.wrap("android.net.Uri")
+    var file_class = JavaClassWrapper.wrap("java.io.File")
+    var request_class = JavaClassWrapper.wrap("android.app.DownloadManager$Request")
+    var manager = activity.getSystemService("download")
+    if uri_class == null or file_class == null or request_class == null or manager == null:
+        return false
+    var source = uri_class.parse(apk_url)
+    var request = request_class.call("Request", source)
+    if request == null:
+        request = request_class.call("DownloadManager$Request", source)
+    if request == null:
+        return false
+    request.setDestinationUri(uri_class.fromFile(file_class.File(path)))
+    request.setMimeType("application/vnd.android.package-archive")
+    request.setNotificationVisibility(1)    # download ke baad bhi notification rahe
+    var id = manager.enqueue(request)
+    return id != null and int(id) > 0
+
+
+func _show_progress(got: int, total: int, note: String) -> void:
+    var k := clampf(float(got) / float(total), 0.0, 1.0)
+    fill.size = Vector2(btn.size.x * k, btn.size.y)
+    btn.text = "%.1f / %.1f MB  (%d%%)%s" % [got / 1048576.0, total / 1048576.0, int(k * 100.0), note]
+
+
+func _process(delta: float) -> void:
+    if state == DOWNLOADING and down != null:
+        var total := apk_size if apk_size > 0 else down.get_body_size()
+        if total > 0:
+            _show_progress(down.get_downloaded_bytes(), total, " *")
+        else:
+            btn.text = "%.1f MB" % (down.get_downloaded_bytes() / 1048576.0)
         return
-    var got := down.get_downloaded_bytes()
-    var total := apk_size if apk_size > 0 else down.get_body_size()
-    if total > 0:
-        var k := clampf(float(got) / float(total), 0.0, 1.0)
-        fill.size = Vector2(btn.size.x * k, btn.size.y)
-        btn.text = "%.1f / %.1f MB  (%d%%)" % [got / 1048576.0, total / 1048576.0, int(k * 100.0)]
+    if state != SYSTEM:
+        return
+    tick += delta
+    if tick < 0.5:
+        return
+    var step := tick
+    tick = 0.0
+    var got := _file_size(path)
+    if got == apk_size:
+        _ready_to_install()
+        return
+    if got != last_got:
+        still = 0.0
+        last_got = got
     else:
-        btn.text = "%.1f MB" % (got / 1048576.0)
+        still += step
+    if still > 30.0:
+        btn.text = "Ruka hua. Dobara dabayein"
+    else:
+        _show_progress(got, apk_size, "")
 
 
 func _on_downloaded(result: int, code: int, _headers: PackedStringArray, _body: PackedByteArray) -> void:
