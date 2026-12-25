@@ -226,7 +226,7 @@ func _physics_process(delta: float) -> void:
     var s := _pad_state()
     var gas := (1.0 if s["up"] else 0.0) - (1.0 if s["down"] else 0.0)
     var steer_t := (1.0 if s["right"] else 0.0) - (1.0 if s["left"] else 0.0)
-    steer_v = move_toward(steer_v, steer_t, 5.0 * delta)
+    steer_v = move_toward(steer_v, steer_t * 0.6, (1.6 if steer_t != 0.0 else 4.0) * delta)
     car.set("throttle", gas)
     car.set("steer", steer_v)
 

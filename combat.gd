@@ -119,7 +119,7 @@ func _build_ui() -> void:
 
 func _fire_base() -> Vector2:
     var vp := get_viewport().get_visible_rect().size
-    return Vector2(vp.x - 600.0, vp.y - 210.0)
+    return Vector2(vp.x - 240.0, vp.y - 230.0)
 
 
 func _draw_ui() -> void:
@@ -158,7 +158,7 @@ func _input(event: InputEvent) -> void:
     if event is InputEventScreenTouch:
         var t := event as InputEventScreenTouch
         if t.pressed:
-            if fire_touch == -1 and t.position.distance_to(_fire_base()) < 150.0:
+            if fire_touch == -1 and t.position.distance_to(_fire_base()) < 115.0:
                 fire_touch = t.index
                 get_viewport().set_input_as_handled()
         elif t.index == fire_touch:

@@ -3,8 +3,8 @@ extends Node3D
 const WALK_SPEED := 4.5
 const RUN_SPEED := 9.5
 const GRAVITY := 20.0
-const STICK_RADIUS := 170.0
-const RUN_RADIUS := 110.0
+const STICK_RADIUS := 140.0
+const RUN_RADIUS := 70.0
 const PITCH_MIN := -1.5    # neeche dekhna (pao dikhte hain)
 const PITCH_MAX := 0.95    # upar dekhna
 
@@ -150,6 +150,7 @@ func _ready() -> void:
     add_child(preload("res://touch_buttons.gd").new())
     add_child(preload("res://updater.gd").new())
     add_child(preload("res://map.gd").new())
+    add_child(preload("res://hud.gd").new())
     add_child(preload("res://police.gd").new())
     add_child(preload("res://melee.gd").new())
     load_city(0)
@@ -307,6 +308,8 @@ func _physics_process(delta: float) -> void:
     var dir := Vector3(stick.x, 0.0, stick.y).rotated(Vector3.UP, cam_yaw)
     if driving:
         dir = Vector3.ZERO
+    if run_on and not driving and dir.length() <= 0.1:
+        dir = Vector3(0, 0, -1).rotated(Vector3.UP, cam_yaw)
     var moving := dir.length() > 0.1
     if not moving:
         run_on = false
@@ -342,7 +345,7 @@ func _stick_base() -> Vector2:
 
 func _run_base() -> Vector2:
     var vp := get_viewport().get_visible_rect().size
-    return Vector2(vp.x - 280.0, vp.y - 240.0)
+    return Vector2(vp.x - 190.0, vp.y - 450.0)
 
 
 func _make_ui() -> void:
