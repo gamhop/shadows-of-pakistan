@@ -355,6 +355,9 @@ func _box(parent: Node3D, pos: Vector3, size: Vector3, color: Color, glow: bool 
 
 # neeli-safed police gaari, upar laal aur neeli batti. Aage ka rukh -Z
 func _make_car() -> Node3D:
+    var real: Node3D = preload("res://police_car.gd").build()
+    if real:
+        return real
     var car := Node3D.new()
     car.add_to_group("police_car")
     var blue := Color(0.05, 0.09, 0.25)

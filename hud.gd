@@ -16,6 +16,7 @@ var hooked: Dictionary = {}
 var menu_btn: Button           # sirf yahi dikhta hai; dabane par baqi gol ghere mein
 var items: Dictionary = {}     # jagah (0..4) -> Button
 var menu_left := 0.0           # itni der baad menu khud band
+var rocket_btn: Button
 var cross_left := 0.0          # goli ke baad itni der crosshair rahe
 
 const HUB := Vector2(-470, -300)   # neeche daayen kone se
@@ -37,12 +38,28 @@ func _ready() -> void:
     reload_btn.pressed.connect(_on_reload)
     root.add_child(reload_btn)
     _add_item(reload_btn, 1, 0.25)
+    rocket_btn = Button.new()
+    rocket_btn.text = "ROCKET"
+    rocket_btn.focus_mode = Control.FOCUS_NONE
+    rocket_btn.pressed.connect(_on_rocket)
+    root.add_child(rocket_btn)
+    _add_item(rocket_btn, 5, 0.25)
     menu_btn = Button.new()
     menu_btn.text = "GUN"
     menu_btn.focus_mode = Control.FOCUS_NONE
     menu_btn.pressed.connect(_on_menu)
     root.add_child(menu_btn)
     _round(menu_btn, HUB, 130.0, 30)
+
+
+func _rocket() -> Node:
+    return get_tree().get_first_node_in_group("rocket")
+
+
+func _on_rocket() -> void:
+    var rocket := _rocket()
+    if rocket:
+        rocket.call("toggle")
 
 
 # ------------------------------------------------------------ gol menu
@@ -168,6 +185,10 @@ func _process(delta: float) -> void:
     for slot in items:
         var item: Button = items[slot]
         item.visible = menu_left > 0.0
+    var rocket := _rocket()
+    rocket_btn.text = "RIFLE" if rocket and rocket.get("on") else "ROCKET"
+    if rocket == null or not rocket.call("ready_ok"):
+        rocket_btn.visible = false
     _other_buttons()
     _radar()
 
@@ -294,8 +315,12 @@ func _draw_combat() -> void:
         var down := int(combat.get("fire_touch")) != -1
         _ring(ui, fb, FIRE_R, Color(0.9, 0.2, 0.15, 0.7) if down else Color(0.8, 0.15, 0.1, 0.38), Color(1, 1, 1, 0.65))
         _word(ui, fb + Vector2(0, -12), "FIRE", 40)
+        var rocket := _rocket()
+        var has_rocket: bool = rocket != null and bool(rocket.get("on"))
         var reloading := float(combat.get("reload_left")) > 0.0
         var t := "RELOADING" if reloading else "%d / %d" % [int(combat.get("ammo")), int(combat.get("w_mag"))]
+        if has_rocket:
+            t = "ROCKET %d" % int(rocket.get("left"))
         _word(ui, fb + Vector2(0, 36), t, 26, Color(1.0, 0.9, 0.4))
     var flash := float(combat.get("flash_t"))
     if flash > 0.0:
@@ -306,6 +331,9 @@ func _draw_combat() -> void:
 func _crosshair_on() -> bool:
     if bool(main_node.get("driving")):
         return false
+    var rocket := _rocket()
+    if rocket and rocket.get("on"):
+        return true
     var gun := get_tree().get_first_node_in_group("gun")
     if gun and gun.get("holstered"):
         return false

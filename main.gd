@@ -151,6 +151,7 @@ func _ready() -> void:
     add_child(preload("res://updater.gd").new())
     add_child(preload("res://map.gd").new())
     add_child(preload("res://hud.gd").new())
+    add_child(preload("res://rocket.gd").new())
     add_child(preload("res://police.gd").new())
     add_child(preload("res://melee.gd").new())
     load_city(0)
