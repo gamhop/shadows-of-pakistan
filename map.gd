@@ -8,8 +8,17 @@ const Roads := preload("res://roads.gd")
 const Cities := preload("res://cities.gd")
 const Districts := preload("res://districts.gd")
 
-const MINI_SIZE := Vector2(400, 400)
-const MINI_ROAD_ZOOM := 0.055      # shehar se bahar chhote naqshe ka zoom (pixel fi meter)
+const MINI_SIZE := Vector2(360, 360)
+const RADAR_ZOOM := 0.75          # gol naqshe ka zoom (pixel fi meter)
+# sirf gol hissa dikhane ke liye
+const ROUND_SHADER := """
+shader_type canvas_item;
+uniform vec2 centre = vec2(180.0, 180.0);
+uniform float radius = 180.0;
+varying vec2 pix;
+void vertex() { pix = VERTEX; }
+void fragment() { if (distance(pix, centre) > radius) { discard; } }
+"""
 const CELL_M := 2405.0             # ek ilaqe ki chaurai (37 block x 65 m)
 const SHOP := Vector2(0.0, 22.5)
 # ilaqon ke rang, districts.gd ki tarteeb mein
@@ -41,6 +50,7 @@ var last_city := ""
 var tick := 0.0
 var slow := 1.0
 var shop_moved := false
+var hud: Control
 
 
 func _ready() -> void:
@@ -55,9 +65,17 @@ func _ready() -> void:
     mini.position = Vector2(40, 90)
     mini.size = MINI_SIZE
     mini.pressed.connect(_open)
+    for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+        mini.add_theme_stylebox_override(st, StyleBoxEmpty.new())
     add_child(mini)
     mini_view = Control.new()
-    mini_view.clip_contents = true
+    var shader := Shader.new()
+    shader.code = ROUND_SHADER
+    var mat := ShaderMaterial.new()
+    mat.shader = shader
+    mat.set_shader_parameter("centre", MINI_SIZE / 2.0)
+    mat.set_shader_parameter("radius", MINI_SIZE.x / 2.0)
+    mini_view.material = mat
     mini_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
     mini_view.position = Vector2.ZERO
     mini_view.size = mini.size
@@ -73,6 +91,12 @@ func _ready() -> void:
     var top := CanvasLayer.new()      # bara naqsha baqi sab buttons ke upar
     top.layer = 30
     add_child(top)
+    hud = Control.new()
+    hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    add_child(hud)
+    hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    hud.draw.connect(_draw_hud)
+
     full = Control.new()
     top.add_child(full)
     full.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -143,12 +167,14 @@ func _process(delta: float) -> void:
         if showroom:
             var sb = showroom.get("shop_btn")
             if sb:
-                sb.offset_top = 505.0
-                sb.offset_bottom = 590.0
+                sb.offset_top = 545.0
+                sb.offset_bottom = 630.0
                 shop_moved = true
     var other_menu := get_tree().paused and not full.visible
     mini.visible = not other_menu and not full.visible
     arrow.visible = mini.visible
+    hud.visible = mini.visible
+    _hide_old_hud()
     var me := _me()
     if me.is_empty():
         return
@@ -162,6 +188,7 @@ func _process(delta: float) -> void:
     else:
         mini_view.queue_redraw()
         arrow.queue_redraw()
+        hud.queue_redraw()
 
 
 func _remember(p: Vector2) -> void:
@@ -488,61 +515,169 @@ func _draw_exits(on: Control, city: int, centre: Vector2, z: float, fs: int) -> 
             _label(on, at, mark + names[there], fs, Color(1.0, 0.95, 0.6))
 
 
+# puranay "Rs" aur jagah wale likhe naye HUD aur naqshe mein aa gaye hain
+func _hide_old_hud() -> void:
+    var eco = main_node.get("economy")
+    if eco:
+        var old = eco.get("ui")
+        if old:
+            old.visible = false
+    var city = main_node.get("city")
+    if city:
+        for ch in city.get_children():
+            var label = ch.get("place")
+            if label:
+                label.visible = false
+
+
+# Vice City jaisa gol naqsha: aap beech mein, camera ka rukh upar
 func _draw_mini() -> void:
     var me := _me()
     if me.is_empty():
         return
     var p: Vector2 = me[0]
     var box := mini_view.size
-    var city := _city_at(p)
-    var centre := p
-    var z := MINI_ROAD_ZOOM
-    if city >= 0:
-        # poora shehar ek saath
-        centre = _flat(Roads.CITY_POS[city])
-        z = box.x / (Roads.half(city) * 2.0)
-    _draw_world(mini_view, centre, z)
-    _draw_line_world(mini_view, trail, centre, z, Color(0.3, 0.85, 1.0, 0.8), 3.0)
-    _draw_line_world(mini_view, route, centre, z, Color(1.0, 0.85, 0.1), 6.0)
+    var mid := box / 2.0
+    var yaw: float = main_node.get("cam_yaw")
+    var fwd := Vector2(-sin(yaw), -cos(yaw))
+    var turn := -fwd.angle() - PI / 2.0
+    var z := RADAR_ZOOM
+    var reach := box.x / (2.0 * z) * 1.2
 
-    var font := ThemeDB.fallback_font
-    if city >= 0:
-        # har ilaqe ka naam
-        var cell := CELL_M * z
-        for zx in range(-2, 3):
-            for zz in range(-2, 3):
-                var zi: int = Districts.zone(zx * 37, zz * 37)
-                var words: PackedStringArray = str(Districts.NAMES[city][zi]).split(" ")
-                var at := _to_screen(centre + Vector2(zx, zz) * CELL_M, centre, z, box)
-                for k in words.size():
-                    var fs := 17
-                    while fs > 11 and font.get_string_size(words[k], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > cell - 4.0:
-                        fs -= 1
-                    _label(mini_view, at + Vector2(0, (k - (words.size() - 1) / 2.0) * 18.0), words[k], fs)
-        _draw_exits(mini_view, city, centre, z, 20)
-        if city == 0:
-            _draw_shop(mini_view, _to_screen(SHOP, centre, z, box), 18)
-    else:
-        for i in Roads.CITY_POS.size():
-            _label(mini_view, _to_screen(_flat(Roads.CITY_POS[i]), centre, z, box), names[i].to_upper(), 24)
+    mini_view.draw_rect(Rect2(Vector2.ZERO, box), Color(0.56, 0.5, 0.34))
+    # har nuqta khud ghuma kar screen par laate hain (w = aap se meter mein door)
+    var sc := func(w: Vector2) -> Vector2: return mid + (w - p).rotated(turn) * z
+    var quad := func(r: Rect2, color: Color) -> void:
+        mini_view.draw_colored_polygon(PackedVector2Array([sc.call(r.position), sc.call(Vector2(r.end.x, r.position.y)), sc.call(r.end), sc.call(Vector2(r.position.x, r.end.y))]), color)
+    if p.y + reach > SEA_Z:
+        quad.call(Rect2(p.x - reach * 2.0, SEA_Z, reach * 4.0, reach * 2.0), Color(0.15, 0.4, 0.68))
+    for water in Roads.WATERS:
+        var pts: Array = water["pts"]
+        for k in range(pts.size() - 1):
+            mini_view.draw_line(sc.call(_flat(pts[k])), sc.call(_flat(pts[k + 1])), Color(0.2, 0.55, 0.9), float(water["w"]) * z)
+    for i in Roads.CITY_POS.size():
+        var c := _flat(Roads.CITY_POS[i])
+        var h: float = Roads.half(i)
+        var area := Rect2(c - Vector2(h, h), Vector2(h, h) * 2.0)
+        var seen := area.intersection(Rect2(p - Vector2(reach, reach), Vector2(reach, reach) * 2.0))
+        if seen.size.x <= 0.0 or seen.size.y <= 0.0:
+            continue
+        var zi: int = Districts.zone(int(floorf((p.x - c.x) / 65.0 + 0.5)), int(floorf((p.y - c.y) / 65.0 + 0.5)))
+        var kind: int = Districts.kind(i, zi)
+        quad.call(seen, KIND_COLOR[kind].darkened(0.15))
+        var grid: int = Roads.CITY_GRID[i]
+        for k in grid + 1:
+            var off := (k - grid / 2.0) * 65.0
+            var x := c.x + off
+            var y := c.y + off
+            if x > seen.position.x - 6.0 and x < seen.end.x + 6.0:
+                mini_view.draw_line(sc.call(Vector2(x, seen.position.y)), sc.call(Vector2(x, seen.end.y)), Color(0.82, 0.82, 0.8), 12.0 * z)
+            if y > seen.position.y - 6.0 and y < seen.end.y + 6.0:
+                mini_view.draw_line(sc.call(Vector2(seen.position.x, y)), sc.call(Vector2(seen.end.x, y)), Color(0.82, 0.82, 0.8), 12.0 * z)
+    for h in Roads.HIGHWAYS:
+        for k in range(h.size() - 1):
+            mini_view.draw_line(sc.call(_flat(h[k])), sc.call(_flat(h[k + 1])), Color(0.92, 0.92, 0.9), 16.0 * z)
+    for k in range(route.size() - 1):
+        mini_view.draw_line(sc.call(route[k]), sc.call(route[k + 1]), Color(1.0, 0.85, 0.1), 9.0 * z)
 
-    _draw_people(mini_view, centre, z, false)
+    # nishaniyan screen par, taake likhai ulti na ho
+    var off3 := Roads.offset()
+    var mine = null
+    var drive = main_node.get("drive")
+    if drive and bool(main_node.get("driving")):
+        mine = drive.get("car")
+    for n in get_tree().get_nodes_in_group("vehicles"):
+        var v := n as Node3D
+        if v == null or v == mine:
+            continue
+        var w := _flat(v.global_position + off3)
+        if w.distance_to(p) < reach:
+            var at := mid + (w - p).rotated(turn) * z
+            mini_view.draw_rect(Rect2(at - Vector2(6, 6), Vector2(12, 12)), Color(1.0, 0.85, 0.2))
+    var combat = main_node.get("combat")
+    if combat:
+        var holder = combat.get("holder")
+        if holder != null and is_instance_valid(holder):
+            for e in holder.get_children():
+                if e is Node3D and e.get("dead") == false:
+                    var w := _flat(e.global_position + off3)
+                    if w.distance_to(p) < reach:
+                        mini_view.draw_circle(mid + (w - p).rotated(turn) * z, 8.0, Color(1.0, 0.15, 0.1))
+    var rim := mid.x - 26.0
+    var shop := (SHOP - p).rotated(turn) * z
+    if p.distance_to(SHOP) < 1500.0:
+        var at := mid + shop.limit_length(rim)
+        mini_view.draw_circle(at, 17.0, Color(0.1, 0.55, 0.2))
+        _label(mini_view, at, "S", 24)
     if has_dest:
-        _draw_flag(mini_view, _to_screen(dest, centre, z, box).clamp(Vector2(20, 40), box - Vector2(32, 20)))
-    _draw_me(mini_view, _to_screen(p, centre, z, box), me[1])
+        _draw_flag(mini_view, mid + ((dest - p).rotated(turn) * z).limit_length(rim))
+    var heading: Vector2 = me[1]
+    _draw_me(mini_view, mid, heading.rotated(turn))
+    var north := mid + Vector2(0, -1).rotated(turn) * (mid.x - 24.0)
+    mini_view.draw_circle(north, 18.0, Color.BLACK)
+    _label(mini_view, north, "N", 24)
+    mini_view.draw_arc(mid, mid.x - 3.0, 0.0, TAU, 72, Color(1.0, 0.45, 0.85), 6.0)
 
-    var head := last_city
+
+func _draw_caption() -> void:
+    var me := _me()
+    if me.is_empty():
+        return
+    var p: Vector2 = me[0]
+    var city := _city_at(p)
+    var head := ""
     if city >= 0:
+        var centre := _flat(Roads.CITY_POS[city])
         var zi: int = Districts.zone(int(floorf((p.x - centre.x) / 65.0 + 0.5)), int(floorf((p.y - centre.y) / 65.0 + 0.5)))
         head = "%s: %s" % [names[city], Districts.NAMES[city][zi]]
     elif last_city != "":
         head = "Aaye: " + last_city
-    mini_view.draw_rect(Rect2(0, box.y - 34, box.x, 34), Color(0, 0, 0, 0.7))
-    _text(mini_view, Vector2(10, box.y - 9), head, 24)
+    var base := mini.position + Vector2(10, mini.size.y + 30)
+    _text(hud, base, head, 26)
     if has_dest:
-        mini_view.draw_rect(Rect2(0, box.y - 66, box.x, 32), Color(0, 0, 0, 0.7))
-        _text(mini_view, Vector2(10, box.y - 42), "Jana: %s  %.1f km" % [dest_name, route_len / 1000.0], 22, Color(1.0, 0.9, 0.3))
-    mini_view.draw_rect(Rect2(Vector2.ZERO, box), Color.WHITE, false, 4.0)
+        _text(hud, base + Vector2(0, 32), "Jana: %s  %.1f km" % [dest_name, route_len / 1000.0], 24, Color(1.0, 0.9, 0.3))
+
+
+func _star(on: Control, at: Vector2, r: float, color: Color) -> void:
+    var pts := PackedVector2Array()
+    for k in 10:
+        var rr := r if k % 2 == 0 else r * 0.45
+        pts.append(at + Vector2(0, -rr).rotated(k * TAU / 10.0))
+    on.draw_colored_polygon(pts, color)
+
+
+func _right(on: Control, y: float, t: String, fs: int, color: Color) -> void:
+    var w := ThemeDB.fallback_font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+    _text(on, Vector2(on.size.x - 40.0 - w, y), t, fs, color)
+
+
+# upar daayen: waqt, paise, sehat, wanted stars, goliyan, kills
+func _draw_hud() -> void:
+    _draw_caption()
+    var now := Time.get_time_dict_from_system()
+    _right(hud, 175.0, "%02d:%02d" % [now["hour"], now["minute"]], 46, Color(0.45, 0.85, 1.0))
+    var eco = main_node.get("economy")
+    if eco:
+        _right(hud, 225.0, "Rs " + str(eco.call("fmt", eco.get("money"))), 44, Color(0.55, 1.0, 0.6))
+    var hp := int(float(main_node.get("health")))
+    _right(hud, 275.0, str(hp), 44, Color(1.0, 0.5, 0.75))
+    var w := ThemeDB.fallback_font.get_string_size(str(hp), HORIZONTAL_ALIGNMENT_LEFT, -1, 44).x
+    var heart := Vector2(hud.size.x - 75.0 - w, 260.0)
+    hud.draw_circle(heart + Vector2(-8, -4), 10.0, Color(1.0, 0.35, 0.65))
+    hud.draw_circle(heart + Vector2(8, -4), 10.0, Color(1.0, 0.35, 0.65))
+    hud.draw_colored_polygon(PackedVector2Array([heart + Vector2(-17, 0), heart + Vector2(17, 0), heart + Vector2(0, 19)]), Color(1.0, 0.35, 0.65))
+    # wanted stars: police banne tak khaali
+    var wanted := int(Engine.get_meta("wanted", 0))
+    for k in 6:
+        var at := Vector2(hud.size.x - 58.0 - (5 - k) * 46.0, 312.0)
+        _star(hud, at, 21.0, Color.BLACK)
+        _star(hud, at, 17.0, Color(1.0, 0.85, 0.2) if k < wanted else Color(0.35, 0.55, 0.75, 0.6))
+    var combat = main_node.get("combat")
+    if combat:
+        var ammo := "Goli %d/%d" % [int(combat.get("ammo")), int(combat.get("w_mag"))]
+        if float(combat.get("reload_left")) > 0.0:
+            ammo = "Reload..."
+        _right(hud, 370.0, "%s   Kills %d" % [ammo, int(combat.get("kills"))], 30, Color.WHITE)
 
 
 # screen ke upar teer: camera ke hisaab se kis taraf jana hai
@@ -646,6 +781,7 @@ func _open() -> void:
     full.visible = true
     mini.visible = false
     arrow.visible = false
+    hud.visible = false
     var me := _me()
     if not me.is_empty() and _city_at(me[0]) >= 0:
         _show_city()
