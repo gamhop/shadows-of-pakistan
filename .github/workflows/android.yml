@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  GODOT_VERSION: 4.2.2
+  GODOT_VERSION: 4.4.1
 
 jobs:
   build:
@@ -18,7 +18,7 @@ jobs:
     permissions:
       contents: write
     container:
-      image: barichello/godot-ci:4.2.2
+      image: barichello/godot-ci:4.4.1
     steps:
       - uses: actions/checkout@v4
       - name: Setup
@@ -31,8 +31,8 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .godot
-          key: godot-import-${{ hashFiles('project.godot', '**/*.png', '**/*.jpg', '**/*.glb', '**/*.gd', '**/*.tscn') }}
-          restore-keys: godot-import-
+          key: godot441-import-${{ hashFiles('project.godot', '**/*.png', '**/*.jpg', '**/*.glb', '**/*.gd', '**/*.tscn') }}
+          restore-keys: godot441-import-
       - name: Set version code
         run: |
           sed -i "s|^version/code=.*|version/code=${GITHUB_RUN_NUMBER}|" export_presets.cfg
@@ -79,6 +79,11 @@ jobs:
           ls -l build/android/shadows-of-pakistan.apk
           sha256sum build/android/shadows-of-pakistan.apk
           unzip -tq build/android/shadows-of-pakistan.apk
+          AAPT=$(find / -xdev -name aapt2 -type f 2>/dev/null | head -n 1)
+          MANIFEST=$("$AAPT" dump xmltree --file AndroidManifest.xml build/android/shadows-of-pakistan.apk || true)
+          echo "$MANIFEST" | grep -iE "fileprovider|REQUEST_INSTALL" || true
+          echo "$MANIFEST" | grep -q "shadowsofpakistan.fileprovider" || echo "::warning::APK mein FileProvider nahi mila"
+          echo "$MANIFEST" | grep -q "REQUEST_INSTALL_PACKAGES" || echo "::warning::APK mein install ki ijazat nahi mili"
       - name: Publish APK to public releases repo
         uses: softprops/action-gh-release@v2
         with:
