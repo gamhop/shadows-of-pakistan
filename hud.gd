@@ -7,6 +7,7 @@ const Districts := preload("res://districts.gd")
 const Roads := preload("res://roads.gd")
 
 const RADAR_SCALE := 0.72
+const RADAR_TOP := 100.0     # upar Settings ka button
 const FIRE_R := 100.0
 const RUN_R := 70.0
 
@@ -173,6 +174,9 @@ func _process(delta: float) -> void:
     _take_draw("main", main_node.get("ui"), main_node, "_draw_ui", _draw_controls)
     if combat:
         _take_draw("combat", combat.get("ui"), combat, "_draw_ui", _draw_combat)
+    var eco = main_node.get("economy")
+    if eco:
+        _take_draw("eco", eco.get("ui"), eco, "_draw_ui", _draw_nothing)
     var drive = main_node.get("drive")
     if drive:
         _take_draw("pad", drive.get("pad"), drive, "_draw_pad", _draw_pad)
@@ -203,7 +207,7 @@ func _process(delta: float) -> void:
             fps.modulate.a = 1.0 if paused else 0.0
         var gear = settings.get("gear")
         if gear:
-            _pill(gear, Vector2(1, 0), Vector2(-150, 78), Vector2(190, 66), 28)
+            _pill(gear, Vector2(0, 0), Vector2(131, 53), Vector2(190, 66), 28)
 
 
 func _gun_buttons() -> void:
@@ -247,11 +251,14 @@ func _melee_buttons() -> void:
 func _other_buttons() -> void:
     var showroom = main_node.get("showroom")
     if showroom and showroom.get("shop_btn"):
-        _pill(showroom.get("shop_btn"), Vector2(0, 0), Vector2(150, 390), Vector2(230, 66), 26)
+        _pill(showroom.get("shop_btn"), Vector2(0, 0), Vector2(150, 475), Vector2(230, 66), 26)
+    var bakery = main_node.get("bakery")
+    if bakery and bakery.get("buy_btn"):
+        _pill(bakery.get("buy_btn"), Vector2(0, 0), Vector2(290, 475), Vector2(500, 66), 26)
     var mission = _part("mission.gd")
     if mission:
         if mission.get("start_btn"):
-            _pill(mission.get("start_btn"), Vector2(0, 0), Vector2(150, 470), Vector2(230, 66), 22)
+            _pill(mission.get("start_btn"), Vector2(0, 0), Vector2(150, 555), Vector2(230, 66), 22)
         if mission.get("action_btn"):
             _pill(mission.get("action_btn"), Vector2(1, 1), Vector2(-160, -600), Vector2(230, 80), 28)
     var updater := _part("updater.gd")
@@ -267,7 +274,7 @@ func _radar() -> void:
     var mini = map.get("mini")
     if mini:
         mini.scale = Vector2.ONE * RADAR_SCALE
-        mini.position = Vector2(36, 30)
+        mini.position = Vector2(36, RADAR_TOP)
     var h = map.get("hud")
     if h:
         _take_draw("map", h, map, "_draw_hud", _draw_info)
@@ -284,6 +291,10 @@ func _word(on: Control, at: Vector2, t: String, fs: int, color: Color = Color.WH
     var from := at + Vector2(-150, fs * 0.36)
     on.draw_string_outline(font, from, t, HORIZONTAL_ALIGNMENT_CENTER, 300, fs, 6, Color(0, 0, 0, 0.85))
     on.draw_string(font, from, t, HORIZONTAL_ALIGNMENT_CENTER, 300, fs, color)
+
+
+func _draw_nothing() -> void:
+    pass
 
 
 # joystick aur RUN
@@ -370,7 +381,7 @@ func _draw_pad() -> void:
         pad.draw_colored_polygon(PackedVector2Array([at + d * 40.0, at - d * 24.0 + side * 36.0, at - d * 24.0 - side * 36.0]), Color(1, 1, 1, 0.85))
 
 
-# upar daayen: waqt, paise, sehat, stars. Naqshe ke neeche: jagah ka naam
+# upar daayen: Vice City jaisa kona. Naqshe ke neeche: jagah ka naam
 func _draw_info() -> void:
     var map := _part("map.gd")
     var h: Control = map.get("hud")
@@ -386,30 +397,93 @@ func _draw_info() -> void:
             head = "%s: %s" % [names[city], Districts.NAMES[city][zi]]
         elif str(map.get("last_city")) != "":
             head = "Aaye: " + str(map.get("last_city"))
-        var base := Vector2(46, 30 + 360.0 * RADAR_SCALE + 28)
+        var base := Vector2(46, RADAR_TOP + 360.0 * RADAR_SCALE + 28)
         map.call("_text", h, base, head, 22)
         if bool(map.get("has_dest")):
             map.call("_text", h, base + Vector2(0, 28), "Jana: %s  %.1f km" % [map.get("dest_name"), float(map.get("route_len")) / 1000.0], 21, Color(1.0, 0.9, 0.3))
 
+    _north(h)
+    _draw_corner(map, h)
+
+
+# Vice City jaisa kona: waqt, paise, dil + hathiyar, stars
+func _draw_corner(map: Node, h: Control) -> void:
     var right := h.size.x - 56.0
     var now := Time.get_time_dict_from_system()
-    var line := "%02d:%02d" % [now["hour"], now["minute"]]
+    _right(h, "%02d:%02d" % [now["hour"], now["minute"]], right, 66.0, 42, Color(0.92, 0.95, 1.0))
     var eco = main_node.get("economy")
     if eco:
-        line += "   Rs " + str(eco.call("fmt", eco.get("money")))
-    var w := ThemeDB.fallback_font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
-    map.call("_text", h, Vector2(right - w, 152), line, 30, Color(0.6, 1.0, 0.7))
-    # sehat ki patti
-    var hp := clampf(float(main_node.get("health")) / 100.0, 0.0, 1.0)
-    h.draw_rect(Rect2(right - 240.0, 168, 240, 16), Color(0, 0, 0, 0.55))
-    h.draw_rect(Rect2(right - 237.0, 171, 234.0 * hp, 10), Color(0.95, 0.25, 0.35))
-    # stars sirf jab police peeche ho
+        _right(h, "Rs %08d" % int(eco.get("money")), right, 120.0, 52, Color(0.5, 0.92, 0.5))
+
+    _weapon(h, Rect2(right - 180.0, 138.0, 180.0, 96.0))
+    var pink := Color(1.0, 0.5, 0.72)
+    _right(h, str(int(ceil(float(main_node.get("health"))))), right - 200.0, 204.0, 48, pink)
+    var heart := Vector2(right - 322.0, 182.0)
+    for off in [Vector2(-10, -7), Vector2(10, -7)]:
+        h.draw_circle(heart + off, 13.0, pink)
+    h.draw_colored_polygon(PackedVector2Array([heart + Vector2(-22, -3), heart + Vector2(22, -3), heart + Vector2(0, 23)]), pink)
+
     var wanted := int(Engine.get_meta("wanted", 0))
-    if true:
-        for k in 6:
-            var at2 := Vector2(right - 16.0 - (5 - k) * 38.0, 214.0)
-            map.call("_star", h, at2, 17.0, Color.BLACK)
-            map.call("_star", h, at2, 13.0, Color(1.0, 0.85, 0.2) if k < wanted else Color(0.35, 0.55, 0.75, 0.6))
+    for k in 6:
+        var at := Vector2(right - 20.0 - (5 - k) * 46.0, 268.0)
+        map.call("_star", h, at, 22.0, Color.BLACK)
+        map.call("_star", h, at, 17.0, Color(1.0, 0.85, 0.2) if k < wanted else Color(0.35, 0.55, 0.75, 0.65))
+
+    if eco and float(eco.get("pop_t")) > 0.0:
+        _right(h, str(eco.get("pop_text")), right, 330.0, 36, Color(1.0, 0.92, 0.4))
+
+
+func _right(on: Control, t: String, right: float, y: float, fs: int, color: Color) -> void:
+    var font := ThemeDB.fallback_font
+    var from := Vector2(right - font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x, y)
+    on.draw_string_outline(font, from, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 10, Color(0, 0, 0, 0.9))
+    on.draw_string(font, from, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, color)
+
+
+func _shape(on: Control, o: Vector2, pts: Array) -> void:
+    var out := PackedVector2Array()
+    for v in pts:
+        out.append(o + (v as Vector2))
+    on.draw_colored_polygon(out, Color.WHITE)
+
+
+# hathiyar ka dabba: rifle, rocket ya khali haath, neeche goliyan
+func _weapon(h: Control, box: Rect2) -> void:
+    h.draw_style_box(_box(Color(0.45, 0.2, 0.5, 0.55), Color(1.0, 0.7, 0.9, 0.9), 14.0), box)
+    var o := box.position
+    var combat = main_node.get("combat")
+    var rocket := _rocket()
+    var gun := get_tree().get_first_node_in_group("gun")
+    var text := ""
+    if rocket and rocket.get("on"):
+        _shape(h, o, [Vector2(30, 26), Vector2(140, 26), Vector2(140, 44), Vector2(30, 44)])
+        _shape(h, o, [Vector2(10, 35), Vector2(30, 20), Vector2(30, 50)])
+        _shape(h, o, [Vector2(140, 24), Vector2(162, 18), Vector2(162, 52), Vector2(140, 46)])
+        _shape(h, o, [Vector2(88, 44), Vector2(102, 44), Vector2(108, 62), Vector2(95, 64)])
+        text = str(int(rocket.get("left")))
+    elif gun and gun.get("holstered"):
+        _word(h, o + Vector2(90, 40), "KHALI", 32)
+    else:
+        _shape(h, o, [Vector2(10, 29), Vector2(62, 29), Vector2(62, 37), Vector2(10, 37)])
+        _shape(h, o, [Vector2(60, 22), Vector2(132, 22), Vector2(132, 42), Vector2(60, 42)])
+        _shape(h, o, [Vector2(132, 24), Vector2(170, 29), Vector2(170, 52), Vector2(132, 39)])
+        _shape(h, o, [Vector2(78, 42), Vector2(97, 42), Vector2(90, 66), Vector2(72, 62)])
+        _shape(h, o, [Vector2(112, 42), Vector2(125, 42), Vector2(132, 62), Vector2(120, 64)])
+        if combat:
+            text = "%d / %d" % [int(combat.get("ammo")), int(combat.get("w_mag"))]
+    if text != "":
+        _word(h, o + Vector2(90, 80), text, 26, Color(1.0, 0.92, 0.5))
+
+
+# chhote naqshe par shumal (N)
+func _north(h: Control) -> void:
+    var r := 180.0 * RADAR_SCALE
+    var mid := Vector2(36, RADAR_TOP) + Vector2(r, r)
+    var yaw: float = main_node.get("cam_yaw")
+    var turn := -Vector2(-sin(yaw), -cos(yaw)).angle() - PI / 2.0
+    var at := mid + Vector2(0, -1).rotated(turn) * (r - 6.0)
+    _ring(h, at, 19.0, Color(0.04, 0.06, 0.09, 0.9), Color(1, 1, 1, 0.8))
+    _word(h, at, "N", 26)
 
 
 func _on_reload() -> void:
