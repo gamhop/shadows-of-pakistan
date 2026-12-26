@@ -317,6 +317,7 @@ func _physics_process(delta: float) -> void:
     var dir := Vector3(stick.x, 0.0, stick.y).rotated(Vector3.UP, cam_yaw)
     if driving:
         dir = Vector3.ZERO
+    run_on = not driving and stick.length() > 0.85
     if run_on and not driving and dir.length() <= 0.1:
         dir = Vector3(0, 0, -1).rotated(Vector3.UP, cam_yaw)
     var moving := dir.length() > 0.1
@@ -391,8 +392,6 @@ func _input(event: InputEvent) -> void:
             if stick_touch == -1 and not driving and t.position.distance_to(_stick_base()) < STICK_RADIUS * 1.8:
                 stick_touch = t.index
                 _update_stick(t.position)
-            elif run_touch == -1 and not driving and t.position.distance_to(_run_base()) < RUN_RADIUS * 1.4:
-                run_on = not run_on
             elif look_touch == -1 and not _over_button(t.position):
                 look_touch = t.index
         else:

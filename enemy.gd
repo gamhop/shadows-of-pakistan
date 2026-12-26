@@ -267,6 +267,8 @@ func _physics_process(delta: float) -> void:
     var flat := player.global_position - global_position
     flat.y = 0.0
     var dist := flat.length()
+    if dist > 150.0:
+        return          # bohot door: na soche na gire
     var sees := dist < (45.0 if hunter else SIGHT_RANGE) and _has_line_of_sight()
     if hunter:
         chasing = true

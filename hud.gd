@@ -287,10 +287,6 @@ func _draw_controls() -> void:
     var big: float = main_node.get("STICK_RADIUS") if main_node.get("STICK_RADIUS") != null else 140.0
     _ring(ui, c, big, Color(0.04, 0.06, 0.09, 0.2), Color(1, 1, 1, 0.35))
     _ring(ui, c + stick * big, 56.0, Color(1, 1, 1, 0.4), Color(1, 1, 1, 0.8))
-    var r: Vector2 = main_node.call("_run_base")
-    var on := bool(main_node.get("run_on"))
-    _ring(ui, r, RUN_R, Color(1.0, 0.6, 0.15, 0.65) if on else Color(0.04, 0.06, 0.09, 0.38), Color(1, 1, 1, 0.5))
-    _word(ui, r, "RUN", 32)
 
 
 # crosshair, FIRE aur goliyan
