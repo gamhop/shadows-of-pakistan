@@ -204,7 +204,7 @@ func _process(delta: float) -> void:
     if settings:
         var fps = settings.get("fps_label")
         if fps:
-            fps.modulate.a = 1.0 if paused else 0.0
+            fps.modulate.a = 1.0
         var gear = settings.get("gear")
         if gear:
             _pill(gear, Vector2(0, 0), Vector2(131, 53), Vector2(190, 66), 28)
