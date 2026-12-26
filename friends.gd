@@ -8,6 +8,15 @@ const Roads := preload("res://roads.gd")
 const SAVE := "user://friends.json"
 const MAX_TEAM := 3
 const DERA := Vector3(0.0, 0.0, -65.0)   # Karachi, plaza se shumal wala block
+# kamre (ghar ke model) aur dere mein un ki jagah; ROOM_FIT se bara ho to chhota
+const ROOM_FIT := 12.5
+const ROOMS := [
+    ["formal-dining-room", Vector3(-18.5, 0.1, -6.0)],
+    ["glass-garden-living-room", Vector3(18.5, 0.1, -6.0)],
+    ["garden-conservatory-dining-room", Vector3(-18.5, 0.1, 6.75)],
+    ["art-deco-bathroom", Vector3(18.5, 0.1, 6.75)],
+    ["minimal-white-bathroom", Vector3(-18.5, 0.1, 19.5)],
+]
 # [shakal, naam, qeemat, dere mein jagah]
 const ROSTER := [
     [0, "Sardar", 5000, Vector3(0.0, 0.1, -9.0)],
@@ -81,25 +90,25 @@ func _build_dera() -> void:
     var dark := Color(0.14, 0.09, 0.06)
     var wood := Color(0.42, 0.27, 0.13)
     var green := Color(0.16, 0.42, 0.18)
-    _box(Vector3(0, 0.09, 0), Vector3(45, 0.02, 45), Color(0.62, 0.34, 0.24))
+    _box(Vector3(0, 0.09, 0), Vector3(52, 0.02, 52), Color(0.62, 0.34, 0.24))
     # char deewari, janoob mein darwaza
-    _box(Vector3(0, 1.4, -23), Vector3(46, 2.7, 0.5), wall, true)
-    for sx in [-23.0, 23.0]:
-        _box(Vector3(sx, 1.4, 0), Vector3(0.5, 2.7, 46), wall, true)
-        _box(Vector3(sx, 2.85, 0), Vector3(0.7, 0.2, 46), trim)
-    for sx in [-13.9, 13.9]:
-        _box(Vector3(sx, 1.4, 23), Vector3(18.2, 2.7, 0.5), wall, true)
-        _box(Vector3(sx, 2.85, 23), Vector3(18.2, 0.2, 0.7), trim)
+    _box(Vector3(0, 1.4, -26), Vector3(52, 2.7, 0.5), wall, true)
+    for sx in [-26.0, 26.0]:
+        _box(Vector3(sx, 1.4, 0), Vector3(0.5, 2.7, 52), wall, true)
+        _box(Vector3(sx, 2.85, 0), Vector3(0.7, 0.2, 52), trim)
+    for sx in [-15.45, 15.45]:
+        _box(Vector3(sx, 1.4, 26), Vector3(21.1, 2.7, 0.5), wall, true)
+        _box(Vector3(sx, 2.85, 26), Vector3(21.1, 0.2, 0.7), trim)
     for sx in [-4.9, 4.9]:
-        _box(Vector3(sx, 2.3, 23), Vector3(1.0, 4.6, 1.0), trim, true)
-    _box(Vector3(0, 4.9, 23), Vector3(11.4, 0.9, 1.0), trim)
+        _box(Vector3(sx, 2.3, 26), Vector3(1.0, 4.6, 1.0), trim, true)
+    _box(Vector3(0, 4.9, 26), Vector3(11.4, 0.9, 1.0), trim)
     var sign_text := Label3D.new()
     sign_text.text = "YAARON KA DERA"
     sign_text.font_size = 96
     sign_text.pixel_size = 0.009
     sign_text.outline_size = 16
     sign_text.modulate = Color(1.0, 0.86, 0.35)
-    sign_text.position = DERA + Vector3(0, 4.9, 23.55)
+    sign_text.position = DERA + Vector3(0, 4.9, 26.55)
     holder.add_child(sign_text)
     # haveli aur baramda
     _box(Vector3(0, 3.1, -19), Vector3(32, 6.2, 7), wall, true)
@@ -114,7 +123,7 @@ func _build_dera() -> void:
         _box(Vector3(x, 4.8, -15.45), Vector3(1.6, 1.6, 0.1), green)
         _box(Vector3(x, 5.75, -15.45), Vector3(2.0, 0.2, 0.2), trim)
     # chaarpaiyan
-    for p in [Vector3(-15, 0, -4), Vector3(-15, 0, 2), Vector3(15, 0, -4), Vector3(15, 0, 2)]:
+    for p in [Vector3(-8, 0, 3), Vector3(-8, 0, 7), Vector3(8, 0, 3), Vector3(8, 0, 7)]:
         _box(p + Vector3(0, 0.55, 0), Vector3(2.4, 0.14, 1.3), wood, true)
         _box(p + Vector3(0, 0.64, 0), Vector3(2.1, 0.05, 1.05), Color(0.78, 0.66, 0.42))
         for c in [Vector3(-1.1, 0, -0.55), Vector3(1.1, 0, -0.55), Vector3(-1.1, 0, 0.55), Vector3(1.1, 0, 0.55)]:
@@ -123,14 +132,60 @@ func _build_dera() -> void:
     _box(Vector3(0, 0.3, 11), Vector3(5, 0.45, 5), Color(0.92, 0.9, 0.85), true)
     _box(Vector3(0, 0.54, 11), Vector3(4.4, 0.06, 4.4), Color(0.2, 0.55, 0.85))
     _box(Vector3(0, 1.1, 11), Vector3(0.5, 1.1, 0.5), Color(0.92, 0.9, 0.85))
-    for p in [Vector3(-18, 0, 17), Vector3(18, 0, 17), Vector3(-19, 0, -9), Vector3(19, 0, -9)]:
+    for p in [Vector3(-22, 0, -21), Vector3(22, 0, -21), Vector3(22, 0, 20), Vector3(10, 0, 19)]:
         _box(p + Vector3(0, 1.3, 0), Vector3(0.45, 2.6, 0.45), wood, true)
         _box(p + Vector3(0, 3.3, 0), Vector3(3.2, 1.8, 3.2), green)
         _box(p + Vector3(0, 4.4, 0), Vector3(2.0, 0.9, 2.0), green)
 
 
+func _bounds(n: Node, xf: Transform3D, out: Array) -> void:
+    var n3 := n as Node3D
+    if n3:
+        xf = xf * n3.transform
+    var mi := n as MeshInstance3D
+    if mi and mi.mesh:
+        var b: AABB = xf * mi.get_aabb()
+        if out.is_empty():
+            out.append(b)
+        else:
+            out[0] = (out[0] as AABB).merge(b)
+    for ch in n.get_children():
+        _bounds(ch, xf, out)
+
+
+func _solid_meshes(n: Node) -> void:
+    var kids := n.get_children()
+    var mi := n as MeshInstance3D
+    if mi:
+        mi.visibility_range_end = 150.0
+        mi.create_trimesh_collision()
+    for ch in kids:
+        _solid_meshes(ch)
+
+
+func _build_rooms() -> void:
+    for r in ROOMS:
+        var path: String = "res://assets/models/%s.glb" % r[0]
+        if not ResourceLoader.exists(path):
+            continue
+        var inst := (load(path) as PackedScene).instantiate() as Node3D
+        var out: Array = []
+        _bounds(inst, Transform3D.IDENTITY, out)
+        var at: Vector3 = DERA + (r[1] as Vector3)
+        if not out.is_empty():
+            var box: AABB = out[0]
+            var k := minf(1.0, ROOM_FIT / maxf(maxf(box.size.x, box.size.z), 0.1))
+            var mid := box.get_center()
+            inst.scale *= k
+            at -= Vector3(mid.x * k, 0.0, mid.z * k)
+        inst.position = at
+        holder.add_child(inst)
+        _solid_meshes(inst)
+
+
 func _spawn() -> void:
     _build_dera()
+    _build_rooms()
     for r in ROSTER:
         var f := Friend.new()
         f.look = r[0]

@@ -2,23 +2,23 @@ extends CanvasLayer
 
 # BAKERY & STORE: plaza ke north mein, sadak ki taraf darwaza. Andar kamra, mezon par cheezen aur daam.
 # Paas jane par neeche wala button aata hai: khareedna, ATM balance, ya bottle wapis karna.
-# Khareedi hui cheezen survival bag mein jati hain (Food / Water / Medkit), missions mein bhi kaam aati hain.
+# Khana khareedne se sehat barhti hai. Pani ki khali bottle machine mein wapas ho sakti hai.
 
 const SHOP_POS := Vector3(0.0, 0.0, -22.5)
 const ITEM_RANGE := 2.4
 const MACHINE_RANGE := 2.6
 const BOTTLE_REFUND := 15
 
+const Roads := preload("res://roads.gd")
 const MODEL_DIR := "res://assets/models/"
 const CATALOG := [
-    {"name": "Bread", "price": 30, "kind": 1, "amount": 1, "model": "", "prim": "bread", "scale": 1.6},
-    {"name": "Water Bottle", "price": 40, "kind": 0, "amount": 1, "model": "", "prim": "water", "scale": 1.6},
-    {"name": "Eggs", "price": 150, "kind": 1, "amount": 2, "model": "egg-carton.glb", "prim": "box", "scale": 1.8},
-    {"name": "Chips", "price": 60, "kind": 1, "amount": 1, "model": "chips-bag.glb", "prim": "box", "scale": 1.8},
-    {"name": "Cereal", "price": 200, "kind": 1, "amount": 2, "model": "cereal-box.glb", "prim": "box", "scale": 1.7},
-    {"name": "Medkit", "price": 300, "kind": 2, "amount": 1, "model": "", "prim": "medkit", "scale": 1.6},
+    {"name": "Bread", "heal": 20, "price": 30, "kind": 1, "amount": 1, "model": "", "prim": "bread", "scale": 1.6},
+    {"name": "Water Bottle", "heal": 10, "price": 40, "kind": 0, "amount": 1, "model": "", "prim": "water", "scale": 1.6},
+    {"name": "Eggs", "heal": 30, "price": 150, "kind": 1, "amount": 2, "model": "egg-carton.glb", "prim": "box", "scale": 1.8},
+    {"name": "Chips", "heal": 15, "price": 60, "kind": 1, "amount": 1, "model": "chips-bag.glb", "prim": "box", "scale": 1.8},
+    {"name": "Cereal", "heal": 40, "price": 200, "kind": 1, "amount": 2, "model": "cereal-box.glb", "prim": "box", "scale": 1.7},
+    {"name": "Medkit", "heal": 100, "price": 300, "kind": 2, "amount": 1, "model": "", "prim": "medkit", "scale": 1.6},
 ]
-const KIND_NAMES := ["Water", "Food", "Medkit"]
 const TABLE_X := [-6.5, -3.9, -1.3, 1.3, 3.9, 6.5]
 
 var main_node: Node
@@ -27,6 +27,7 @@ var buy_btn: Button
 var interacts: Array = []
 var cur := -1
 var scan_t := 0.0
+var bottles := 0
 
 
 func _ready() -> void:
@@ -77,6 +78,7 @@ func respawn(_city: Node3D, _lines: Array) -> void:
             holder.get_parent().remove_child(holder)
         holder.queue_free()
     holder = Node3D.new()
+    holder.position = -Roads.offset()
     interacts.clear()
     cur = -1
     _build_shop()
@@ -285,7 +287,7 @@ func _build_garden() -> void:
 # ------------------------------------------------------------ khareedari
 
 func _process(delta: float) -> void:
-    if get_tree().paused:
+    if holder == null or not holder.is_inside_tree() or get_tree().paused:
         buy_btn.visible = false
         return
     scan_t -= delta
@@ -302,7 +304,8 @@ func _process(delta: float) -> void:
     for i in interacts.size():
         var it: Dictionary = interacts[i]
         var p: Vector3 = it["pos"]
-        var d := Vector2(player.global_position.x - p.x, player.global_position.z - p.z).length()
+        var me := holder.to_local(player.global_position)
+        var d := Vector2(me.x - p.x, me.z - p.z).length()
         if d < float(it["range"]) and d < best_d:
             best_d = d
             best = i
@@ -322,19 +325,6 @@ func _process(delta: float) -> void:
     buy_btn.visible = true
 
 
-func _counts() -> Array:
-    var sv = main_node.get("survival")
-    if sv:
-        return sv.get("counts")
-    return [0, 0, 0]
-
-
-func _refresh_bag() -> void:
-    var sv = main_node.get("survival")
-    if sv:
-        sv.call("_refresh_bag")
-
-
 func _on_btn() -> void:
     if cur < 0 or cur >= interacts.size():
         return
@@ -346,22 +336,24 @@ func _on_btn() -> void:
         "item":
             var it: Dictionary = CATALOG[int(e["idx"])]
             var price: int = int(it["price"])
-            if not bool(eco.call("spend", price)):
-                _toast("Not enough money (Rs %s)" % _fmt(price))
+            var health: float = main_node.get("health")
+            var water: bool = int(it["kind"]) == 0
+            if health >= 100.0 and not water:
+                _toast("Sehat pehle hi poori hai")
                 return
-            var counts: Array = _counts()
-            var k: int = int(it["kind"])
-            counts[k] += int(it["amount"])
-            _refresh_bag()
-            _toast("+%d %s   -Rs %s" % [int(it["amount"]), str(KIND_NAMES[k]), _fmt(price)])
+            if not bool(eco.call("spend", price)):
+                _toast("Paise kam hain (Rs %s)" % _fmt(price))
+                return
+            main_node.set("health", minf(health + float(it["heal"]), 100.0))
+            if water:
+                bottles += 1
+            _toast("%s  Sehat +%d   -Rs %s" % [str(it["name"]), int(it["heal"]), _fmt(price)])
         "atm":
             _toast("ATM balance: Rs %s" % _fmt(int(eco.get("money"))))
         "bottle":
-            var counts2: Array = _counts()
-            if counts2[0] <= 0:
-                _toast("No water bottle in your bag")
+            if bottles <= 0:
+                _toast("Pehle pani ki bottle khareedein")
                 return
-            counts2[0] -= 1
-            _refresh_bag()
+            bottles -= 1
             eco.call("add_money", BOTTLE_REFUND)
-            _toast("Bottle returned  +Rs %d" % BOTTLE_REFUND)
+            _toast("Bottle wapas  +Rs %d" % BOTTLE_REFUND)
