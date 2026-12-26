@@ -317,9 +317,8 @@ func _process(delta: float) -> void:
     var driving := bool(main_node.get("driving"))
     if driving != was_driving:
         was_driving = driving
-        for f in friends:
-            if driving and (f.mode == "follow" or f.mode == "attack"):
-                f.set_riding(true)
+        if driving:
+            _board()
     if not driving:
         for f in friends:
             if f.riding:
@@ -346,6 +345,37 @@ func _process(delta: float) -> void:
     # bada naqsha khula ho to friends ke button chhup jayen
     var full = map_node.get("full") if map_node else null
     ui.visible = full == null or not full.visible
+
+
+# ------------------------------------------------------------ gaari mein
+# jitni seatein, utne saathi baithe nazar aayen; baqi chhup kar saath chalte hain
+func _seats(sz: Vector3) -> Array:
+    if sz.x < 1.0:        # bike: peeche ek
+        return [Vector3(0.0, 0.95, 0.65)]
+    if sz.x < 1.5:        # rickshaw
+        return [Vector3(-0.3, 0.95, 0.55), Vector3(0.3, 0.95, 0.55)]
+    if sz.z > 6.0:        # truck
+        return [Vector3(-0.95, 1.7, -2.6), Vector3(-0.6, 1.7, 0.5), Vector3(0.6, 1.7, 0.5)]
+    if sz.y < 1.3:        # sports car: sirf saath wali seat
+        return [Vector3(-0.36, 0.45, -0.05)]
+    if sz.x > 2.3:        # humvee
+        return [Vector3(-0.62, 1.1, -0.25), Vector3(-0.62, 1.1, 0.95), Vector3(0.62, 1.1, 0.95)]
+    return [Vector3(-0.42, 0.72, -0.15), Vector3(-0.42, 0.72, 0.8), Vector3(0.42, 0.72, 0.8)]
+
+
+func _board() -> void:
+    var drive = main_node.get("drive")
+    var car: Node3D = drive.get("car") if drive else null
+    var seats: Array = _seats(car.get("size")) if car else []
+    var n := 0
+    for f in friends:
+        if f.mode != "follow" and f.mode != "attack":
+            continue
+        if n < seats.size():
+            f.set_riding(true, car, seats[n])
+        else:
+            f.set_riding(true)
+        n += 1
 
 
 # ------------------------------------------------------------ naqsha

@@ -38,6 +38,7 @@ func _ready() -> void:
     action.text = "CHECK UPDATE"
     action.focus_mode = Control.FOCUS_NONE
     action.clip_text = true
+    action.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY    # ghalti poori nazar aaye
     action.custom_minimum_size = Vector2(480, 68)    # pehle jaisa chhota gol button
     action.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
     action.add_theme_font_size_override("font_size", 26)
@@ -150,9 +151,10 @@ func _on_checked(result: int, code: int, _headers: PackedStringArray, body: Pack
 func _folder() -> String:
     if Engine.has_singleton("AndroidRuntime"):
         var activity = Engine.get_singleton("AndroidRuntime").getActivity()
-        var dir = activity.getExternalFilesDir(null)
+        var dir = activity.getExternalFilesDir("Download")
         if dir != null:
             return str(dir.getAbsolutePath())
+        return "/storage/emulated/0/Android/data/%s/files/Download" % str(activity.getPackageName())
     return OS.get_user_data_dir()
 
 
@@ -242,7 +244,8 @@ func _system_download() -> bool:
     var file = file_class.File(path)
     if file == null:
         return _fail_at("9 file nahi bani")
-    request.setDestinationUri(uri_class.fromFile(file))
+    # Android khud app ke apne "Download" folder mein rakhe (ijazat ka masla nahi)
+    request.setDestinationInExternalFilesDir(activity, "Download", path.get_file())
     var e1 := _java_error()
     request.setMimeType("application/vnd.android.package-archive")
     request.setNotificationVisibility(1)    # download ke baad bhi notification rahe
@@ -263,7 +266,7 @@ func _java_error() -> String:
     if not JavaClassWrapper.has_method("get_exception"):
         return ""
     var e = JavaClassWrapper.call("get_exception")
-    return "" if e == null else str(e.toString()).left(90)
+    return "" if e == null else str(e.toString()).left(220)
 
 
 func _show_progress(got: int, total: int, note: String) -> void:

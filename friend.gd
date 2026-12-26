@@ -23,6 +23,11 @@ var boss: Node                # friends.gd
 var main_node: Node
 var rig: Node3D
 var tag: Label3D
+var arrow: MeshInstance3D     # apne saathi ke sar par chhota teer
+var arrow_t := 0.0
+var ride_car: Node3D          # gaari jis mein baitha hai
+var seat := Vector3.ZERO
+var hip := 0.95
 var target: Node3D
 var look_t := 0.0
 var cd := 0.0
@@ -62,12 +67,27 @@ func _ready() -> void:
         add_child(mi)
     tag = Label3D.new()
     tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-    tag.font_size = 44
+    tag.font_size = 28
     tag.pixel_size = 0.005
     tag.outline_size = 12
     tag.position.y = 2.45
     tag.visibility_range_end = 35.0
     add_child(tag)
+    var cone := CylinderMesh.new()      # neeche ki taraf nok
+    cone.top_radius = 0.13
+    cone.bottom_radius = 0.0
+    cone.height = 0.24
+    cone.radial_segments = 4
+    var glow := StandardMaterial3D.new()
+    glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    glow.albedo_color = Color(0.3, 1.0, 0.4)
+    cone.material = glow
+    arrow = MeshInstance3D.new()
+    arrow.mesh = cone
+    arrow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    arrow.visibility_range_end = 45.0
+    arrow.position.y = 2.25
+    add_child(arrow)
     refresh_tag()
     rotation.y = PI
 
@@ -75,8 +95,11 @@ func _ready() -> void:
 func refresh_tag() -> void:
     if tag == null:
         return
-    tag.text = title if owned else "%s\nRs %d" % [title, price]
-    tag.modulate = Color(0.5, 1.0, 0.6) if owned else Color(1.0, 0.9, 0.4)
+    tag.text = "%s\nRs %d" % [title, price]
+    tag.modulate = Color(1.0, 0.9, 0.4)
+    tag.visible = not owned        # khareedne ke baad sirf teer
+    if arrow:
+        arrow.visible = owned and not riding
 
 
 func put_at(at: Vector3) -> void:
@@ -85,9 +108,40 @@ func put_at(at: Vector3) -> void:
     stuck = 0.0
 
 
-func set_riding(on: bool) -> void:
+# car = null ya seat na mile to andar chhupa rehta hai
+func set_riding(on: bool, car: Node3D = null, at: Vector3 = Vector3.ZERO) -> void:
     riding = on
-    visible = not on
+    ride_car = car if on else null
+    seat = at
+    visible = not on or ride_car != null
+    velocity = Vector3.ZERO
+    if rig and rig.has_method("sit"):
+        if ride_car != null:
+            global_transform = Transform3D(Basis(Vector3.UP, ride_car.global_rotation.y), ride_car.to_global(at))
+            hip = rig.call("sit", true) * rig.scale.y
+            _ride()
+        else:
+            rig.call("sit", false)
+            rotation = Vector3(0.0, rotation.y, 0.0)
+    refresh_tag()
+
+
+# gaari ke saath saath chipke raho
+func _ride() -> void:
+    if ride_car == null or not is_instance_valid(ride_car):
+        return
+    var b := ride_car.global_transform.basis.orthonormalized()
+    var at := ride_car.to_global(seat) - b.y * (hip + 0.15)
+    global_transform = Transform3D(b, at)
+
+
+func _process(delta: float) -> void:
+    if riding:
+        _ride()
+    elif arrow and arrow.visible:
+        arrow_t += delta
+        arrow.position.y = 2.25 + sin(arrow_t * 5.0) * 0.14
+        arrow.rotate_y(delta * 2.0)
 
 
 func _enemy_ok(e: Node3D) -> bool:

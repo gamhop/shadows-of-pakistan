@@ -19,6 +19,7 @@ var looks := [
 
 var look := 0
 var smat: ShaderMaterial
+var sitting := false
 
 
 func setup(_uniform: String = "fauji") -> bool:
@@ -84,7 +85,43 @@ func _dress() -> void:
 		mi.material_override = smat
 
 
+# gaari mein baithna (model mein baithne ki animation nahi, is liye haddiyan mor kar).
+# Wapas: koolhe ki oonchai.
+func sit(on: bool) -> float:
+	sitting = on
+	skel.reset_bone_poses()
+	turn_base.clear()
+	turn_set.clear()
+	if weapon:
+		weapon.visible = not on
+	if not on:
+		cur = ""
+		_play("rifle_idle", 0.0)
+		return 0.95
+	visible = true
+	if anim.has_animation("idle"):
+		anim.play("idle", 0.0)
+		anim.advance(0.0)
+	anim.pause()
+	skel.force_update_all_bone_transforms()
+	var hips := skel.find_bone("Hips")
+	var high := 0.95
+	if hips >= 0:
+		high = to_local(skel.global_transform * skel.get_bone_global_pose(hips).origin).y
+	var fwd := -global_transform.basis.z.normalized()
+	var down := Vector3.DOWN
+	var p := Pose.new(skel)
+	for side in ["Left", "Right"]:
+		p.point(side + "UpperLeg", side + "LowerLeg", fwd + down * 0.1, 1.0)
+		p.point(side + "LowerLeg", side + "Foot", down + fwd * 0.15, 1.0)
+		p.point(side + "UpperArm", side + "LowerArm", down + fwd * 0.35, 1.0)
+		p.point(side + "LowerArm", side + "Hand", fwd + down * 0.35, 1.0)
+	return high
+
+
 func _process(delta: float) -> void:
+	if sitting:
+		return
 	super._process(delta)
 	if smat:
 		smat.set_shader_parameter("flash", 0.0 if dead else flash_v)
