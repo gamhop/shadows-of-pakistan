@@ -4,6 +4,7 @@ extends CanvasLayer
 # Khareedi hui gaariyan plaza ke dono kinaron par khadi hoti hain (aglay game mein bhi milti hain).
 
 const GuardScript := preload("res://guard.gd")
+const Roads := preload("res://roads.gd")
 const SHOP_POS := Vector3(0.0, 0.0, 22.5)
 const NEAR := 15.0
 const MAX_GARAGE := 6
@@ -206,7 +207,7 @@ func _free_slot() -> Variant:
         var ok := true
         for n in get_tree().get_nodes_in_group("vehicles"):
             var v := n as Node3D
-            if v and Vector2(v.global_position.x - p.x, v.global_position.z - p.z).length() < 6.0:
+            if v and Vector2(v.global_position.x + Roads.offset().x - p.x, v.global_position.z + Roads.offset().z - p.z).length() < 6.0:
                 ok = false
                 break
         if ok:
@@ -287,7 +288,7 @@ func _add_guard(i: int, origin: Vector3) -> void:
     var g := GuardScript.new()
     g.set("main_node", main_node)
     g.set("slot", i)
-    g.position = origin + Vector3(2.0 + float(i), 0.3, 2.0)
+    g.position = origin - guard_holder.position + Vector3(2.0 + float(i), 0.3, 2.0)
     guard_holder.add_child(g)
 
 
@@ -516,5 +517,6 @@ func _process(_delta: float) -> void:
     var player := main_node.get("player") as Node3D
     if player == null:
         return
-    var d := Vector2(player.global_position.x - SHOP_POS.x, player.global_position.z - SHOP_POS.z).length()
+    var here := player.global_position + Roads.offset()
+    var d := Vector2(here.x - SHOP_POS.x, here.z - SHOP_POS.z).length()
     shop_btn.visible = d < NEAR and not bool(main_node.get("driving"))

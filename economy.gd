@@ -69,11 +69,13 @@ func save_game() -> void:
         "weapons": weapons_owned,
         "weapon": weapon,
     }
-    var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+    # pehle alag file mein, phir badlo: game beech mein band ho to save kharab na ho
+    var f := FileAccess.open(SAVE_PATH + ".tmp", FileAccess.WRITE)
     if f == null:
         return
     f.store_string(JSON.stringify(data))
     f.close()
+    DirAccess.rename_absolute(SAVE_PATH + ".tmp", SAVE_PATH)
 
 
 func load_game() -> void:
