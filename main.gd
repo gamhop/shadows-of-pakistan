@@ -118,7 +118,6 @@ var city: Node3D
 var survival: CanvasLayer
 var drive: CanvasLayer
 var traffic: Node
-var mission: CanvasLayer
 var economy: CanvasLayer
 var showroom: CanvasLayer
 var bakery: CanvasLayer

@@ -5,6 +5,8 @@ extends Node
 
 const Roads := preload("res://roads.gd")
 const COUNT := 8
+const WATERS := 5                # sadak par pani ki bottlein
+const WATER := [0, "water", 1.8, 0, "Pani ki botal"]
 const PITCH := 65.0
 const ROAD_AT := 32.5            # sadak = shehar ke markaz se 32.5 + 65n
 # [raqam, model file, bara karne ka hisaab, kitni baar (100 mein se), naam]
@@ -60,14 +62,20 @@ func _near_only(n: Node) -> void:
 
 func _item(entry: Array) -> Node3D:
     var file: String = entry[1]
-    if not scenes.has(file):
+    if file != "water" and not scenes.has(file):
         var path := "res://assets/models/" + file + ".glb"
         scenes[file] = load(path) if ResourceLoader.exists(path) else null
     var scene := scenes[file] as PackedScene
-    if scene == null:
+    var model: Node3D = null
+    if file == "water":
+        var bakery = main_node.get("bakery")
+        if bakery:
+            model = bakery.call("_prim", "water")
+    elif scene != null:
+        model = scene.instantiate() as Node3D
+    if model == null:
         return null
     var n := Node3D.new()
-    var model := scene.instantiate() as Node3D
     model.scale *= float(entry[2])
     n.add_child(model)
     var ring := MeshInstance3D.new()
@@ -76,7 +84,7 @@ func _item(entry: Array) -> Node3D:
     n.add_child(ring)
     _near_only(n)
     var tag := Label3D.new()
-    tag.text = "Rs %d" % int(entry[0])
+    tag.text = "Rs %d" % int(entry[0]) if int(entry[0]) > 0 else "Pani"
     tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
     tag.font_size = 40
     tag.pixel_size = 0.005
@@ -122,6 +130,12 @@ func _spawn(me: Vector3) -> void:
         if roll <= 0:
             pick = entry
             break
+    var waters := 0
+    for it in items:
+        if int(it.get_meta("amount")) == 0:
+            waters += 1
+    if waters < WATERS:
+        pick = WATER
     var n := _item(pick)
     if n == null:
         return
@@ -160,12 +174,21 @@ func _process(delta: float) -> void:
         else:
             n.rotation.y = spin * 1.6
     wait -= delta
-    if wait <= 0.0 and items.size() < COUNT:
+    if wait <= 0.0 and items.size() < COUNT + WATERS:
         wait = 0.6
         _spawn(me)
 
 
 func _take(amount: int, title: String) -> void:
+    if amount == 0:    # pani: sehat +10, aur khali botal bakery mein wapas ho sakti hai
+        main_node.set("health", minf(float(main_node.get("health")) + 10.0, 100.0))
+        var bakery = main_node.get("bakery")
+        if bakery:
+            bakery.set("bottles", int(bakery.get("bottles")) + 1)
+        var toast = main_node.get("survival")
+        if toast:
+            toast.call("_show_toast", "%s  Sehat +10" % title)
+        return
     var economy = main_node.get("economy")
     if economy:
         economy.call("add_money", amount)

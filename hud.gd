@@ -235,12 +235,6 @@ func _other_buttons() -> void:
     var bakery = main_node.get("bakery")
     if bakery and bakery.get("buy_btn"):
         _pill(bakery.get("buy_btn"), Vector2(0, 0), Vector2(290, 475), Vector2(500, 66), 26)
-    var mission = _part("mission.gd")
-    if mission:
-        if mission.get("start_btn"):
-            _pill(mission.get("start_btn"), Vector2(0, 0), Vector2(150, 555), Vector2(230, 66), 22)
-        if mission.get("action_btn"):
-            _pill(mission.get("action_btn"), Vector2(1, 1), Vector2(-430, -710), Vector2(230, 80), 28)
     var updater := _part("updater.gd")
     if updater and updater.get("btn"):
         var b: Button = updater.get("btn")
