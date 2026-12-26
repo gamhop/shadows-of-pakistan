@@ -1,0 +1,124 @@
+extends CanvasLayer
+
+# Gaari ya bike se hare ghere mein aayein: 3, 2, 1, phir 2 chakkar.
+
+const Roads := preload("res://roads.gd")
+const SAVE := "user://race.json"
+const LAPS := 2
+const REWARD := 2000
+const BONUS := 3000          # naya record
+# plaza ke mashriq mein ramp aur loop wale blocks ke gird ki sadkein
+const POINTS := [Vector3(32.5, 0, 32.5), Vector3(162.5, 0, 32.5), Vector3(162.5, 0, -32.5), Vector3(32.5, 0, -32.5)]
+
+var main_node: Node
+var ring: MeshInstance3D
+var label: Label
+var state := "wait"          # wait, count, run, done
+var t := 0.0
+var passed := 0
+var best := 0.0
+
+
+func _ready() -> void:
+    main_node = get_parent()
+    layer = 8
+    label = Label.new()
+    label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    label.add_theme_font_size_override("font_size", 38)
+    label.add_theme_constant_override("outline_size", 10)
+    label.add_theme_color_override("font_outline_color", Color.BLACK)
+    add_child(label)
+    label.anchor_right = 1.0
+    label.offset_top = 215.0
+    label.offset_bottom = 270.0
+
+    var mesh := CylinderMesh.new()
+    mesh.top_radius = 7.0
+    mesh.bottom_radius = 7.0
+    mesh.height = 6.0
+    mesh.cap_top = false
+    mesh.cap_bottom = false
+    var mat := StandardMaterial3D.new()
+    mat.albedo_color = Color(0.2, 1.0, 0.4, 0.25)
+    mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+    mesh.material = mat
+    ring = MeshInstance3D.new()
+    ring.mesh = mesh
+    add_child(ring)
+
+    if FileAccess.file_exists(SAVE):
+        var data = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
+        if data is Dictionary:
+            best = float(data.get("best", 0.0))
+
+
+func _process(delta: float) -> void:
+    var player := main_node.get("player") as Node3D
+    if player == null:
+        return
+    var driving := bool(main_node.get("driving"))
+    var here := player.global_position
+    if driving:
+        var drive = main_node.get("drive")
+        if drive and is_instance_valid(drive.get("car")):
+            here = (drive.get("car") as Node3D).global_position
+    var target: Vector3 = POINTS[passed % POINTS.size()] - Roads.offset()
+    var dist := Vector2(here.x - target.x, here.z - target.z).length()
+    ring.position = target + Vector3(0, 3.0, 0)
+    var inside := driving and dist < 9.0
+
+    match state:
+        "wait":
+            label.text = "RACE: hare ghere mein gaari layein" if dist < 40.0 else ""
+            if inside:
+                state = "count"
+                t = 3.0
+        "count":
+            t -= delta
+            label.text = "%d" % int(ceil(t))
+            if not inside:
+                state = "wait"
+            elif t <= 0.0:
+                state = "run"
+                t = 0.0
+                passed = 1
+        "run":
+            t += delta
+            var total := POINTS.size() * LAPS
+            label.text = "Chakkar %d/%d    %.1f s" % [mini((passed - 1) / POINTS.size() + 1, LAPS), LAPS, t]
+            if inside:
+                passed += 1
+                if passed > total:
+                    _finish()
+            elif not driving or dist > 300.0:
+                _end("Race khatam: gaari chhor di")
+        "done":
+            t -= delta
+            if t <= 0.0 and dist > 12.0:
+                state = "wait"
+
+
+func _end(text: String) -> void:
+    label.text = text
+    state = "done"
+    passed = 0
+    t = 4.0
+
+
+func _finish() -> void:
+    var time := t
+    var record := best <= 0.0 or time < best
+    var prize := REWARD + (BONUS if record else 0)
+    if record:
+        best = time
+        var f := FileAccess.open(SAVE, FileAccess.WRITE)
+        if f:
+            f.store_string(JSON.stringify({"best": best}))
+            f.close()
+    var eco = main_node.get("economy")
+    if eco:
+        eco.call("add_money", prize)
+    _end("Mukammal %.1f s  (record %.1f)  +Rs %d" % [time, best, prize])
