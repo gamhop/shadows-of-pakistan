@@ -149,7 +149,7 @@ func _ready() -> void:
     add_child(preload("res://audio.gd").new())
     add_child(preload("res://touch_buttons.gd").new())
     add_child(preload("res://updater.gd").new())
-    add_child(preload("res://sardar_camp.gd").new())
+    add_child(preload("res://friends.gd").new())
     add_child(preload("res://map.gd").new())
     add_child(preload("res://hud.gd").new())
     add_child(preload("res://rocket.gd").new())

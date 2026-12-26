@@ -951,7 +951,7 @@ func _make_rickshaw(pos: Vector3, rot: float) -> void:
 
 
 # Karachi markaz ke paas khaas block (markaz se ginti: x = mashriq, y = junoob)
-const SPECIAL := {Vector2i(1, 0): "ramp", Vector2i(2, 0): "loop", Vector2i(-1, 0): "army", Vector2i(0, 1): "rooms"}
+const SPECIAL := {Vector2i(1, 0): "ramp", Vector2i(2, 0): "loop", Vector2i(-1, 0): "army", Vector2i(0, 1): "rooms", Vector2i(0, -1): "adda"}
 
 
 func _special_block(what: String, bx: float, bz: float) -> void:
