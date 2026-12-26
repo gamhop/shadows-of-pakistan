@@ -1,7 +1,7 @@
 extends CanvasLayer
 
 # RUN ke upar gol GUN button. Dabane par upar se neeche ruler jaisi chhoti patti khulti
-# hai: gol tasveerein. Upar neeche khiskao (beech wali chuni jati hai), phir LAGAO. Naya hathiyar showroom.gd ke
+# hai: gol tasveerein. Upar neeche khiskao (beech wali chuni jati hai), jo beech mein aaye woh lag jati hai. Naya hathiyar showroom.gd ke
 # WEAPONS mein daalein to yahan khud aa jayega.
 
 const Showroom := preload("res://showroom.gd")
@@ -9,7 +9,7 @@ const BTN_SIZE := 140.0
 const SLOT := 140.0          # ek bandook ki jagah (upar se neeche)
 const WIDE := 180.0
 const VIEW := 3.0 * SLOT     # ek waqt mein teen nazar aati hain
-const HIGH := VIEW + 100.0   # neeche LAGAO
+const HIGH := VIEW + 10.0
 const AUTO_CLOSE := 7.0
 
 var main_node: Node
@@ -165,10 +165,6 @@ func _toggle() -> void:
     scroll = sel * SLOT
 
 
-func _ok_rect() -> Rect2:
-    return Rect2(16.0, VIEW + 12.0, WIDE - 32.0, 76.0)
-
-
 func _draw_strip() -> void:
     var list := _items()
     var font := ThemeDB.fallback_font
@@ -208,20 +204,7 @@ func _draw_strip() -> void:
         var rim := Color(0.2, 0.8, 0.35) if it["on"] else (Color(1.0, 0.7, 0.15) if chosen else Color(1, 1, 1, 0.6))
         strip.draw_arc(at, r, 0.0, TAU, 48, rim, 5.0 if chosen else 3.0, true)
         var col := Color(1.0, 0.85, 0.4) if chosen else Color(1, 1, 1, 0.8)
-        strip.draw_string(font, Vector2(4.0, cy + r + 18.0), str(it["name"]), HORIZONTAL_ALIGNMENT_CENTER, WIDE - 8.0, 19, col)
-    # LAGAO button
-    strip.draw_rect(Rect2(3, VIEW, WIDE - 6.0, HIGH - VIEW - 20.0), Color(0.04, 0.06, 0.09, 0.95))
-    if sel < list.size():
-        var now: Dictionary = list[sel]
-        var ok := _ok_rect()
-        var green := StyleBoxFlat.new()
-        green.bg_color = Color(0.3, 0.3, 0.33) if not now["own"] else Color(0.12, 0.55, 0.25)
-        green.border_color = Color(1, 1, 1, 0.6)
-        green.set_border_width_all(3)
-        green.set_corner_radius_all(38)
-        strip.draw_style_box(green, ok)
-        var word := "Rs %d" % int(now["price"]) if not now["own"] else ("LAGI HAI" if now["on"] else "LAGAO")
-        strip.draw_string(font, Vector2(ok.position.x, ok.position.y + 49.0), word, HORIZONTAL_ALIGNMENT_CENTER, ok.size.x, 28)
+        strip.draw_string(font, Vector2(4.0, cy + r + 18.0), str(it["name"]) if own else "Band: Rs %d" % int(it["price"]), HORIZONTAL_ALIGNMENT_CENTER, WIDE - 8.0, 19, col)
 
 
 # ungli: ruler ko khiskao, nishan ya LAGAO dabao
@@ -243,6 +226,7 @@ func _input(event: InputEvent) -> void:
                 _tap(t.position - strip.global_position)
             else:
                 scroll = sel * SLOT      # beech mein jam jaye
+            _auto()
             get_viewport().set_input_as_handled()
     elif event is InputEventScreenDrag:
         var d := event as InputEventScreenDrag
@@ -256,15 +240,19 @@ func _input(event: InputEvent) -> void:
 
 func _tap(at: Vector2) -> void:
     var list := _items()
-    if _ok_rect().has_point(at):
-        if sel < list.size():
-            _equip(int(list[sel]["i"]))
-        return
     if at.y < VIEW:
         var n := int(roundf((at.y - VIEW / 2.0 + scroll) / SLOT))
         if n >= 0 and n < list.size():
             sel = n
             scroll = sel * SLOT
+
+
+# beech wali gun khud lag jati hai, thori der baad patti band
+func _auto() -> void:
+    var list := _items()
+    if sel < list.size() and list[sel]["own"] and not list[sel]["on"]:
+        _equip(int(list[sel]["i"]))
+    idle = AUTO_CLOSE - 1.5
 
 
 func _equip(i: int) -> void:
@@ -274,12 +262,10 @@ func _equip(i: int) -> void:
         var hand := get_tree().get_first_node_in_group("gun")
         if hand and not hand.get("holstered"):
             hand.call("_on_holster")
-        opened = false
         return
     if i < 0:
         if not _rocket_on():
             _rocket().call("toggle")
-        opened = false
         return
     var eco = main_node.get("economy")
     if eco == null:
@@ -295,7 +281,6 @@ func _equip(i: int) -> void:
         eco.set("weapon", i)
         eco.call("save_game")
         main_node.get("showroom").call("apply_weapon")
-    opened = false
 
 
 func _process(delta: float) -> void:
