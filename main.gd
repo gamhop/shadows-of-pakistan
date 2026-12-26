@@ -154,6 +154,7 @@ func _ready() -> void:
     add_child(preload("res://friends.gd").new())
     add_child(preload("res://map.gd").new())
     add_child(preload("res://hud.gd").new())
+    add_child(preload("res://weapons_menu.gd").new())
     add_child(preload("res://rocket.gd").new())
     add_child(preload("res://police.gd").new())
     add_child(preload("res://melee.gd").new())
@@ -421,8 +422,8 @@ func _over_button(pos: Vector2) -> bool:
 
 func _scan_buttons(n: Node, pos: Vector2) -> bool:
     for c in n.get_children():
-        var b := c as Button
-        if b and b.is_visible_in_tree() and b.get_global_rect().has_point(pos):
+        var b := c as Control
+        if b and (b is Button or b.is_in_group("zoom_ruler")) and b.is_visible_in_tree() and b.get_global_rect().has_point(pos):
             return true
         if _scan_buttons(c, pos):
             return true

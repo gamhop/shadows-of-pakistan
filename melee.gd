@@ -13,6 +13,7 @@ var pose: RefCounted
 var kind := ""
 var t := 0.0
 var done := true
+var draw_again := false
 
 
 func _ready() -> void:
@@ -65,6 +66,7 @@ func _start(what: String) -> void:
     var gun := get_tree().get_first_node_in_group("gun")
     if what == "punch" and gun and not gun.get("holstered"):
         gun.call("_on_holster")
+        draw_again = true
     kind = what
     t = 0.0
     done = false
@@ -89,6 +91,11 @@ func _process(delta: float) -> void:
     if t >= float(spec["time"]):
         pose.rest(kind)
         kind = ""
+        if draw_again:
+            draw_again = false
+            var gun := get_tree().get_first_node_in_group("gun")
+            if gun and gun.get("holstered"):
+                gun.call("_on_holster")
 
 
 func _hit(spec: Dictionary) -> void:

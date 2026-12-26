@@ -38,13 +38,13 @@ func _ready() -> void:
     reload_btn.focus_mode = Control.FOCUS_NONE
     reload_btn.pressed.connect(_on_reload)
     root.add_child(reload_btn)
-    _add_item(reload_btn, 1, 0.25)
+    reload_btn.visible = false    # gun ke button hata diye
     rocket_btn = Button.new()
     rocket_btn.text = "ROCKET"
     rocket_btn.focus_mode = Control.FOCUS_NONE
     rocket_btn.pressed.connect(_on_rocket)
     root.add_child(rocket_btn)
-    _add_item(rocket_btn, 5, 0.25)
+    rocket_btn.visible = false
     menu_btn = Button.new()
     menu_btn.text = "GUN"
     menu_btn.focus_mode = Control.FOCUS_NONE
@@ -167,7 +167,7 @@ func _process(delta: float) -> void:
         cross_left = 1.2
     else:
         cross_left = 0.0 if driving else maxf(cross_left - delta, 0.0)
-    menu_btn.visible = not driving and not paused
+    menu_btn.visible = false
     menu_btn.text = "CLOSE" if menu_left > 0.0 else "GUN"
 
     var combat = main_node.get("combat")
@@ -214,38 +214,18 @@ func _gun_buttons() -> void:
     var gun := get_tree().get_first_node_in_group("gun")
     if gun == null or gun.get("buttons") == null or hooked.has("gun"):
         return
-    var aim = gun.get("aim_btn")
-    var holster = gun.get("holster_btn")
-    if aim == null or holster == null:
-        return
-    hooked["gun"] = true
-    _add_item(aim, 0, 0.25)
-    _add_item(holster, 2, 0.25)
     var list: Array = []
     _buttons_in(gun.get("buttons"), list)
-    for b in list:
-        if b.text == "INSPECT":
-            b.visible = false
-        elif b.text == "MELEE":
-            b.visible = false
-            if _part("melee.gd") == null:
-                _add_item(b, 3, 1.5)
-
-
-func _melee_buttons() -> void:
-    var melee := _part("melee.gd")
-    if melee == null or hooked.has("melee"):
+    if list.is_empty():
         return
-    var list: Array = []
-    _buttons_in(melee, list)
+    hooked["gun"] = true
     for b in list:
-        if b.text == "MUKKA":
-            b.text = "PUNCH"
-            _add_item(b, 3, 1.5)
-            hooked["melee"] = true
-        elif b.text == "LAAT":
-            b.text = "KICK"
-            _add_item(b, 4, 1.5)
+        b.visible = false
+
+
+# MUKKA aur LAAT apni jagah par rehte hain
+func _melee_buttons() -> void:
+    pass
 
 
 func _other_buttons() -> void:
