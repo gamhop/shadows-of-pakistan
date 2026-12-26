@@ -155,6 +155,7 @@ func _ready() -> void:
     add_child(preload("res://map.gd").new())
     add_child(preload("res://hud.gd").new())
     add_child(preload("res://weapons_menu.gd").new())
+    add_child(preload("res://shauq.gd").new())
     add_child(preload("res://jump.gd").new())
     add_child(preload("res://tank_fire.gd").new())
     add_child(preload("res://race.gd").new())

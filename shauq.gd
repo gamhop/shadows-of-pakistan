@@ -1,0 +1,209 @@
+extends CanvasLayer
+
+# Showroom mein: ice cream machine aur counter wali topiyan
+
+const Roads := preload("res://roads.gd")
+const Showroom := preload("res://showroom.gd")
+const SAVE := "user://topi.json"
+const ICE_PRICE := 100
+const ICE_HEALTH := 25.0
+# file, naam, daam, chaurai, sar ki haddi se unchai, helmet hai?
+const GEAR := [
+    ["motorcycle-helmet", "Motorcycle Helmet", 800, 0.30, 0.10, true],
+    ["motocross-helmet", "Motocross Helmet", 1000, 0.30, 0.10, true],
+    ["combat-helmet", "Fauji Helmet", 1500, 0.29, 0.13, true],
+    ["fedora", "Fedora", 500, 0.34, 0.16, false],
+    ["beret", "Beret", 400, 0.28, 0.16, false],
+]
+
+var main_node: Node
+var ice_btn: Button
+var topi_btn: Button
+var list: VBoxContainer
+var owned: Array = []
+var wear := ""
+var worn: Node3D
+var worn_info: Array = []
+
+
+func _ready() -> void:
+    main_node = get_parent()
+    layer = 10
+    process_priority = 60        # hero ki animation ke baad
+    ice_btn = _button("ICE CREAM  Rs %d  (sehat +%d)" % [ICE_PRICE, int(ICE_HEALTH)], _eat, 290.0)
+    topi_btn = _button("TOPI / HELMET", _open, 380.0)
+    list = VBoxContainer.new()
+    add_child(list)
+    list.anchor_left = 0.5
+    list.anchor_right = 0.5
+    list.offset_left = -270.0
+    list.offset_right = 270.0
+    list.offset_top = 460.0
+    list.visible = false
+    if FileAccess.file_exists(SAVE):
+        var data = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
+        if data is Dictionary:
+            for k in data.get("owned", []):
+                owned.append(str(k))
+            wear = str(data.get("wear", ""))
+
+
+func _button(text: String, cb: Callable, top: float) -> Button:
+    var b := Button.new()
+    b.text = text
+    b.focus_mode = Control.FOCUS_NONE
+    b.add_theme_font_size_override("font_size", 28)
+    b.pressed.connect(cb)
+    add_child(b)
+    b.anchor_left = 0.5
+    b.anchor_right = 0.5
+    b.offset_left = -270.0
+    b.offset_right = 270.0
+    b.offset_top = top
+    b.offset_bottom = top + 76.0
+    b.visible = false
+    return b
+
+
+func _save() -> void:
+    var f := FileAccess.open(SAVE, FileAccess.WRITE)
+    if f:
+        f.store_string(JSON.stringify({"owned": owned, "wear": wear}))
+        f.close()
+
+
+func _toast(text: String) -> void:
+    var survival = main_node.get("survival")
+    if survival:
+        survival.call("_show_toast", text)
+
+
+func _pay(price: int) -> bool:
+    var eco = main_node.get("economy")
+    if eco == null or not eco.call("spend", price):
+        _toast("Paise kam hain: Rs %d chahiye" % price)
+        return false
+    return true
+
+
+func _eat() -> void:
+    if float(main_node.get("health")) >= 100.0:
+        _toast("Sehat pehle se poori hai")
+        return
+    if _pay(ICE_PRICE):
+        main_node.set("health", minf(float(main_node.get("health")) + ICE_HEALTH, 100.0))
+        _toast("Ice cream! Sehat +%d" % int(ICE_HEALTH))
+
+
+func _open() -> void:
+    list.visible = not list.visible
+    if list.visible:
+        _fill()
+
+
+func _fill() -> void:
+    for c in list.get_children():
+        c.queue_free()
+    for g in GEAR:
+        var t: String = g[1]
+        if wear == g[0]:
+            t += "  (pehni hui: utaarein)"
+        elif owned.has(g[0]):
+            t += "  (pehnein)"
+        else:
+            t += "  Rs %d" % g[2]
+        var b := Button.new()
+        b.text = t
+        b.focus_mode = Control.FOCUS_NONE
+        b.custom_minimum_size = Vector2(0, 66)
+        b.add_theme_font_size_override("font_size", 26)
+        b.pressed.connect(_pick.bind(g))
+        list.add_child(b)
+
+
+func _pick(g: Array) -> void:
+    var key: String = g[0]
+    if wear == key:
+        wear = ""
+    else:
+        if not owned.has(key):
+            if not _pay(int(g[2])):
+                return
+            owned.append(key)
+        wear = key
+    _save()
+    _fill()
+
+
+# model ko sahi size aur beech mein laao
+func _make(g: Array) -> Node3D:
+    var path := "res://assets/models/%s.glb" % g[0]
+    if not ResourceLoader.exists(path):
+        return null
+    var holder := Node3D.new()
+    var model := (load(path) as PackedScene).instantiate() as Node3D
+    holder.add_child(model)
+    add_child(holder)
+    var box := AABB()
+    var first := true
+    for m in model.find_children("*", "MeshInstance3D", true, false):
+        var mi := m as MeshInstance3D
+        var one: AABB = mi.global_transform * mi.get_aabb()
+        box = one if first else box.merge(one)
+        first = false
+    var k := float(g[3]) / maxf(box.size.x, 0.01)
+    var mid := box.get_center()
+    var y := mid.y if g[5] else box.position.y      # helmet: markaz, topi: neechla kinara
+    model.scale = Vector3.ONE * k
+    model.position = -Vector3(mid.x, y, mid.z) * k
+    return holder
+
+
+func _dress() -> void:
+    var have: String = "" if worn_info.is_empty() else str(worn_info[0])
+    if have != wear:
+        if worn:
+            worn.queue_free()
+            worn = null
+        worn_info = []
+        for g in GEAR:
+            if g[0] == wear:
+                worn_info = g
+                worn = _make(g)
+    if worn == null:
+        return
+    var player := main_node.get("player") as Node3D
+    var gun := get_tree().get_first_node_in_group("gun")
+    var skel: Skeleton3D = gun.get("skel") if gun else null
+    worn.visible = false
+    if player == null or skel == null or not player.visible:
+        return
+    var bone := -1
+    for i in skel.get_bone_count():
+        var n := skel.get_bone_name(i).to_lower()
+        if n.ends_with("head"):
+            bone = i
+            break
+    if bone < 0:
+        return
+    var at: Vector3 = skel.global_transform * skel.get_bone_global_pose(bone).origin
+    worn.global_position = at + Vector3(0, float(worn_info[4]), 0)
+    worn.global_rotation = Vector3(0, player.global_rotation.y + PI, 0)
+    worn.visible = true
+
+
+func _process(_delta: float) -> void:
+    var player := main_node.get("player") as Node3D
+    if player == null:
+        return
+    _dress()
+    var on_foot := not bool(main_node.get("driving")) and not get_tree().paused
+    var here := player.global_position + Roads.offset()
+    var counter: Vector3 = Showroom.SHOP_POS + Vector3(0, 0, -1.8)
+    var machine: Vector3 = counter + Vector3(-5.0, 0, 0)
+    var near_ice := on_foot and Vector2(here.x - machine.x, here.z - machine.z).length() < 2.8
+    var near_counter := on_foot and Vector2(here.x - counter.x, here.z - counter.z).length() < 4.0
+    ice_btn.visible = near_ice
+    topi_btn.visible = near_counter
+    if not near_counter:
+        list.visible = false
