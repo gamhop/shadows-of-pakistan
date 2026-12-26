@@ -1,8 +1,8 @@
 extends CanvasLayer
 
-# App ke andar update: nayi build ho to UPDATE button, dabane par usi button mein
-# download ki progress, phir INSTALL. Download Android ka apna DownloadManager karta
-# hai, is liye game band karne par bhi chalta rehta hai.
+# App ke andar update: Settings mein EK button. Dabao: aakhri build check hoti hai aur
+# download shuru; mukammal ho to usi button se INSTALL. Nayi build ho to Settings par
+# laal nishan. Download Android ka DownloadManager karta hai (game band ho to bhi).
 # Koi token nahi chahiye (releases repo public hai). Yahan token KABHI na daalein.
 
 const BuildInfo := preload("res://build_info.gd")
@@ -11,7 +11,7 @@ const API := "https://api.github.com/repos/gamhop/shadows-of-pakistan-release/re
 enum { IDLE, DOWNLOADING, SYSTEM, READY }
 const CFG := "user://update.cfg"    # kaunsi file download ho rahi thi
 
-var btn: Button
+var action: Button
 var check_http: HTTPRequest
 var fill: ColorRect
 var apk_url := ""
@@ -24,41 +24,74 @@ var last_got := 0
 var still := 0.0      # kitni der se download aage nahi barha
 var tick := 0.0
 var why := ""          # Android wala download kyun nahi chala (screen par dikhta hai)
+var sha := ""          # GitHub ki di hui APK ki pehchaan (SHA-256)
+var menu: Node               # settings_menu.gd
+var dot: Panel               # Settings button par laal nishan
+var want := false            # button dabaya gaya: check ke baad download shuru karo
+var last_check := 0
+const CHECK_EVERY_MS := 10 * 60 * 1000
 
 
 func _ready() -> void:
-    layer = 9
     process_mode = Node.PROCESS_MODE_ALWAYS
-    var root := Control.new()
-    root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    add_child(root)
-    root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    btn = Button.new()
-    btn.visible = false
-    btn.focus_mode = Control.FOCUS_NONE
-    btn.clip_text = true
-    btn.add_theme_font_size_override("font_size", 32)
-    root.add_child(btn)
-    btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-    btn.offset_left = -760.0
-    btn.offset_right = -320.0
-    btn.offset_top = 30.0
-    btn.offset_bottom = 120.0
-    btn.pressed.connect(_on_pressed)
-    fill = ColorRect.new()                       # progress ki hari patti
+    action = Button.new()
+    action.text = "CHECK UPDATE"
+    action.focus_mode = Control.FOCUS_NONE
+    action.clip_text = true
+    action.custom_minimum_size = Vector2(480, 68)    # pehle jaisa chhota gol button
+    action.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+    action.add_theme_font_size_override("font_size", 26)
+    for st in ["normal", "hover", "pressed"]:
+        var box := StyleBoxFlat.new()
+        box.bg_color = Color(1.0, 0.6, 0.15, 0.7) if st == "pressed" else Color(0.04, 0.06, 0.09, 0.38)
+        box.border_color = Color.WHITE if st == "pressed" else Color(1, 1, 1, 0.5)
+        box.set_border_width_all(3)
+        box.set_corner_radius_all(34)
+        action.add_theme_stylebox_override(st, box)
+    action.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+    action.pressed.connect(_on_pressed)
+    fill = ColorRect.new()                       # progress ki patti, button ke andar
     fill.color = Color(0.2, 0.85, 0.35, 0.35)
     fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    fill.size = Vector2(0, 100)
-    btn.add_child(fill)
+    action.add_child(fill)
 
     if BuildInfo.BUILD == "dev":
+        action.text = "Test build"
+        action.disabled = true
         return
     check_http = HTTPRequest.new()
     check_http.timeout = 30.0
     add_child(check_http)
     check_http.request_completed.connect(_on_checked)
-    btn.visible = true
     _check()
+
+
+# Settings ki list mein, "SETTINGS" ke neeche, yeh button jodo
+func _attach() -> void:
+    for c in get_parent().get_children():
+        var sc: Script = c.get_script()
+        if sc and sc.resource_path == "res://settings_menu.gd":
+            menu = c
+    if menu == null or menu.get("btn_preset") == null:
+        menu = null
+        return
+    var list: Node = (menu.get("btn_preset") as Button).get_parent()
+    list.add_child(action)
+    list.move_child(action, 1)
+    var gear: Button = menu.get("gear")
+    dot = Panel.new()
+    dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    var red := StyleBoxFlat.new()
+    red.bg_color = Color(1.0, 0.18, 0.12)
+    red.set_corner_radius_all(14)
+    dot.add_theme_stylebox_override("panel", red)
+    dot.visible = false
+    gear.add_child(dot)
+    dot.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+    dot.offset_left = -24.0
+    dot.offset_right = 2.0
+    dot.offset_top = -4.0
+    dot.offset_bottom = 22.0
 
 
 func _check() -> void:
@@ -66,43 +99,51 @@ func _check() -> void:
         return
     var err := check_http.request(API, ["User-Agent: shadows-of-pakistan", "Accept: application/vnd.github+json"])
     if err == OK:
-        btn.text = "Check ho raha hai..."
+        last_check = Time.get_ticks_msec()
+        action.text = "Check ho raha hai..."
     elif err != ERR_BUSY:
-        btn.text = "Check nahi hua. Dobara"
+        action.text = "Check nahi hua. Dobara"
 
 
 func _on_checked(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+    var pressed := want
+    want = false
     if result != HTTPRequest.RESULT_SUCCESS or code != 200:
-        btn.text = "Check nahi hua (%d/%d). Dobara" % [result, code]
+        action.text = "Check nahi hua (%d/%d). Dobara" % [result, code]
         return
     var data = JSON.parse_string(body.get_string_from_utf8())
     if not (data is Dictionary):
-        btn.text = "Check nahi hua. Dobara"
+        action.text = "Check nahi hua. Dobara"
         return
     latest = int(str(data.get("tag_name", "")).trim_prefix("build-"))
     var mine := int(str(BuildInfo.BUILD).get_slice("-", 0))
     if latest <= mine:
-        btn.text = "Naya update nahi. CHECK UPDATE"
+        action.text = "Naya update nahi. CHECK UPDATE"
         _clean(_folder())       # install ho chuki, purani files hata do
         return
     for a in data.get("assets", []):
         if str(a.get("name", "")).ends_with(".apk"):
             apk_url = str(a.get("browser_download_url", ""))
             apk_size = int(a.get("size", 0))
+            var digest := str(a.get("digest", ""))
+            sha = digest.trim_prefix("sha256:") if digest.begins_with("sha256:") else ""
     if apk_url == "":
-        btn.text = "APK abhi nahi aayi. Dobara"
+        action.text = "APK abhi nahi aayi. Dobara"
         return
-    btn.text = "UPDATE (%d)  %.0f MB" % [latest, apk_size / 1048576.0]
+    action.text = "UPDATE (%d)  %.0f MB" % [latest, apk_size / 1048576.0]
+    if dot != null:
+        dot.visible = true
     # pehle se shuru ki hui download?
     var cfg := ConfigFile.new()
     if cfg.load(CFG) == OK and int(cfg.get_value("update", "build", 0)) == latest:
         path = _folder().path_join(str(cfg.get_value("update", "file", "")))
-        if apk_size > 0 and _file_size(path) == apk_size:
-            _ready_to_install()
+        if _complete(path):
+            _verify()
         else:
             state = SYSTEM
-            btn.text = "Download jari hai..."
-    btn.visible = true
+            action.text = "Download jari hai..."
+    if pressed and state == IDLE:
+        _download()
 
 
 # installer sirf app ke "external files" folder se file parh sakta hai
@@ -129,12 +170,17 @@ func _clean(folder: String) -> void:
 
 
 func _on_pressed() -> void:
-    if apk_url == "":
-        _check()
-    elif state == IDLE or (state == SYSTEM and still > 30.0):
-        _download()
-    elif state == READY:
+    if state == READY:
         _install()
+    elif state == SYSTEM:
+        if still > 120.0:
+            _download()
+    elif state == IDLE:
+        if why != "":
+            _download()       # pichli dafa fail: ab browser se
+        else:
+            want = true       # pehle aakhri build pucho, phir download
+            _check()
 
 
 func _download() -> void:
@@ -142,7 +188,7 @@ func _download() -> void:
     if why != "":
         why = ""
         OS.shell_open(apk_url)
-        btn.text = "Browser mein download khola"
+        action.text = "Browser mein download khola"
         return
     var folder := _folder()
     _clean(folder)
@@ -157,12 +203,12 @@ func _download() -> void:
         cfg.set_value("update", "file", file_name)
         cfg.save(CFG)
         state = SYSTEM
-        btn.text = "Download shuru..."
+        action.text = "Download shuru..."
         return
     # pehle wajah dikhao (screenshot ke liye); dobara dabane par browser
     state = IDLE
-    btn.add_theme_font_size_override("font_size", 24)
-    btn.text = "FAIL: " + why
+    action.add_theme_font_size_override("font_size", 24)
+    action.text = "FAIL: " + why
 
 
 # Android ke DownloadManager ko kaam de do (notification mein bhi progress)
@@ -222,17 +268,19 @@ func _java_error() -> String:
 
 func _show_progress(got: int, total: int, note: String) -> void:
     var k := clampf(float(got) / float(total), 0.0, 1.0)
-    fill.size = Vector2(btn.size.x * k, btn.size.y)
-    btn.text = "%.1f / %.1f MB  (%d%%)%s" % [got / 1048576.0, total / 1048576.0, int(k * 100.0), note]
+    fill.size = Vector2(action.size.x * k, action.size.y)
+    action.text = "%.1f / %.1f MB  (%d%%)%s" % [got / 1048576.0, total / 1048576.0, int(k * 100.0), note]
 
 
 func _process(delta: float) -> void:
+    if menu == null:
+        _attach()
     if state == DOWNLOADING and down != null:
         var total := apk_size if apk_size > 0 else down.get_body_size()
         if total > 0:
             _show_progress(down.get_downloaded_bytes(), total, " *")
         else:
-            btn.text = "%.1f MB" % (down.get_downloaded_bytes() / 1048576.0)
+            action.text = "%.1f MB" % (down.get_downloaded_bytes() / 1048576.0)
         return
     if state != SYSTEM:
         return
@@ -241,19 +289,63 @@ func _process(delta: float) -> void:
         return
     var step := tick
     tick = 0.0
-    var got := _file_size(path)
-    if got == apk_size:
-        _ready_to_install()
+    if _complete(path):
+        _verify()
         return
+    var got := _file_size(path)
+    # Android shuru mein hi poori jagah gher leta hai: asal progress andar se dekho
+    if got == apk_size:
+        got = _written(path)
     if got != last_got:
         still = 0.0
         last_got = got
     else:
         still += step
-    if still > 30.0:
-        btn.text = "Ruka hua. Dobara dabayein"
+    if still > 120.0:
+        action.text = "Ruka hua. Dobara dabayein"
     else:
         _show_progress(got, apk_size, "")
+
+
+# APK poori tab hai jab size sahi ho AUR aakhir mein zip ka end-record likha ja chuka ho
+func _complete(p: String) -> bool:
+    if apk_size < 22 or _file_size(p) != apk_size:
+        return false
+    var f := FileAccess.open(p, FileAccess.READ)
+    if f == null:
+        return false
+    f.seek(apk_size - 22)
+    var tail := f.get_buffer(4)
+    return tail == PackedByteArray([0x50, 0x4B, 0x05, 0x06])
+
+
+# andaza: file mein kahan tak data aa chuka hai (baqi hissa sifar hota hai)
+func _written(p: String) -> int:
+    var f := FileAccess.open(p, FileAccess.READ)
+    if f == null:
+        return 0
+    var lo := 0
+    var hi := apk_size
+    while hi - lo > 65536:
+        var mid := (lo + hi) / 2
+        f.seek(mid)
+        var chunk := f.get_buffer(16384)
+        if chunk.count(0) == chunk.size():
+            hi = mid
+        else:
+            lo = mid
+    return lo
+
+
+# install se pehle: kharab ya adhoori file kabhi install par na jaye
+func _verify() -> void:
+    if sha != "" and FileAccess.get_sha256(path).to_lower() != sha.to_lower():
+        DirAccess.remove_absolute(path)
+        DirAccess.remove_absolute(CFG)
+        _failed()
+        action.text = "File kharab thi. Dobara dabayein"
+        return
+    _ready_to_install()
 
 
 func _on_downloaded(result: int, code: int, _headers: PackedStringArray, _body: PackedByteArray) -> void:
@@ -272,13 +364,20 @@ func _on_downloaded(result: int, code: int, _headers: PackedStringArray, _body: 
 func _failed() -> void:
     state = IDLE
     fill.size = Vector2.ZERO
-    btn.text = "Nahi hua. Dobara dabayein"
+    action.text = "Nahi hua. Dobara dabayein"
 
 
 func _ready_to_install() -> void:
     state = READY
-    fill.size = Vector2(btn.size.x, btn.size.y)
-    btn.text = "INSTALL (%d)" % latest
+    fill.size = Vector2(action.size.x, action.size.y)
+    action.text = "INSTALL (%d)" % latest
+
+
+# game dobara saamne aaye to naya update dekho (10 minute mein ek baar)
+func _notification(what: int) -> void:
+    if what == NOTIFICATION_APPLICATION_FOCUS_IN and check_http != null and state == IDLE \
+            and Time.get_ticks_msec() - last_check > CHECK_EVERY_MS:
+        _check()
 
 
 # Android ka installer kholta hai; aakhri "Update" phone khud puchta hai
@@ -295,7 +394,7 @@ func _install() -> void:
         var authority := str(activity.getPackageName()) + ".fileprovider"
         uri = provider.getUriForFile(activity, authority, file_class.File(path))
     if uri == null:
-        btn.text = "Installer nahi khula (FileProvider)"
+        action.text = "Installer nahi khula (FileProvider)"
         return
     var intent = intent_class.Intent()
     intent.setAction(intent_class.ACTION_VIEW)
