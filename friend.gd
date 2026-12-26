@@ -19,6 +19,7 @@ var mode := "home"
 var home := Vector3.ZERO      # holder ke andar (asal naqshe wali jagah)
 var slot := 0
 var riding := false
+var asleep := false           # door wale friend: chhupe aur ruke hue
 var boss: Node                # friends.gd
 var main_node: Node
 var rig: Node3D
@@ -144,6 +145,15 @@ func _process(delta: float) -> void:
         arrow.rotate_y(delta * 2.0)
 
 
+func _sleep(on: bool) -> void:
+    if on == asleep:
+        return
+    asleep = on
+    visible = not on
+    if rig:
+        rig.process_mode = Node.PROCESS_MODE_DISABLED if on else Node.PROCESS_MODE_INHERIT
+
+
 func _enemy_ok(e: Node3D) -> bool:
     if e == null or not is_instance_valid(e) or not e.has_method("take_damage") or e.get("dead"):
         return false
@@ -189,6 +199,18 @@ func _physics_process(delta: float) -> void:
     var player := main_node.get("player") as CharacterBody3D
     if player == null:
         return
+    # dere wale / ruke hue friend: aap door hon to bilkul ruk jayen (na giren, na bojh banein)
+    if mode == "home" or mode == "stay":
+        var spot: Vector3 = (get_parent() as Node3D).to_global(home) if mode == "home" else global_position
+        var far := player.global_position.distance_to(spot) > 90.0
+        _sleep(far)
+        if far:
+            if mode == "home":
+                global_position = spot
+            velocity = Vector3.ZERO
+            return
+    else:
+        _sleep(false)
     cd = maxf(cd - delta, 0.0)
     if reload_left > 0.0:
         reload_left = maxf(reload_left - delta, 0.0)
@@ -249,7 +271,10 @@ func _physics_process(delta: float) -> void:
     else:
         stuck = 0.0
     if global_position.y < -3.0:
-        put_at(player.global_position + Vector3(0, 0.3, 1.5))
+        if mode == "follow" or mode == "attack":
+            put_at(player.global_position + Vector3(0, 0.3, 1.5))
+        else:
+            put_at((get_parent() as Node3D).to_global(home) + Vector3(0, 0.3, 0))
 
     if see:
         _face(target.global_position - global_position, delta)

@@ -90,7 +90,7 @@ func _build_dera() -> void:
     var dark := Color(0.14, 0.09, 0.06)
     var wood := Color(0.42, 0.27, 0.13)
     var green := Color(0.16, 0.42, 0.18)
-    _box(Vector3(0, 0.09, 0), Vector3(52, 0.02, 52), Color(0.62, 0.34, 0.24))
+    _box(Vector3(0, 0.09, 0), Vector3(52, 0.02, 52), Color(0.62, 0.34, 0.24), true)
     # char deewari, janoob mein darwaza
     _box(Vector3(0, 1.4, -26), Vector3(52, 2.7, 0.5), wall, true)
     for sx in [-26.0, 26.0]:
