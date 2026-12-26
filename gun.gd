@@ -516,10 +516,10 @@ func _animate() -> void:
         _play(want)
 
 
-# rifle haath mein ho to hero camera ki taraf munh rakhta hai (daudte waqt nahi)
+# hero hamesha camera wale rukh par rehta hai, haath khali ho tab bhi (daudte waqt nahi)
 func _face_camera() -> void:
     var player := main_node.get("player") as Node3D
-    if player == null or holstered or aim_t > 0.0 or main_node.get("run_on"):
+    if player == null or aim_t > 0.0 or main_node.get("run_on"):
         return
     var yaw: float = main_node.get("cam_yaw")
     player.rotation.y = yaw

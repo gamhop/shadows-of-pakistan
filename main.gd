@@ -318,6 +318,9 @@ func _physics_process(delta: float) -> void:
     if driving:
         dir = Vector3.ZERO
     run_on = not driving and stick.length() > 0.85
+    var gun := get_tree().get_first_node_in_group("gun")
+    if gun and gun.get("aiming"):
+        run_on = false    # AIM mein joystick poora dabane se aim band na ho
     if run_on and not driving and dir.length() <= 0.1:
         dir = Vector3(0, 0, -1).rotated(Vector3.UP, cam_yaw)
     var moving := dir.length() > 0.1
