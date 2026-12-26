@@ -240,7 +240,7 @@ func _other_buttons() -> void:
         if mission.get("start_btn"):
             _pill(mission.get("start_btn"), Vector2(0, 0), Vector2(150, 555), Vector2(230, 66), 22)
         if mission.get("action_btn"):
-            _pill(mission.get("action_btn"), Vector2(1, 1), Vector2(-160, -600), Vector2(230, 80), 28)
+            _pill(mission.get("action_btn"), Vector2(1, 1), Vector2(-430, -710), Vector2(230, 80), 28)
     var updater := _part("updater.gd")
     if updater and updater.get("btn"):
         var b: Button = updater.get("btn")
@@ -435,22 +435,19 @@ func _weapon(h: Control, box: Rect2) -> void:
     var rocket := _rocket()
     var gun := get_tree().get_first_node_in_group("gun")
     var text := ""
+    var shelf := _part("weapons_menu.gd")
+    var pic: Texture2D = null
     if rocket and rocket.get("on"):
-        _shape(h, o, [Vector2(30, 26), Vector2(140, 26), Vector2(140, 44), Vector2(30, 44)])
-        _shape(h, o, [Vector2(10, 35), Vector2(30, 20), Vector2(30, 50)])
-        _shape(h, o, [Vector2(140, 24), Vector2(162, 18), Vector2(162, 52), Vector2(140, 46)])
-        _shape(h, o, [Vector2(88, 44), Vector2(102, 44), Vector2(108, 62), Vector2(95, 64)])
+        pic = shelf.get("rocket_pic") if shelf else null
         text = str(int(rocket.get("left")))
     elif gun and gun.get("holstered"):
         _word(h, o + Vector2(90, 40), "KHALI", 32)
     else:
-        _shape(h, o, [Vector2(10, 29), Vector2(62, 29), Vector2(62, 37), Vector2(10, 37)])
-        _shape(h, o, [Vector2(60, 22), Vector2(132, 22), Vector2(132, 42), Vector2(60, 42)])
-        _shape(h, o, [Vector2(132, 24), Vector2(170, 29), Vector2(170, 52), Vector2(132, 39)])
-        _shape(h, o, [Vector2(78, 42), Vector2(97, 42), Vector2(90, 66), Vector2(72, 62)])
-        _shape(h, o, [Vector2(112, 42), Vector2(125, 42), Vector2(132, 62), Vector2(120, 64)])
+        pic = shelf.get("rifle_pic") if shelf else null
         if combat:
             text = "%d / %d" % [int(combat.get("ammo")), int(combat.get("w_mag"))]
+    if pic:       # 3D model ki asal tasveer
+        h.draw_texture_rect(pic, Rect2(o.x + 20.0, o.y - 2.0, 140.0, 70.0), false)
     if text != "":
         _word(h, o + Vector2(90, 80), text, 26, Color(1.0, 0.92, 0.5))
 
