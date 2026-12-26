@@ -259,6 +259,8 @@ func _explode(at: Vector3) -> void:
 
 
 func _damage(at: Vector3) -> void:
+    get_tree().call_group("asar", "blast", at)
+    get_tree().call_group("civil", "blast", at)
     var combat = main_node.get("combat")
     var police := get_tree().get_first_node_in_group("police")
     var at_war := false

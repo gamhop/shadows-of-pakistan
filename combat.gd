@@ -270,7 +270,9 @@ func _shoot() -> void:
         else:
             snd_wall.play()
             _burst(end, n, Color(0.85, 0.8, 0.65), 6, 3.0)
-            _bullet_hole(end, n)
+            var asar := get_tree().get_first_node_in_group("asar")
+            if asar == null or not asar.call("bullet", col, end, w_damage):
+                _bullet_hole(end, n)
     var rifle := get_tree().get_first_node_in_group("gun")
     if rifle and rifle.get("model"):
         rifle.call("kick", dir)

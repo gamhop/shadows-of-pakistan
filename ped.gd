@@ -14,6 +14,20 @@ var dir := 1.0
 var speed := 1.3
 var seed_v := 1
 var avatar: Node3D
+var health := 100.0
+var dead := false
+var dead_t := 0.0
+var panic_t := 0.0
+var body: Body
+
+
+# goli ko lagne wala jism (layer 2: chalne mein rukawat nahi banta)
+class Body extends StaticBody3D:
+    var owner_ped: Node
+    var dead := false
+
+    func take_damage(amount: float, hit_pos: Vector3 = Vector3.ZERO, hit_dir: Vector3 = Vector3.ZERO, head: bool = false) -> void:
+        owner_ped.hurt(amount * (3.0 if head else 1.0), hit_pos, hit_dir)
 
 
 func _ready() -> void:
@@ -33,7 +47,77 @@ func _ready() -> void:
     })
     add_child(avatar)
     speed = rng.randf_range(1.1, 1.6)
+    body = Body.new()
+    body.owner_ped = self
+    body.collision_layer = 2
+    body.collision_mask = 0
+    var shape := CapsuleShape3D.new()
+    shape.radius = 0.35
+    shape.height = 1.8
+    var cs := CollisionShape3D.new()
+    cs.shape = shape
+    cs.position.y = 0.9
+    body.add_child(cs)
+    add_child(body)
+    add_to_group("civil")
     _place()
+
+
+func hurt(amount: float, hit_pos: Vector3, hit_dir: Vector3) -> void:
+    if dead:
+        return
+    health -= amount
+    get_tree().call_group("asar", "blood", hit_pos, hit_dir, global_position.y, health <= 0.0)
+    get_tree().call_group("civil", "panic", global_position)
+    if health <= 0.0:
+        _die()
+
+
+func _die() -> void:
+    dead = true
+    body.dead = true
+    body.collision_layer = 0
+    dead_t = 25.0
+    var tw := avatar.create_tween()
+    tw.set_parallel(true)
+    tw.tween_property(avatar, "rotation:x", -PI / 2.0, 0.35)
+    tw.tween_property(avatar, "position:y", 0.18, 0.35)
+    var police := get_tree().get_first_node_in_group("police")
+    if police:
+        police.call("crime", 1, 1)
+
+
+# goli ya dhamake ki awaz: door bhaago
+func panic(from: Vector3) -> void:
+    if dead or global_position.distance_to(from) > 30.0:
+        return
+    var me := global_position
+    var away := me.z - from.z if orient == 0 else me.x - from.x
+    dir = 1.0 if away >= 0.0 else -1.0
+    panic_t = 7.0
+
+
+func blast(at: Vector3) -> void:
+    var d := global_position.distance_to(at)
+    if d < 7.0:
+        hurt(200.0, global_position + Vector3(0, 1.0, 0), (global_position - at).normalized())
+    else:
+        panic(at)
+
+
+# aap ki tez gaari ke neeche aa gaye?
+func _run_over() -> void:
+    var main := get_tree().current_scene
+    if not bool(main.get("driving")):
+        return
+    var drive = main.get("drive")
+    var car = drive.get("car") if drive else null
+    if car == null or not is_instance_valid(car) or absf(float(car.get("speed"))) < 4.0:
+        return
+    var lp: Vector3 = (car as Node3D).to_local(global_position)
+    var sz: Vector3 = car.get("size")
+    if absf(lp.x) < sz.x / 2.0 + 0.35 and absf(lp.z) < sz.z / 2.0 + 0.35 and absf(lp.y) < 2.0:
+        hurt(200.0, global_position + Vector3(0, 0.9, 0), -(car as Node3D).global_transform.basis.z)
 
 
 func _place() -> void:
@@ -44,7 +128,14 @@ func _place() -> void:
 
 
 func _process(delta: float) -> void:
-    t += dir * speed * delta
+    if dead:
+        dead_t -= delta
+        if dead_t <= 0.0:
+            _respawn()
+        return
+    panic_t = maxf(panic_t - delta, 0.0)
+    var pace := 4.8 if panic_t > 0.0 else speed
+    t += dir * pace * delta
     if t > hi:
         t = hi
         dir = -1.0
@@ -57,6 +148,9 @@ func _process(delta: float) -> void:
     visible = cam == null or cam.global_position.distance_squared_to(global_position) < 90.0 * 90.0
     if not visible:
         return
+    _run_over()
+    if dead:
+        return
     var dx := 0.0
     var dz := 0.0
     if orient == 0:
@@ -64,4 +158,20 @@ func _process(delta: float) -> void:
     else:
         dx = dir
     rotation.y = lerp_angle(rotation.y, atan2(-dx, -dz), minf(1.0, 8.0 * delta))
-    avatar.call("animate", speed, false, delta)
+    avatar.call("animate", pace, panic_t > 0.0, delta)
+
+
+# kuch der baad door se naya aadmi
+func _respawn() -> void:
+    var cam := get_viewport().get_camera_3d()
+    if cam and cam.global_position.distance_to(global_position) < 40.0:
+        dead_t = 5.0
+        return
+    dead = false
+    body.dead = false
+    body.collision_layer = 2
+    health = 100.0
+    avatar.rotation.x = 0.0
+    avatar.position.y = 0.0
+    t = randf_range(lo, hi)
+    _place()

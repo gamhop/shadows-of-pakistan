@@ -94,7 +94,7 @@ func _cull_node(n: Node) -> void:
 
 func can_enter() -> bool:
     # chalti hui gaari mein bhi ghus sakte hain (driver ko bahar kheench kar)
-    return mode != Mode.PLAYER
+    return mode != Mode.PLAYER and not has_meta("wreck")
 
 
 func take_control() -> void:

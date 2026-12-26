@@ -191,6 +191,7 @@ func take_damage(amount: float, hit_pos: Vector3 = Vector3.ZERO, hit_dir: Vector
     if dead:
         return
     health -= amount
+    get_tree().call_group("asar", "blood", hit_pos, hit_dir, global_position.y, health <= 0.0)
     chasing = true
     lost_time = 0.0
     was_head = head
