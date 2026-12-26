@@ -893,17 +893,6 @@ func _setup_lods(n: Node) -> void:
     if nm.begins_with("COL_"):
         n.queue_free()
         return
-    var g := n as GeometryInstance3D
-    if g:
-        g.set_meta("lod", true)
-        if nm.ends_with("LOD1"):
-            g.visibility_range_begin = 15.0
-            g.visibility_range_end = 40.0
-        elif nm.ends_with("LOD2"):
-            g.visibility_range_begin = 40.0
-            g.visibility_range_end = 170.0
-        else:
-            g.visibility_range_end = 15.0
     for ch in n.get_children():
         _setup_lods(ch)
 

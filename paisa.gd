@@ -65,7 +65,7 @@ func _item(entry: Array) -> Node3D:
     if file != "water" and not scenes.has(file):
         var path := "res://assets/models/" + file + ".glb"
         scenes[file] = load(path) if ResourceLoader.exists(path) else null
-    var scene := scenes[file] as PackedScene
+    var scene := scenes.get(file) as PackedScene
     var model: Node3D = null
     if file == "water":
         var bakery = main_node.get("bakery")
