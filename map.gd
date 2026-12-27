@@ -25,7 +25,7 @@ const SHOP := Vector2(0.0, 22.5)
 const KIND_COLOR := [Color(0.72, 0.45, 0.2), Color(0.3, 0.42, 0.62), Color(0.55, 0.5, 0.42), Color(0.45, 0.33, 0.48), Color(0.4, 0.42, 0.44), Color(0.22, 0.48, 0.25)]
 const MAX_ZOOM := 0.6
 const SEA_Z := 6600.0
-const LAND := Rect2(-27000, -56000, 57000, 62600)
+const LAND := Rect2(-21000, -34500, 42000, 41100)
 
 var main_node: Node
 var mini: Button
@@ -714,9 +714,9 @@ func _draw_full() -> void:
     # ilaqon, darya aur sadkon ke naam
     _label(canvas, _to_screen(Vector2(1500, 10500) if zoom > 0.03 else Vector2(1500, 6900), view, zoom, box), "SEA", 34, Color(0.6, 0.85, 1.0))
     if zoom < 0.04:
-        for area in [["BALOCHISTAN", Vector2(-19000, -31000)], ["SINDH DESERT", Vector2(12000, -10000)], ["PUNJAB FIELDS", Vector2(10000, -28000)], ["NORTHERN MOUNTAINS", Vector2(-4000, -53000)]]:
+        for area in [["BALOCHISTAN", Vector2(-13240, -13240)], ["SINDH DESERT", Vector2(13240, 1500)], ["PUNJAB FIELDS", Vector2(-13240, -26480)], ["NORTHERN MOUNTAINS", Vector2(2000, -33600)]]:
             _label(canvas, _to_screen(area[1], view, zoom, box), area[0], 26, Color(0.25, 0.14, 0.05))
-    _label(canvas, _to_screen(Vector2(-4500, -26500), view, zoom, box), "Darya-e-Sindh", 28, Color(0.75, 0.9, 1.0))
+    _label(canvas, _to_screen(Vector2(-6620, -22000), view, zoom, box), "Darya-e-Sindh", 28, Color(0.75, 0.9, 1.0))
     for i in range(1, Roads.WATERS.size()):
         var pts: Array = Roads.WATERS[i]["pts"]
         _label(canvas, _to_screen((_flat(pts[0]) + _flat(pts[1])) / 2.0, view, zoom, box), "Nehar", 24, Color(0.75, 0.9, 1.0))

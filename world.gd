@@ -137,13 +137,13 @@ func _nearest_city(pos: Vector3) -> int:
 
 
 func _area(x: float, z: float) -> String:
-    if z < -40000.0:
+    if z < -32600.0:
         return "Northern Mountains"
-    if x < -10000.0:
+    if x < -7220.0:
         return "Balochistan"
-    if z < -20000.0 and x > -2000.0:
+    if x > 6020.0 or z < -19860.0:
         return "Punjab Fields"
-    if z < -6500.0:
+    if z < -6020.0:
         return "Sindh Desert"
     return "Sahil"
 
