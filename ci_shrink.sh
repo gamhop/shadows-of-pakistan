@@ -5,6 +5,7 @@
 sh ci_trees.sh
 python3 -c "import numpy" 2>/dev/null || pip install --break-system-packages -q numpy || true
 python3 ci_halka.py || echo "::warning::models halke nahi hue"
+python3 ci_share.py || echo "::warning::textures share nahi hui"
 godot --headless --import || true
 n=0
 for f in assets/models/*.png.import assets/models/*.jpg.import; do
@@ -20,6 +21,13 @@ for f in assets/models/*.glb.import; do
   sed -i 's|^meshes/generate_lods=.*|meshes/generate_lods=false|' "$f"
   rm -f ".godot/imported/$(basename "$f" .import)-"*
   m=$((m+1))
+done
+for f in assets/models/shared/*.import; do
+  [ -f "$f" ] || continue
+  sed -i 's|^process/size_limit=.*|process/size_limit=512|; s|^compress/mode=.*|compress/mode=2|; s|^mipmaps/generate=.*|mipmaps/generate=true|' "$f"
+  case "$f" in *_normal.*) sed -i 's|^compress/normal_map=.*|compress/normal_map=1|' "$f" ;; esac
+  rm -f ".godot/imported/$(basename "$f" .import)-"*
+  n=$((n+1))
 done
 echo "$n (models bina shadow mesh: $m)" > /tmp/shrunk.txt
 echo "Model textures 512 par: $n, models: $m"
