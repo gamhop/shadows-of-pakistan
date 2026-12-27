@@ -742,11 +742,69 @@ func _pole(x: float, z: float, along_x: bool) -> void:
     _solid(Vector3(x, 4.0, z), Vector3(0.25, 8.0, 0.25))
 
 
+# Darakht: GitHub build mein ci_trees.sh se aate hain (Quaternius, CC0).
+# Har model ek hi baar load hota hai, sab copies usi mesh/texture ko share karti hain.
+# File na mile to purana ball wala darakht banta hai.
+const TREE_DIR := "res://assets/models/"
+
+
 func _tree(x: float, z: float) -> void:
+    _solid(Vector3(x, 1.5, z), Vector3(0.3, 3.0, 0.3))
+    var h: int = absi(hash(Vector2i(roundi(x * 10.0), roundi(z * 10.0))))
+    var file := "tree_a" if h % 2 == 0 else "tree_b"
+    if h % 10 == 0:
+        file = "tree_red"
+    elif str(cfg.get("name", "")) == "Islamabad" and h % 3 != 0:
+        file = "tree_pine"
+    var height := 5.0 + float(h % 100) / 100.0 * 1.5
+    if not _plant(file, Vector3(x, 0.0, z), height, h):
+        _old_tree(x, z)
+        return
+    if h % 4 == 0:
+        _plant("bush_flower", Vector3(x + 0.9, 0.0, z + 0.6), 0.9, h)
+
+
+func _plant(file: String, pos: Vector3, height: float, h: int) -> bool:
+    var path := TREE_DIR + file + ".glb"
+    if not ResourceLoader.exists(path):
+        return false
+    var scene := load(path) as PackedScene
+    if scene == null:
+        return false
+    var inst := scene.instantiate() as Node3D
+    var box := _plant_box(inst, Transform3D.IDENTITY)
+    if box.size.y <= 0.01:
+        inst.free()
+        return false
+    var k := height / box.size.y
+    var holder := Node3D.new()
+    holder.position = pos
+    holder.rotation.y = float(h % 628) / 100.0
+    inst.scale *= k
+    inst.position.y = -box.position.y * k
+    holder.add_child(inst)
+    add_child(holder)
+    _prop_setup(inst, false)
+    return true
+
+
+func _plant_box(n: Node, xf: Transform3D) -> AABB:
+    var out := AABB()
+    if n is Node3D:
+        xf = xf * (n as Node3D).transform
+    if n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
+        out = xf * (n as MeshInstance3D).mesh.get_aabb()
+    for ch in n.get_children():
+        var sub := _plant_box(ch, xf)
+        if sub.size != Vector3.ZERO:
+            out = sub if out.size == Vector3.ZERO else out.merge(sub)
+    return out
+
+
+func _old_tree(x: float, z: float) -> void:
     var trunk := _tmat("bark_diff", Color.WHITE, 0.9, Color(0.3, 0.2, 0.12))
     var leaf := _tmat("leaf_diff", cfg["leaf"], 0.8, cfg["leaf"])
     _mesh_box(Vector3(x, 1.5, z), Vector3(0.3, 3.0, 0.3), trunk)
-    _solid(Vector3(x, 1.5, z), Vector3(0.3, 3.0, 0.3))
     var crown := MeshInstance3D.new()
     var sm := SphereMesh.new()
     sm.radius = 1.4

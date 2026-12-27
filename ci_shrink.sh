@@ -2,6 +2,7 @@
 # GitHub build mein APK halki karo:
 #  - 3D models ki tasveerein 512px tak (sirf assets/models)
 #  - shadow meshes band (game mein asli saaye istemal nahi hote)
+sh ci_trees.sh
 godot --headless --import || true
 n=0
 for f in assets/models/*.png.import assets/models/*.jpg.import; do
