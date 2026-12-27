@@ -123,14 +123,15 @@ func _build() -> void:
     horn.mouse_filter = Control.MOUSE_FILTER_IGNORE
     horn.add_theme_font_size_override("font_size", 34)
     add_child(horn)
-    horn.anchor_left = 0.5
-    horn.anchor_right = 0.5
+    horn.anchor_left = 1.0
+    horn.anchor_right = 1.0
     horn.anchor_top = 1.0
     horn.anchor_bottom = 1.0
-    horn.offset_left = 110.0
-    horn.offset_right = 270.0
-    horn.offset_top = -200.0
-    horn.offset_bottom = -40.0
+    # daayen, gas wale teer (FIRE ki jagah) ke ooper
+    horn.offset_left = -280.0
+    horn.offset_right = -120.0
+    horn.offset_top = -500.0
+    horn.offset_bottom = -340.0
     horn.visible = false
 
 

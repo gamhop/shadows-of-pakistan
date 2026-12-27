@@ -435,10 +435,13 @@ func _process(delta: float) -> void:
     if main_node.get("run_on"):
         aiming = false
     aim_btn.text = "AIM ON" if aiming else "AIM"
-    if main_node.get("run_on") or holstered or melee_left > 0.0:
+    # rocket launcher ke liye bhi zoom ruler
+    var rocket := get_tree().get_first_node_in_group("rocket")
+    var no_gun: bool = holstered and not (rocket != null and bool(rocket.get("on")))
+    if main_node.get("run_on") or no_gun or melee_left > 0.0:
         ruler.value = 0.0
     aiming = ruler.value > 0.0
-    ruler.visible = not holstered
+    ruler.visible = not no_gun
     aim_btn.text = "AIM ON" if aiming else "AIM"
 
     if melee_left > 0.0:

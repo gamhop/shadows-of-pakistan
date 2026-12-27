@@ -73,6 +73,8 @@ func _off() -> void:
     on = false
     model.visible = false
     var gun := _gun()
+    if gun and gun.get("ruler"):
+        gun.get("ruler").set("value", 0.0)    # rocket ka zoom bandook par na rahe
     if arms_used and gun and gun.get("skel"):
         gun.call("_release_arms")
     arms_used = false
@@ -130,7 +132,7 @@ func _process(_delta: float) -> void:
             _off()
             on = true               # gaari se utre to launcher phir haath mein
         return
-    model.visible = true
+    model.visible = not (gun != null and bool(gun.get("scoped")))    # zoom mein launcher chhupa
     if loaded:
         loaded.visible = wait <= 0.0 and left > 0
     if not main_node.get("run_on"):
