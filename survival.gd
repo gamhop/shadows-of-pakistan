@@ -87,5 +87,13 @@ func _show_toast(text: String) -> void:
 
 
 func _restart() -> void:
+    # marne ke baad: saathi aur bandookein khatam, paisa baqi
+    var eco = main_node.get("economy")
+    if eco:
+        eco.set("weapons_owned", [0])
+        eco.set("weapon", 0)
+        eco.call("save_game")
+    if FileAccess.file_exists("user://friends.json"):
+        DirAccess.remove_absolute("user://friends.json")
     get_tree().paused = false
     get_tree().reload_current_scene()

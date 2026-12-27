@@ -75,9 +75,9 @@ func _ready() -> void:
     tag.visibility_range_end = 35.0
     add_child(tag)
     var cone := CylinderMesh.new()      # neeche ki taraf nok
-    cone.top_radius = 0.13
+    cone.top_radius = 0.05
     cone.bottom_radius = 0.0
-    cone.height = 0.24
+    cone.height = 0.2
     cone.radial_segments = 4
     var glow := StandardMaterial3D.new()
     glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -96,9 +96,11 @@ func _ready() -> void:
 func refresh_tag() -> void:
     if tag == null:
         return
-    tag.text = "%s\nRs %d" % [title, price]
+    tag.text = title if owned else "%s\nRs %d" % [title, price]
+    tag.font_size = 22 if owned else 28
+    tag.position.y = 2.52 if owned else 2.45
     tag.modulate = Color(1.0, 0.9, 0.4)
-    tag.visible = not owned        # khareedne ke baad sirf teer
+    tag.visible = not riding
     if arrow:
         arrow.visible = owned and not riding
 

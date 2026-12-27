@@ -25,6 +25,12 @@ func _ready() -> void:
     add_child(ui)
     ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     ui.draw.connect(_draw_ui)
+    # game band karke dobara kholi: purani history mita do (settings aur update rehte hain)
+    if not Engine.has_meta("naya_session"):
+        Engine.set_meta("naya_session", true)
+        for p in [SAVE_PATH, "user://friends.json", "user://topi.json", "user://race.json"]:
+            if FileAccess.file_exists(p):
+                DirAccess.remove_absolute(p)
     load_game()
 
 
