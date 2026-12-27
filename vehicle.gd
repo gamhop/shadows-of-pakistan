@@ -47,6 +47,7 @@ var blocked_by_player := false
 var stuck_t := 0.0
 var ignore_t := 0.0
 var honk_cd := 0.0
+var yield_t := 0.0      # horn suna: thori der kinare ho jao
 var main_ref: Node = null
 
 
@@ -276,6 +277,7 @@ func _ai(delta: float) -> void:
 
     # saamne koi rukawat? (aap, dushman, log ya doosri gaari) - _scan_ahead se
     honk_cd = maxf(honk_cd - delta, 0.0)
+    yield_t = maxf(yield_t - delta, 0.0)
     ignore_t = maxf(ignore_t - delta, 0.0)
     var target := ai_cruise
     if ignore_t <= 0.0 and block_dist < INF:
@@ -304,7 +306,7 @@ func _ai(delta: float) -> void:
         want.y = 0.0
         want = want.normalized()
     else:
-        var lane := Vector3.UP.cross(ai_dir) * LANE
+        var lane := Vector3.UP.cross(ai_dir) * (LANE + (2.2 if yield_t > 0.0 else 0.0))
         var lat_vec := Vector3(1, 0, 0) if is_z else Vector3(0, 0, 1)
         var here := global_position - grid_origin
         var err := (road + lane.x - here.x) if is_z else (road + lane.z - here.z)
@@ -331,7 +333,7 @@ func _follow_path() -> Vector3:
     var point: Vector3 = info[0]
     var dir: Vector3 = info[1] * path_sgn
     ai_dir = dir
-    return point - Roads.offset() + Vector3.UP.cross(dir) * LANE
+    return point - Roads.offset() + Vector3.UP.cross(dir) * (LANE + (2.2 if yield_t > 0.0 else 0.0))
 
 
 # ------------------------------------------------------------ driver (chalane wala)

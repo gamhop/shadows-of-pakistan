@@ -89,6 +89,19 @@ func _click() -> void:
     play2d("click", -6.0)
 
 
+func _bus_for(kind: String) -> String:
+    var bus := "Log"
+    if kind == "horn":
+        bus = "Horn"
+    elif kind == "engine":
+        bus = "Engine"
+    elif kind in ["wind", "traffic", "bird"]:
+        bus = "Mahaul"
+    elif "shot" in kind or "boom" in kind or "gun" in kind:
+        bus = "Goli"
+    return bus if AudioServer.get_bus_index(bus) >= 0 else "Master"
+
+
 # ---------------- public ----------------
 func play2d(kind: String, vol_db: float = 0.0, pitch: float = 1.0) -> void:
     if not bank.has(kind):
@@ -96,6 +109,7 @@ func play2d(kind: String, vol_db: float = 0.0, pitch: float = 1.0) -> void:
     var p: AudioStreamPlayer = p2d[i2d]
     i2d = (i2d + 1) % p2d.size()
     p.stream = bank[kind]
+    p.bus = _bus_for(kind)
     p.volume_db = vol_db
     p.pitch_scale = pitch
     p.play()
@@ -107,6 +121,7 @@ func play3d(kind: String, pos: Vector3, vol_db: float = 0.0) -> void:
     var p: AudioStreamPlayer3D = p3d[i3d]
     i3d = (i3d + 1) % p3d.size()
     p.stream = bank[kind]
+    p.bus = _bus_for(kind)
     p.global_position = pos
     p.volume_db = vol_db
     p.pitch_scale = rng.randf_range(0.92, 1.08)
@@ -196,6 +211,7 @@ func _start_ambient() -> void:
         p.stream = bank[names[i]]
         p.volume_db = vols[i]
         add_child(p)
+        p.bus = _bus_for(names[i])
         p.play()
         amb.append(p)
 
