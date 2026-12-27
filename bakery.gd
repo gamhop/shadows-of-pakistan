@@ -339,21 +339,21 @@ func _on_btn() -> void:
             var health: float = main_node.get("health")
             var water: bool = int(it["kind"]) == 0
             if health >= 100.0 and not water:
-                _toast("Sehat pehle hi poori hai")
+                _toast("Health is already full")
                 return
             if not bool(eco.call("spend", price)):
-                _toast("Paise kam hain (Rs %s)" % _fmt(price))
+                _toast("Not enough money (Rs %s)" % _fmt(price))
                 return
             main_node.set("health", minf(health + float(it["heal"]), 100.0))
             if water:
                 bottles += 1
-            _toast("%s  Sehat +%d   -Rs %s" % [str(it["name"]), int(it["heal"]), _fmt(price)])
+            _toast("%s  Health +%d   -Rs %s" % [str(it["name"]), int(it["heal"]), _fmt(price)])
         "atm":
             _toast("ATM balance: Rs %s" % _fmt(int(eco.get("money"))))
         "bottle":
             if bottles <= 0:
-                _toast("Pehle pani ki bottle khareedein")
+                _toast("Buy a water bottle first")
                 return
             bottles -= 1
             eco.call("add_money", BOTTLE_REFUND)
-            _toast("Bottle wapas  +Rs %d" % BOTTLE_REFUND)
+            _toast("Bottle returned  +Rs %d" % BOTTLE_REFUND)

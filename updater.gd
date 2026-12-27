@@ -116,25 +116,25 @@ func _check() -> void:
     var err := check_http.request(API, ["User-Agent: shadows-of-pakistan", "Accept: application/vnd.github+json"])
     if err == OK:
         last_check = Time.get_ticks_msec()
-        action.text = "Check ho raha hai..."
+        action.text = "Checking..."
     elif err != ERR_BUSY:
-        action.text = "Check nahi hua. Dobara"
+        action.text = "Check failed. Try again"
 
 
 func _on_checked(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
     var pressed := want
     want = false
     if result != HTTPRequest.RESULT_SUCCESS or code != 200:
-        action.text = "Check nahi hua (%d/%d). Dobara" % [result, code]
+        action.text = "Check failed (%d/%d). Try again" % [result, code]
         return
     var data = JSON.parse_string(body.get_string_from_utf8())
     if not (data is Dictionary):
-        action.text = "Check nahi hua. Dobara"
+        action.text = "Check failed. Try again"
         return
     latest = int(str(data.get("tag_name", "")).trim_prefix("build-"))
     var mine := int(str(BuildInfo.BUILD).get_slice("-", 0))
     if latest <= mine:
-        action.text = "Naya update nahi. CHECK UPDATE"
+        action.text = "No new update. CHECK UPDATE"
         _clean(_folder())       # install ho chuki, purani files hata do
         return
     for a in data.get("assets", []):
@@ -144,7 +144,7 @@ func _on_checked(result: int, code: int, _headers: PackedStringArray, body: Pack
             var digest := str(a.get("digest", ""))
             sha = digest.trim_prefix("sha256:") if digest.begins_with("sha256:") else ""
     if apk_url == "":
-        action.text = "APK abhi nahi aayi. Dobara"
+        action.text = "APK not ready yet. Try again"
         return
     action.text = "UPDATE (%d)  %.0f MB" % [latest, apk_size / 1048576.0]
     if dot != null:
@@ -158,7 +158,7 @@ func _on_checked(result: int, code: int, _headers: PackedStringArray, body: Pack
             _verify()
         else:
             state = SYSTEM
-            action.text = "Download jari hai..."
+            action.text = "Downloading..."
     if pressed and state == IDLE:
         _download()
 
@@ -206,7 +206,7 @@ func _download() -> void:
     if why != "":
         why = ""
         OS.shell_open(apk_url)
-        action.text = "Browser mein download khola"
+        action.text = "Download opened in browser"
         return
     var folder := _folder()
     _clean(folder)
@@ -222,7 +222,7 @@ func _download() -> void:
         cfg.set_value("update", "id", dl_id)
         cfg.save(CFG)
         state = SYSTEM
-        action.text = "Download shuru..."
+        action.text = "Starting download..."
         return
     # pehle wajah dikhao (screenshot ke liye); dobara dabane par browser
     state = IDLE
@@ -324,7 +324,7 @@ func _process(delta: float) -> void:
     else:
         still += step
     if still > 120.0:
-        action.text = "Ruka hua. Dobara dabayein"
+        action.text = "Stalled. Tap again"
     else:
         _show_progress(got, apk_size, "")
 
@@ -365,7 +365,7 @@ func _verify() -> void:
         DirAccess.remove_absolute(path)
         DirAccess.remove_absolute(CFG)
         _failed()
-        action.text = "File kharab thi. Dobara dabayein"
+        action.text = "File was damaged. Tap again"
         return
     _ready_to_install()
 
@@ -386,7 +386,7 @@ func _on_downloaded(result: int, code: int, _headers: PackedStringArray, _body: 
 func _failed() -> void:
     state = IDLE
     fill.size = Vector2.ZERO
-    action.text = "Nahi hua. Dobara dabayein"
+    action.text = "Failed. Tap again"
 
 
 # download band karo aur adhoori file hata do
@@ -409,7 +409,7 @@ func _cancel() -> void:
     still = 0.0
     fill.size = Vector2.ZERO
     cancel_btn.visible = false
-    action.text = "Cancel ho gaya. UPDATE (%d)" % latest
+    action.text = "Cancelled. UPDATE (%d)" % latest
 
 
 func _ready_to_install() -> void:
@@ -439,7 +439,7 @@ func _install() -> void:
         var authority := str(activity.getPackageName()) + ".fileprovider"
         uri = provider.getUriForFile(activity, authority, file_class.File(path))
     if uri == null:
-        action.text = "Installer nahi khula (FileProvider)"
+        action.text = "Installer did not open (FileProvider)"
         return
     var intent = intent_class.Intent()
     intent.setAction(intent_class.ACTION_VIEW)

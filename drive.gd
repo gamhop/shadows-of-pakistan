@@ -168,7 +168,7 @@ func _enter(v: CharacterBody3D) -> void:
         arm.add_excluded_object(v.get_rid())
         arm.spring_length = 7.5
     if ejected:
-        _toast("Driver ko bahar kheench liya!")
+        _toast("You pulled the driver out!")
     else:
         _toast("Left thumb: steer   Right thumb: gas / brake")
 

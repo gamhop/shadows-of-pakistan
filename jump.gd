@@ -53,4 +53,4 @@ func _reward() -> void:
         eco.call("add_money", prize)
     var survival = main_node.get("survival")
     if survival:
-        survival.call("_show_toast", "Chhalang %.1f second  +Rs %d" % [air, prize])
+        survival.call("_show_toast", "Jump %.1f seconds  +Rs %d" % [air, prize])

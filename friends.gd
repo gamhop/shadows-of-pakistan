@@ -103,7 +103,7 @@ func _build_dera() -> void:
         _box(Vector3(sx, 2.3, 26), Vector3(1.0, 4.6, 1.0), trim, true)
     _box(Vector3(0, 4.9, 26), Vector3(11.4, 0.9, 1.0), trim)
     var sign_text := Label3D.new()
-    sign_text.text = "YAARON KA DERA"
+    sign_text.text = "FRIENDS' HIDEOUT"
     sign_text.font_size = 96
     sign_text.pixel_size = 0.009
     sign_text.outline_size = 16
@@ -245,7 +245,7 @@ func _build_ui() -> void:
     root.add_child(menu)
     menu.position = Vector2(380, 300)
     menu.visible = false
-    for cmd in [["SAATH CHALO", "follow"], ["YAHIN RUKO", "stay"], ["HAMLA KARO", "attack"], ["DERE PAR JAO", "home"]]:
+    for cmd in [["FOLLOW ME", "follow"], ["STAY HERE", "stay"], ["ATTACK", "attack"], ["GO HOME", "home"]]:
         var b := _button(cmd[0], Vector2(320, 76))
         menu.add_child(b)
         b.pressed.connect(_on_command.bind(cmd[1]))
@@ -267,13 +267,13 @@ func _on_buy() -> void:
     if not near.owned:
         var economy = main_node.get("economy")
         if economy == null or not economy.call("spend", near.price):
-            _toast("Paise kam hain: Rs %d chahiye" % near.price)
+            _toast("Not enough money: you need Rs %d" % near.price)
             return
         near.owned = true
         near.refresh_tag()
-        _toast("%s ab aap ka friend hai" % near.title)
+        _toast("%s is now your friend" % near.title)
     if _team().size() >= MAX_TEAM:
-        _toast("Ek waqt mein 3 friends saath. Kisi ko dere bhejein.")
+        _toast("Only 3 friends at a time. Send one home.")
     else:
         _join(near)
     _save()
@@ -293,7 +293,7 @@ func _on_command(cmd: String) -> void:
     var team := _team()
     for f in team:
         f.mode = cmd
-    var said := {"follow": "Saath chal rahe hain", "stay": "Yahin ruk gaye", "attack": "Hamla!", "home": "Dere wapas ja rahe hain"}
+    var said := {"follow": "Following you", "stay": "Staying here", "attack": "Attack!", "home": "Going back home"}
     if not team.is_empty():
         _toast(said[cmd])
     _save()
@@ -334,7 +334,7 @@ func _process(delta: float) -> void:
                     near = f
     buy_btn.visible = near != null
     if near != null:
-        buy_btn.text = "SAATH LO:  %s" % near.title if near.owned else "KHAREEDEN:  %s  (Rs %d)" % [near.title, near.price]
+        buy_btn.text = "TAKE ALONG:  %s" % near.title if near.owned else "HIRE:  %s  (Rs %d)" % [near.title, near.price]
     var any := not _team().is_empty()
     menu_btn.visible = any and not driving
     if any:
@@ -422,7 +422,7 @@ func _draw_full(map: Node) -> void:
     var at: Vector2 = map.call("_to_screen", Vector2(DERA.x, DERA.z), map.get("view"), zoom, canvas.size)
     canvas.draw_circle(at, 22.0, Color(0.85, 0.45, 0.05))
     map.call("_label", canvas, at, "D", 26)
-    map.call("_label", canvas, at + Vector2(0, -38), "YAARON KA DERA", 22)
+    map.call("_label", canvas, at + Vector2(0, -38), "FRIENDS' HIDEOUT", 22)
 
 
 # ------------------------------------------------------------ yaad rakhna

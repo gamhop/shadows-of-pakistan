@@ -168,7 +168,7 @@ func _launch() -> void:
         wait = 1.0
         var sv = main_node.get("survival")
         if sv:
-            sv.call("_show_toast", "Rocket khatam, thora intezar")
+            sv.call("_show_toast", "Out of rockets, wait a moment")
         return
     left -= 1
     wait = WAIT

@@ -11,7 +11,7 @@ const ICE_HEALTH := 25.0
 const GEAR := [
     ["motorcycle-helmet", "Motorcycle Helmet", 800, 0.30, 0.10, true],
     ["motocross-helmet", "Motocross Helmet", 1000, 0.30, 0.10, true],
-    ["combat-helmet", "Fauji Helmet", 1500, 0.29, 0.13, true],
+    ["combat-helmet", "Army Helmet", 1500, 0.29, 0.13, true],
     ["fedora", "Fedora", 500, 0.34, 0.16, false],
     ["beret", "Beret", 400, 0.28, 0.16, false],
 ]
@@ -30,8 +30,8 @@ func _ready() -> void:
     main_node = get_parent()
     layer = 10
     process_priority = 60        # hero ki animation ke baad
-    ice_btn = _button("ICE CREAM  Rs %d  (sehat +%d)" % [ICE_PRICE, int(ICE_HEALTH)], _eat, 290.0)
-    topi_btn = _button("TOPI / HELMET", _open, 380.0)
+    ice_btn = _button("ICE CREAM  Rs %d  (health +%d)" % [ICE_PRICE, int(ICE_HEALTH)], _eat, 290.0)
+    topi_btn = _button("HATS / HELMETS", _open, 380.0)
     list = VBoxContainer.new()
     add_child(list)
     list.anchor_left = 0.5
@@ -81,18 +81,18 @@ func _toast(text: String) -> void:
 func _pay(price: int) -> bool:
     var eco = main_node.get("economy")
     if eco == null or not eco.call("spend", price):
-        _toast("Paise kam hain: Rs %d chahiye" % price)
+        _toast("Not enough money: you need Rs %d" % price)
         return false
     return true
 
 
 func _eat() -> void:
     if float(main_node.get("health")) >= 100.0:
-        _toast("Sehat pehle se poori hai")
+        _toast("Health is already full")
         return
     if _pay(ICE_PRICE):
         main_node.set("health", minf(float(main_node.get("health")) + ICE_HEALTH, 100.0))
-        _toast("Ice cream! Sehat +%d" % int(ICE_HEALTH))
+        _toast("Ice cream! Health +%d" % int(ICE_HEALTH))
 
 
 func _open() -> void:
@@ -107,9 +107,9 @@ func _fill() -> void:
     for g in GEAR:
         var t: String = g[1]
         if wear == g[0]:
-            t += "  (pehni hui: utaarein)"
+            t += "  (wearing: take off)"
         elif owned.has(g[0]):
-            t += "  (pehnein)"
+            t += "  (wear)"
         else:
             t += "  Rs %d" % g[2]
         var b := Button.new()

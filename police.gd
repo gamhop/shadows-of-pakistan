@@ -10,7 +10,7 @@ const EnemyScript := preload("res://enemy.gd")
 const PITCH := 65.0
 const LANE := 2.2
 const SPAWN_DIST := 90.0
-const LOST_DIST := 60.0      # itni door koi police na ho to "nazar se ojhal"
+const LOST_DIST := 60.0      # itni door koi police na ho to "out of sight"
 const COOL_TIME := 20.0      # itni der ojhal = ek star kam
 
 var main_node: Node
@@ -50,7 +50,7 @@ func crime(level: int, add: int = 0) -> void:
     _set_wanted(maxi(wanted + add, level))
     quiet = 0.0
     if wanted > before and before == 0:
-        _toast("Police aap ke peeche hai!")
+        _toast("The police are after you!")
 
 
 func _toast(text: String) -> void:
@@ -116,7 +116,7 @@ func _physics_process(delta: float) -> void:
         quiet = 0.0
         _set_wanted(wanted - 1)
         if wanted == 0:
-            _toast("Police se bach gaye")
+            _toast("You escaped the police")
     _arrest(delta, me, driving)
 
     spawn_t -= delta
@@ -199,7 +199,7 @@ func _arrest(delta: float, me: Vector3, driving: bool) -> void:
     for o in officers:
         o.queue_free()
     officers.clear()
-    _toast("GIRAFTAAR! Rs %d jurmana. Ab aazad ho" % fine)
+    _toast("BUSTED! Rs %d fine. You are free now" % fine)
 
 
 # ------------------------------------------------------------ gaari

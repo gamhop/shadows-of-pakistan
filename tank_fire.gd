@@ -34,7 +34,7 @@ func _ready() -> void:
     panel.offset_top = -220.0
     panel.offset_bottom = -40.0
     var word := Label.new()
-    word.text = "TOPE"
+    word.text = "CANNON"
     word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     word.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
     word.add_theme_font_size_override("font_size", 40)

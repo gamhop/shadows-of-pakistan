@@ -72,7 +72,7 @@ func _process(delta: float) -> void:
 
     match state:
         "wait":
-            label.text = "RACE: hare ghere mein gaari layein" if dist < 40.0 else ""
+            label.text = "RACE: drive into the green circle" if dist < 40.0 else ""
             if inside:
                 state = "count"
                 t = 3.0
@@ -88,13 +88,13 @@ func _process(delta: float) -> void:
         "run":
             t += delta
             var total := POINTS.size() * LAPS
-            label.text = "Chakkar %d/%d    %.1f s" % [mini((passed - 1) / POINTS.size() + 1, LAPS), LAPS, t]
+            label.text = "Lap %d/%d    %.1f s" % [mini((passed - 1) / POINTS.size() + 1, LAPS), LAPS, t]
             if inside:
                 passed += 1
                 if passed > total:
                     _finish()
             elif not driving or dist > 300.0:
-                _end("Race khatam: gaari chhor di")
+                _end("Race over: you left the vehicle")
         "done":
             t -= delta
             if t <= 0.0 and dist > 12.0:
@@ -121,4 +121,4 @@ func _finish() -> void:
     var eco = main_node.get("economy")
     if eco:
         eco.call("add_money", prize)
-    _end("Mukammal %.1f s  (record %.1f)  +Rs %d" % [time, best, prize])
+    _end("Finished %.1f s  (record %.1f)  +Rs %d" % [time, best, prize])

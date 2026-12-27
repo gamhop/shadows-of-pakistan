@@ -366,11 +366,11 @@ func _draw_info() -> void:
             var zi: int = Districts.zone(int(floorf((p.x - at.x) / 65.0 + 0.5)), int(floorf((p.y - at.z) / 65.0 + 0.5)))
             head = "%s: %s" % [names[city], Districts.NAMES[city][zi]]
         elif str(map.get("last_city")) != "":
-            head = "Aaye: " + str(map.get("last_city"))
+            head = "From: " + str(map.get("last_city"))
         var base := Vector2(46, RADAR_TOP + 360.0 * RADAR_SCALE + 28)
         map.call("_text", h, base, head, 22)
         if bool(map.get("has_dest")):
-            map.call("_text", h, base + Vector2(0, 28), "Jana: %s  %.1f km" % [map.get("dest_name"), float(map.get("route_len")) / 1000.0], 21, Color(1.0, 0.9, 0.3))
+            map.call("_text", h, base + Vector2(0, 28), "To: %s  %.1f km" % [map.get("dest_name"), float(map.get("route_len")) / 1000.0], 21, Color(1.0, 0.9, 0.3))
 
     _north(h)
     _draw_corner(map, h)
@@ -431,7 +431,7 @@ func _weapon(h: Control, box: Rect2) -> void:
         pic = shelf.get("rocket_pic") if shelf else null
         text = str(int(rocket.get("left")))
     elif gun and gun.get("holstered"):
-        _word(h, o + Vector2(90, 40), "KHALI", 32)
+        _word(h, o + Vector2(90, 40), "EMPTY", 32)
     else:
         pic = shelf.get("rifle_pic") if shelf else null
         if combat:

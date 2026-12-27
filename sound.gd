@@ -3,8 +3,8 @@ extends CanvasLayer
 # 1) har qism ki awaaz ka alag control (Settings > AWAAZ)  2) gaari ka HORN button
 
 const SAVE := "user://sound.json"
-const BUSES := [["Master", "Sab awaazein"], ["Goli", "Goli aur dhamaka"], ["Engine", "Gaari ka engine"],
-    ["Horn", "Horn aur siren"], ["Log", "Qadam, chot, button"], ["Mahaul", "Hawa, traffic, parinday"]]
+const BUSES := [["Master", "All sounds"], ["Goli", "Gunfire and explosions"], ["Engine", "Vehicle engine"],
+    ["Horn", "Horn and siren"], ["Log", "Footsteps, hits, buttons"], ["Mahaul", "Wind, traffic, birds"]]
 const STEPS := [1.0, 0.75, 0.5, 0.25, 0.0]
 
 var main_node: Node
@@ -67,7 +67,7 @@ func _apply(bus: String) -> void:
 
 func _text(b: Array) -> String:
     var v := float(level.get(b[0], 1.0))
-    return "%s:  %s" % [b[1], "BAND" if v <= 0.0 else "%d%%" % int(v * 100.0)]
+    return "%s:  %s" % [b[1], "OFF" if v <= 0.0 else "%d%%" % int(v * 100.0)]
 
 
 func _cycle(b: Array, button: Button) -> void:
@@ -113,7 +113,7 @@ func _build() -> void:
         var row := _button(_text(b), 90.0)
         row.pressed.connect(_cycle.bind(b, row))
         box.add_child(row)
-    var back := _button("Wapas", 90.0)
+    var back := _button("Back", 90.0)
     back.pressed.connect(func(): menu.visible = false)
     box.add_child(back)
 
@@ -134,14 +134,14 @@ func _build() -> void:
     horn.visible = false
 
 
-# Settings ki list mein "AWAAZ" button jodo
+# Settings ki list mein "SOUND" button jodo
 func _attach() -> void:
     for c in main_node.get_children():
         var sc: Script = c.get_script()
         if sc and sc.resource_path == "res://settings_menu.gd" and c.get("btn_preset") != null:
             var first := c.get("btn_preset") as Button
             var list := first.get_parent()
-            open_btn = _button("AWAAZ", 68.0)
+            open_btn = _button("SOUND", 68.0)
             open_btn.pressed.connect(func(): menu.visible = true)
             list.add_child(open_btn)
             list.move_child(open_btn, first.get_index())

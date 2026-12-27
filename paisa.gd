@@ -6,16 +6,16 @@ extends Node
 const Roads := preload("res://roads.gd")
 const COUNT := 8
 const WATERS := 5                # sadak par pani ki bottlein
-const WATER := [0, "water", 1.8, 0, "Pani ki botal"]
+const WATER := [0, "water", 1.8, 0, "Water bottle"]
 const PITCH := 65.0
 const ROAD_AT := 32.5            # sadak = shehar ke markaz se 32.5 + 65n
 # [raqam, model file, bara karne ka hisaab, kitni baar (100 mein se), naam]
 const LOOT := [
     [5000, "bank_cards", 5.0, 35, "Bank card"],
-    [7500, "money_bag", 2.2, 30, "Paison ki thaili"],
+    [7500, "money_bag", 2.2, 30, "Money bag"],
     [10000, "cash_briefcase", 1.6, 20, "Cash briefcase"],
-    [15000, "gold_bar", 3.0, 12, "Sone ki eent"],
-    [25000, "gold_stack", 2.2, 3, "Sone ka dher"],
+    [15000, "gold_bar", 3.0, 12, "Gold bar"],
+    [25000, "gold_stack", 2.2, 3, "Gold pile"],
 ]
 
 var main_node: Node
@@ -84,7 +84,7 @@ func _item(entry: Array) -> Node3D:
     n.add_child(ring)
     _near_only(n)
     var tag := Label3D.new()
-    tag.text = "Rs %d" % int(entry[0]) if int(entry[0]) > 0 else "Pani"
+    tag.text = "Rs %d" % int(entry[0]) if int(entry[0]) > 0 else "Water"
     tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
     tag.font_size = 40
     tag.pixel_size = 0.005
@@ -187,7 +187,7 @@ func _take(amount: int, title: String) -> void:
             bakery.set("bottles", int(bakery.get("bottles")) + 1)
         var toast = main_node.get("survival")
         if toast:
-            toast.call("_show_toast", "%s  Sehat +10" % title)
+            toast.call("_show_toast", "%s  Health +10" % title)
         return
     var economy = main_node.get("economy")
     if economy:

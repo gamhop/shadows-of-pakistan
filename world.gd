@@ -138,13 +138,13 @@ func _nearest_city(pos: Vector3) -> int:
 
 func _area(x: float, z: float) -> String:
     if z < -40000.0:
-        return "Shumali pahar"
+        return "Northern Mountains"
     if x < -10000.0:
         return "Balochistan"
     if z < -20000.0 and x > -2000.0:
-        return "Punjab ke khet"
+        return "Punjab Fields"
     if z < -6500.0:
-        return "Sindh ka registan"
+        return "Sindh Desert"
     return "Sahil"
 
 
@@ -461,13 +461,13 @@ func _nature(root: Node3D, r: Rect2, mid: Vector3, rng: RandomNumberGenerator) -
     var lists := {"rock": [], "bush": [], "dune": [], "crown": [], "trunk": [], "crop": []}
     var plan: Dictionary = {"rock": 4, "bush": 14, "crown": 5}
     match area:
-        "Sindh ka registan":
+        "Sindh Desert":
             plan = {"rock": 15, "bush": 25, "dune": 4}
-        "Punjab ke khet":
+        "Punjab Fields":
             plan = {"crop": 24, "crown": 18, "bush": 10}
         "Balochistan":
             plan = {"rock": 45, "bush": 15, "hill": 2}
-        "Shumali pahar":
+        "Northern Mountains":
             plan = {"rock": 15, "crown": 20, "hill": 3}
     for kind in plan:
         for n in int(plan[kind]):
@@ -479,7 +479,7 @@ func _nature(root: Node3D, r: Rect2, mid: Vector3, rng: RandomNumberGenerator) -
                 "hill":
                     var br := rng.randf_range(18.0, 45.0)
                     if not _blocked(x, z, br + 8.0):
-                        _hill(root, Vector3(x, 0.0, z), br, rng.randf_range(18.0, 55.0), area == "Shumali pahar")
+                        _hill(root, Vector3(x, 0.0, z), br, rng.randf_range(18.0, 55.0), area == "Northern Mountains")
                 "crop":
                     if not _blocked(x, z, 17.0):
                         lists["crop"].append(Transform3D(Basis(), Vector3(x, 0.25, z)))

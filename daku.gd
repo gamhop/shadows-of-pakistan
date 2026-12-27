@@ -14,7 +14,7 @@ var size := 1.12
 
 func _ready() -> void:
 	if look > 0:
-		title = "Daku %d" % look
+		title = "Bandit %d" % look
 		max_hp = 130.0
 		reward = 700
 		extra_cd = 0.8
@@ -58,4 +58,4 @@ func _die() -> void:
 		economy.call("add_money", reward)
 	var survival: Node = main_node.get("survival")
 	if survival:
-		survival.call("_show_toast", "%s mara gaya!  +Rs %d" % [title, reward])
+		survival.call("_show_toast", "%s is down!  +Rs %d" % [title, reward])

@@ -129,10 +129,10 @@ func _current() -> String:
     if _rocket_on():
         return "Rocket Launcher"
     if _empty_hand():
-        return "Koi gun nahin"
+        return "No gun"
     var eco = main_node.get("economy")
     if eco == null:
-        return "BANDOOK"
+        return "GUN"
     return str(Showroom.WEAPONS[clampi(int(eco.get("weapon")), 0, Showroom.WEAPONS.size() - 1)]["name"])
 
 
@@ -142,7 +142,7 @@ func _items() -> Array:
     var eco = main_node.get("economy")
     var owned: Array = eco.get("weapons_owned") if eco else [0]
     var now := _current()
-    list.append({"i": -2, "name": "Koi gun nahin", "price": 0, "own": true, "on": _empty_hand(), "pic": null})
+    list.append({"i": -2, "name": "No gun", "price": 0, "own": true, "on": _empty_hand(), "pic": null})
     for i in Showroom.WEAPONS.size():
         var w: Dictionary = Showroom.WEAPONS[i]
         list.append({"i": i, "name": str(w["name"]), "price": int(w["price"]), "own": owned.has(i), "on": str(w["name"]) == now, "pic": rifle_pic})
@@ -204,7 +204,7 @@ func _draw_strip() -> void:
         var rim := Color(0.2, 0.8, 0.35) if it["on"] else (Color(1.0, 0.7, 0.15) if chosen else Color(1, 1, 1, 0.6))
         strip.draw_arc(at, r, 0.0, TAU, 48, rim, 5.0 if chosen else 3.0, true)
         var col := Color(1.0, 0.85, 0.4) if chosen else Color(1, 1, 1, 0.8)
-        strip.draw_string(font, Vector2(4.0, cy + r + 18.0), str(it["name"]) if own else "Band: Rs %d" % int(it["price"]), HORIZONTAL_ALIGNMENT_CENTER, WIDE - 8.0, 19, col)
+        strip.draw_string(font, Vector2(4.0, cy + r + 18.0), str(it["name"]) if own else "Locked: Rs %d" % int(it["price"]), HORIZONTAL_ALIGNMENT_CENTER, WIDE - 8.0, 19, col)
 
 
 # ungli: ruler ko khiskao, nishan ya LAGAO dabao

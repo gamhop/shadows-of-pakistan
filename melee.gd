@@ -24,8 +24,8 @@ func _ready() -> void:
     root.mouse_filter = Control.MOUSE_FILTER_IGNORE
     add_child(root)
     root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    _button("MUKKA", -380.0, _start.bind("punch"))
-    _button("LAAT", -260.0, _start.bind("kick"))
+    _button("PUNCH", -380.0, _start.bind("punch"))
+    _button("KICK", -260.0, _start.bind("kick"))
 
 
 func _button(text: String, y: float, cb: Callable) -> void:

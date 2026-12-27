@@ -107,7 +107,7 @@ func _ready() -> void:
     canvas.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     canvas.draw.connect(_draw_full)
     canvas.gui_input.connect(_map_input)
-    var list := [["BAND KARO", _close], ["+", _zoom_by.bind(1.8)], ["-", _zoom_by.bind(1.0 / 1.8)], ["SHEHAR", _show_city], ["PURA MULK", _show_country], ["MAIN KAHAN", _find_me], ["NISHAN HATAO", _clear_dest]]
+    var list := [["CLOSE", _close], ["+", _zoom_by.bind(1.8)], ["-", _zoom_by.bind(1.0 / 1.8)], ["CITY", _show_city], ["COUNTRY", _show_country], ["MY LOCATION", _find_me], ["REMOVE MARK", _clear_dest]]
     for i in list.size():
         _btn(list[i][0], Control.PRESET_TOP_RIGHT, Vector2(-330, 30 + i * 112), list[i][1])
 
@@ -639,11 +639,11 @@ func _draw_caption() -> void:
         var zi: int = Districts.zone(int(floorf((p.x - centre.x) / 65.0 + 0.5)), int(floorf((p.y - centre.y) / 65.0 + 0.5)))
         head = "%s: %s" % [names[city], Districts.NAMES[city][zi]]
     elif last_city != "":
-        head = "Aaye: " + last_city
+        head = "From: " + last_city
     var base := mini.position + Vector2(10, mini.size.y + 30)
     _text(hud, base, head, 26)
     if has_dest:
-        _text(hud, base + Vector2(0, 32), "Jana: %s  %.1f km" % [dest_name, route_len / 1000.0], 24, Color(1.0, 0.9, 0.3))
+        _text(hud, base + Vector2(0, 32), "To: %s  %.1f km" % [dest_name, route_len / 1000.0], 24, Color(1.0, 0.9, 0.3))
 
 
 func _star(on: Control, at: Vector2, r: float, color: Color) -> void:
@@ -682,7 +682,7 @@ func _draw_hud() -> void:
         _star(hud, at, 17.0, Color(1.0, 0.85, 0.2) if k < wanted else Color(0.35, 0.55, 0.75, 0.6))
     var combat = main_node.get("combat")
     if combat:
-        var ammo := "Goli %d/%d" % [int(combat.get("ammo")), int(combat.get("w_mag"))]
+        var ammo := "Ammo %d/%d" % [int(combat.get("ammo")), int(combat.get("w_mag"))]
         if float(combat.get("reload_left")) > 0.0:
             ammo = "Reload..."
         _right(hud, 370.0, "%s   Kills %d" % [ammo, int(combat.get("kills"))], 30, Color.WHITE)
@@ -712,9 +712,9 @@ func _draw_full() -> void:
     _draw_line_world(canvas, route, view, zoom, Color(1.0, 0.85, 0.1), 9.0)
 
     # ilaqon, darya aur sadkon ke naam
-    _label(canvas, _to_screen(Vector2(1500, 10500) if zoom > 0.03 else Vector2(1500, 6900), view, zoom, box), "SAMANDAR", 34, Color(0.6, 0.85, 1.0))
+    _label(canvas, _to_screen(Vector2(1500, 10500) if zoom > 0.03 else Vector2(1500, 6900), view, zoom, box), "SEA", 34, Color(0.6, 0.85, 1.0))
     if zoom < 0.04:
-        for area in [["BALOCHISTAN", Vector2(-19000, -31000)], ["SINDH KA REGISTAN", Vector2(12000, -10000)], ["PUNJAB KE KHET", Vector2(10000, -28000)], ["SHUMALI PAHAR", Vector2(-4000, -53000)]]:
+        for area in [["BALOCHISTAN", Vector2(-19000, -31000)], ["SINDH DESERT", Vector2(12000, -10000)], ["PUNJAB FIELDS", Vector2(10000, -28000)], ["NORTHERN MOUNTAINS", Vector2(-4000, -53000)]]:
             _label(canvas, _to_screen(area[1], view, zoom, box), area[0], 26, Color(0.25, 0.14, 0.05))
     _label(canvas, _to_screen(Vector2(-4500, -26500), view, zoom, box), "Darya-e-Sindh", 28, Color(0.75, 0.9, 1.0))
     for i in range(1, Roads.WATERS.size()):
@@ -753,7 +753,7 @@ func _draw_full() -> void:
             _draw_people(canvas, view, zoom, true)
         var at := _to_screen(me[0], view, zoom, box)
         _draw_me(canvas, at, me[1])
-        _label(canvas, at + Vector2(0, 40), "AAP", 28, Color(1.0, 0.55, 0.45))
+        _label(canvas, at + Vector2(0, 40), "YOU", 28, Color(1.0, 0.55, 0.45))
     if has_dest:
         _draw_flag(canvas, _to_screen(dest, view, zoom, box))
 
@@ -763,11 +763,11 @@ func _draw_full() -> void:
         canvas.draw_rect(Rect2(36, 34 + k * 40, 28, 28), KIND_COLOR[k])
         _text(canvas, Vector2(78, 58 + k * 40), Districts.LABEL[k], 26)
 
-    var help := "Jahan jana hai wahan chhuo. Ungli ghasit kar naqsha hilao."
+    var help := "Tap where you want to go. Drag to move the map."
     if has_dest:
         help = "Jana: %s, %.1f km (peeli lakeer)" % [dest_name, route_len / 1000.0]
     _text(canvas, Vector2(40, box.y - 80), help, 34)
-    _text(canvas, Vector2(40, box.y - 32), "Neeli lakeer: aap jahan se aaye", 28, Color(0.5, 0.85, 1.0))
+    _text(canvas, Vector2(40, box.y - 32), "Blue line: where you came from", 28, Color(0.5, 0.85, 1.0))
 
 
 # ------------------------------------------------------------ bara naqsha
