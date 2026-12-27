@@ -311,7 +311,7 @@ func _build_block(key: Vector2i) -> void:
         _mesh_box(Vector3(bx, 0, bz), platform, walk_mat, null, true)
         _solid(Vector3(bx, 0, bz), platform)
         preload("res://ghar.gd").fill(self, bx, bz, city_id, spot, key)
-    elif rng.randf() < park_chance:
+    elif true:    # ghar nahi to park (park_chance ab istemaal nahi)
         _park(bx, bz, platform)
     else:
         _mesh_box(Vector3(bx, 0, bz), platform, walk_mat, null, true)
@@ -441,8 +441,15 @@ func _park(bx: float, bz: float, platform: Vector3) -> void:
     var grass := _mat(Color(0.22, 0.38, 0.16))
     _mesh_box(Vector3(bx, 0, bz), platform, grass, null, true)
     _solid(Vector3(bx, 0, bz), platform)
-    for n in 14:
-        _tree(bx + rng.randf_range(-23.0, 23.0), bz + rng.randf_range(-23.0, 23.0))
+    preload("res://park.gd").build(self, bx, bz)
+    for n in 30:
+        var x := rng.randf_range(-22.0, 22.0)
+        var z := rng.randf_range(-22.0, 22.0)
+        # darakht raaston par na ugein
+        var on_path := absf(x) < 3.5 or absf(z) < 3.5 or (absf(absf(x) - 12.0) < 3.5 and absf(z) < 15.0) \
+            or (absf(absf(z) - 12.0) < 3.5 and absf(x) < 15.0)
+        if not on_path:
+            _tree(bx + x, bz + z)
 
 
 func _parked(orient: int, line: float, along: float) -> void:

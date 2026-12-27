@@ -136,6 +136,7 @@ func _build(plate: Label3D) -> Node3D:
         else:
             for i in 4:
                 _box(front, Vector3(0.3, 0.2, 0.25), Vector3(-1.2 + i * 0.8, 1.12, 1.1), paint.lightened(0.3))
+        _named(front, title)
         _man(front, Vector3(-0.5, 0.0, 0.6), Color.from_hsv(float((h + 40) % 100) / 100.0, 0.4, 0.8), 5.0)
         _man(front, Vector3(0.95, 0.0, 0.6), Color(0.85, 0.85, 0.82), 2.0)
         var body := StaticBody3D.new()
@@ -148,6 +149,27 @@ func _build(plate: Label3D) -> Node3D:
         front.add_child(body)
     front.set_meta("title", title)
     return front
+
+
+# board par jo naam, wahi saamaan
+func _named(front: Node3D, title: String) -> void:
+    if "BAKERY" in title or "SWEETS" in title:
+        for i in 6:
+            var loaf := _round(front, 0.09, 0.32, Vector3(-1.4 + i * 0.26, 1.11, 1.02), Color(0.72, 0.45, 0.18))
+            loaf.rotation.z = PI / 2.0
+        _round(front, 0.22, 0.18, Vector3(0.6, 1.11, 1.05), Color(0.93, 0.8, 0.75))     # cake
+    elif "BURGER" in title:
+        for i in 4:
+            var x := 0.3 + i * 0.3
+            _round(front, 0.12, 0.06, Vector3(x, 1.16, 1.05), Color(0.8, 0.52, 0.2))
+            _round(front, 0.13, 0.04, Vector3(x, 1.21, 1.05), Color(0.3, 0.14, 0.08))
+            _round(front, 0.12, 0.07, Vector3(x, 1.27, 1.05), Color(0.85, 0.58, 0.25))
+    elif "CHAI" in title or "QAHWA" in title or "LASSI" in title or "CAFE" in title:
+        for i in 6:
+            _round(front, 0.05, 0.12, Vector3(0.2 + i * 0.2, 1.08, 1.0), Color(0.95, 0.95, 0.92))
+    elif "MOBILE" in title:
+        for i in 7:
+            _box(front, Vector3(0.14, 0.02, 0.28), Vector3(-1.3 + i * 0.42, 1.04, 1.1), Color(0.05, 0.06, 0.09))
 
 
 func _is_food(title: String) -> bool:

@@ -16,6 +16,8 @@ const NEAR_HAUNTED := Vector2i(-2, 2)
 
 # har abadi wala block asli gharon ka; sirf kuch park (khuli jagah) rehte hain
 static func wants(city_id: int, spot: Vector2i, kind, key: Vector2i) -> bool:
+	if city_id == 0 and spot == Vector2i(1, -1):
+		return false      # plaza ke paas wala park
 	if city_id == 0 and (NEAR_HOMES.has(spot) or spot == NEAR_HAUNTED):
 		return true
 	var roll := absi(hash(Vector3i(city_id, key.x, key.y))) % 100

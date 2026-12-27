@@ -1,2 +1,3 @@
 .godot/
 *.keystore
+*.bak_*
