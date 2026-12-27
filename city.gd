@@ -724,6 +724,7 @@ func _add_sign(axis: int, outward: float, across: float, mid: float, w: float) -
         aw2.rotation_degrees.z = -12.0 * outward
     var label := Label3D.new()
     label.text = shops[rng.randi() % shops.size()]
+    label.add_to_group("dukan")
     label.font_size = 64
     label.pixel_size = 0.01
     label.outline_size = 10
