@@ -15,6 +15,7 @@ m=0
 for f in assets/models/*.glb.import; do
   [ -f "$f" ] || continue
   sed -i 's|^meshes/create_shadow_meshes=.*|meshes/create_shadow_meshes=false|' "$f"
+  sed -i 's|^meshes/generate_lods=.*|meshes/generate_lods=false|' "$f"
   rm -f ".godot/imported/$(basename "$f" .import)-"*
   m=$((m+1))
 done
