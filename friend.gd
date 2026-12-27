@@ -98,6 +98,7 @@ func refresh_tag() -> void:
         return
     tag.text = title if owned else "%s\nRs %d" % [title, price]
     tag.font_size = 22 if owned else 28
+    tag.pixel_size = 0.0025 if owned else 0.005    # apne saathi ka naam aadha
     tag.position.y = 2.52 if owned else 2.45
     tag.modulate = Color(1.0, 0.9, 0.4)
     tag.visible = not riding

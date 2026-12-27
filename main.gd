@@ -128,6 +128,7 @@ var avatar: Node3D
 
 func _ready() -> void:
     Engine.set_meta("world_offset", Vector3.ZERO)   # restart par purana offset na rahe
+    Engine.set_meta("li_hui", {})
     _make_world()
     _make_player()
     survival = preload("res://survival.gd").new()

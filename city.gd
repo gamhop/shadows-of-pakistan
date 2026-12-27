@@ -449,6 +449,7 @@ func _parked(orient: int, line: float, along: float) -> void:
     var off: float = offs[kind] * (1.0 if rng.randf() < 0.5 else -1.0)
     var pos := Vector3(line + off, 0.03, along) if orient == 0 else Vector3(along, 0.03, line + off)
     var rot := 0.0 if orient == 0 else PI / 2.0
+    var spot_key := "%d:%d:%d" % [city_id, roundi(pos.x), roundi(pos.z)]
     match kind:
         0:
             _make_car(pos, rot)
@@ -460,6 +461,11 @@ func _parked(orient: int, line: float, along: float) -> void:
             var k := "supercar" if rng.randf() < 0.3 else "humvee"
             if not _make_model_vehicle(k, pos, rot):
                 _make_car(pos, rot)
+    # jo khari gaari aap le ja chuke, wo yahan dobara na bane
+    if Engine.get_meta("li_hui", {}).has(spot_key):
+        last_vehicle.queue_free()
+    else:
+        last_vehicle.set_meta("spot", spot_key)
 
 
 # Door ki cheezein draw na hon (FPS bachane ke liye). Lambi sadkein, deewarein,
@@ -893,6 +899,9 @@ func _setup_lods(n: Node) -> void:
     if nm.begins_with("COL_"):
         n.queue_free()
         return
+    # sirf poori detail wala model dikhao (teeno ek doosre par na banen)
+    if n is GeometryInstance3D and (nm.ends_with("LOD1") or nm.ends_with("LOD2")) and n.get_child_count() == 0:
+        (n as GeometryInstance3D).visible = false
     for ch in n.get_children():
         _setup_lods(ch)
 

@@ -99,6 +99,10 @@ func can_enter() -> bool:
 
 
 func take_control() -> void:
+    if has_meta("spot"):
+        var taken: Dictionary = Engine.get_meta("li_hui", {})
+        taken[get_meta("spot")] = true
+        Engine.set_meta("li_hui", taken)
     # shehar mit bhi jaye to aap ki gaari na mite
     var home := get_parent()
     if home and home.has_meta("streamed"):

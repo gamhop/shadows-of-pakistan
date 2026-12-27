@@ -12,6 +12,7 @@ var burning: Array = []       # [gaari, fuse]
 var last_health := 100.0
 var last_car: Node = null
 var last_speed := 0.0
+var crash_wait := 0.0
 var fire_t := 0.0
 var drop_mat: StandardMaterial3D
 var pool_mat: StandardMaterial3D
@@ -134,6 +135,14 @@ func hurt_car(car: Node3D, amount: float) -> void:
         burning.append([car, 5.0 if hp > 0.0 else 1.5])
 
 
+# takkar se gaari sirf kharab hoti aur dhuan deti hai, phatati nahi
+func _crash(car: Node3D, amount: float) -> void:
+    var hp: float = float(car.get_meta("hp_car", CAR_HP))
+    var room := hp - 30.0
+    if room > 0.0:
+        hurt_car(car, minf(amount, room))
+
+
 func _rise(car: Node3D, p: CPUParticles3D, speed: float) -> void:
     var sz = car.get("size")
     var long: float = (sz as Vector3).z if sz != null else 4.2
@@ -197,8 +206,10 @@ func _physics_process(delta: float) -> void:
     var car = drive.get("car") if drive else null
     if car != null and is_instance_valid(car):
         var speed := absf(float(car.get("speed")))
-        if car == last_car and last_speed - speed > 3.5:
-            hurt_car(car, (last_speed - speed) * 2.5)
+        crash_wait = maxf(crash_wait - delta, 0.0)
+        if car == last_car and last_speed - speed > 6.0 and crash_wait <= 0.0:
+            crash_wait = 1.0
+            _crash(car, minf(last_speed - speed, 12.0))
         last_car = car
         last_speed = speed
     else:

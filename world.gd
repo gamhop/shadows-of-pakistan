@@ -49,17 +49,17 @@ func _ready() -> void:
     layer.layer = 8
     add_child(layer)
     place = Label.new()
-    place.add_theme_font_size_override("font_size", 40)
+    place.add_theme_font_size_override("font_size", 32)
     place.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
     place.add_theme_constant_override("outline_size", 8)
-    place.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+    place.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     place.mouse_filter = Control.MOUSE_FILTER_IGNORE
     layer.add_child(place)
-    place.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-    place.offset_left = -1100.0
-    place.offset_right = -40.0
-    place.offset_top = 260.0
-    place.offset_bottom = 340.0
+    place.set_anchors_preset(Control.PRESET_TOP_WIDE)
+    place.offset_left = 0.0
+    place.offset_right = 0.0
+    place.offset_top = 100.0
+    place.offset_bottom = 150.0
     for i in cfgs.size():
         _load_city(i)
     for i in 25:

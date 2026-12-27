@@ -21,6 +21,7 @@ var wanted := 0
 var quiet := 0.0
 var spawn_t := 0.0
 var last_ammo := -1
+var last_mag := -1
 var shots := 0
 var shots_t := 0.0
 var jack_car: Node = null
@@ -142,6 +143,10 @@ func _watch(delta: float, me: Vector3, driving: bool, drive) -> void:
     if combat == null:
         return
     var ammo: int = combat.get("ammo")
+    # bandook badalne par goliyon ka farq "goli chalana" nahi
+    if int(combat.get("w_mag")) != last_mag:
+        last_mag = int(combat.get("w_mag"))
+        last_ammo = ammo
     shots_t -= delta
     if shots_t <= 0.0:
         shots = 0
