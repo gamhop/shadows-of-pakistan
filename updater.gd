@@ -19,7 +19,8 @@ var check_http: HTTPRequest
 var web_http: HTTPRequest
 var web_step := 0
 var web_why := ""
-var fill: ColorRect
+var fill: Control             # progress ki patti (chaurai = fill.size.x)
+var check_btn: Button
 var apk_url := ""
 var apk_size := 0
 var latest := 0
@@ -59,9 +60,10 @@ func _ready() -> void:
         action.add_theme_stylebox_override(st, box)
     action.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
     action.pressed.connect(_on_pressed)
-    fill = ColorRect.new()                       # progress ki patti, button ke andar
-    fill.color = Color(0.2, 0.85, 0.35, 0.35)
+    fill = Control.new()                         # progress ki patti, gol button ke andar
     fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    fill.draw.connect(_draw_fill)
+    fill.resized.connect(fill.queue_redraw)
     action.add_child(fill)
     cancel_btn = Button.new()
     cancel_btn.text = "X"
@@ -77,6 +79,20 @@ func _ready() -> void:
     cancel_btn.offset_top = 0.0
     cancel_btn.offset_bottom = 68.0
 
+    check_btn = Button.new()                     # baayen taraf: sirf naya update dekho
+    check_btn.text = "CHECK"
+    check_btn.focus_mode = Control.FOCUS_NONE
+    check_btn.add_theme_font_size_override("font_size", 24)
+    for st in ["normal", "hover", "pressed", "disabled"]:
+        check_btn.add_theme_stylebox_override(st, action.get_theme_stylebox("pressed" if st == "pressed" else "normal"))
+    check_btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+    check_btn.pressed.connect(_on_check_pressed)
+    action.add_child(check_btn)
+    check_btn.offset_left = -130.0
+    check_btn.offset_right = -10.0
+    check_btn.offset_top = 0.0
+    check_btn.offset_bottom = 68.0
+
     if BuildInfo.BUILD == "dev":
         action.text = "Test build"
         action.disabled = true
@@ -89,6 +105,32 @@ func _ready() -> void:
     web_http.timeout = 30.0
     add_child(web_http)
     web_http.request_completed.connect(_on_web)
+    _check()
+
+
+# hari patti button ki gol shakal ke andar hi bharti hai
+func _draw_fill() -> void:
+    var inset := 3.0                              # safed border ke andar
+    var w := action.size.x - inset * 2.0
+    var h := action.size.y - inset * 2.0
+    var done := minf(fill.size.x - inset, w)
+    if done < 2.0 or h <= 0.0:
+        return
+    var r := minf(34.0 - inset, h / 2.0)
+    # 1 pixel chauri pattiyan: har patti gol kinare ke andar tak
+    for i in int(done):
+        var x := i + 0.5
+        var d := maxf(maxf(r - x, x - (w - r)), 0.0)
+        var cut := r - sqrt(maxf(r * r - d * d, 0.0))
+        fill.draw_rect(Rect2(inset + i, inset + cut, 1.0, h - cut * 2.0), Color(0.2, 0.85, 0.35, 0.45))
+
+
+func _on_check_pressed() -> void:
+    if state != IDLE:
+        return
+    why = ""
+    want = false
+    action.add_theme_font_size_override("font_size", 26)
     _check()
 
 
@@ -365,6 +407,7 @@ func _process(delta: float) -> void:
     if menu == null:
         _attach()
     cancel_btn.visible = state == DOWNLOADING or state == SYSTEM
+    check_btn.disabled = state != IDLE or check_http == null
     if state == DOWNLOADING and down != null:
         var total := apk_size if apk_size > 0 else down.get_body_size()
         if total > 0:
