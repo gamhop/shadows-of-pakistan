@@ -467,10 +467,10 @@ func _process(delta: float) -> void:
             fov_now = cam.fov
 
     _animate()
-    _face_camera()
     _place()
     _set_scope(aiming)
-    if aiming and model:
+    var hero := main_node.get("player") as Node3D
+    if model and (aiming or (hero and not hero.visible)):
         model.visible = false
 
 
@@ -519,15 +519,6 @@ func _animate() -> void:
         want = "walk"
     if want != cur:
         _play(want)
-
-
-# hero hamesha camera wale rukh par rehta hai, haath khali ho tab bhi (daudte waqt nahi)
-func _face_camera() -> void:
-    var player := main_node.get("player") as Node3D
-    if player == null or aim_t > 0.0 or main_node.get("run_on"):
-        return
-    var yaw: float = main_node.get("cam_yaw")
-    player.rotation.y = yaw
 
 
 # crosshair ke neeche duniya ka kaun sa point hai

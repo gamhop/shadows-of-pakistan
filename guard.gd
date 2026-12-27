@@ -25,6 +25,7 @@ var reload_left := 0.0
 
 
 func _ready() -> void:
+    add_to_group("insaan")
     collision_layer = 0
     collision_mask = 1
     shape = CollisionShape3D.new()

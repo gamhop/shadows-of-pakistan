@@ -165,6 +165,7 @@ func _ready() -> void:
     add_child(preload("res://tank_fire.gd").new())
     add_child(preload("res://race.gd").new())
     add_child(preload("res://rocket.gd").new())
+    add_child(preload("res://thos.gd").new())
     add_child(preload("res://police.gd").new())
     add_child(preload("res://melee.gd").new())
     add_child(preload("res://asar.gd").new())

@@ -53,6 +53,7 @@ var axe_man := false        # kuch dushman rifle ki jagah kulhari rakhte hain
 
 
 func _ready() -> void:
+    add_to_group("insaan")
     main_node = get_tree().current_scene
     rng.randomize()
     home = global_position

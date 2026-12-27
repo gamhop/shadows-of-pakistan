@@ -138,11 +138,14 @@ func _process(_delta: float) -> void:
             _off()
             on = true               # gaari se utre to launcher phir haath mein
         return
-    model.visible = not (gun != null and bool(gun.get("scoped")))    # zoom mein launcher chhupa
+    model.visible = (main_node.get("player") as Node3D).visible    # zoom ya camera qareeb ho to chhupa
     if loaded:
         loaded.visible = wait <= 0.0 and left > 0
-    if not main_node.get("run_on"):
-        player.rotation.y = main_node.get("cam_yaw")
+    var fire_combat = main_node.get("combat")
+    if fire_combat and int(fire_combat.get("fire_touch")) != -1 and not main_node.get("run_on"):
+        var to := target - player.global_position    # fire karte waqt nishane ki taraf
+        if Vector2(to.x, to.z).length() > 0.5:
+            player.rotation.y = atan2(-to.x, -to.z)
 
     var shoulder: Vector3 = player.global_transform * Vector3(0.2, 1.42, 0.0)
     var skel: Skeleton3D = gun.get("skel") if gun else null
@@ -153,7 +156,9 @@ func _process(_delta: float) -> void:
     var d := target - shoulder
     var yaw: float = player.global_rotation.y
     var pitch := -0.1
-    if not main_node.get("run_on") and d.length() > 2.0:
+    var ahead := -player.global_transform.basis.z
+    var front := Vector2(ahead.x, ahead.z).dot(Vector2(d.x, d.z).normalized()) > 0.3
+    if front and not main_node.get("run_on") and d.length() > 2.0:
         yaw = atan2(-d.x, -d.z)
         pitch = clampf(atan2(d.y, Vector2(d.x, d.z).length()), -0.7, 0.9)
     var b := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)

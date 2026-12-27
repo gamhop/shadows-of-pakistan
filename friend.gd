@@ -39,6 +39,7 @@ var rng := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
+    add_to_group("insaan")
     main_node = get_tree().current_scene
     rng.randomize()
     collision_layer = 0       # goli aur camera friend se na takrayen
