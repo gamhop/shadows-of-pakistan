@@ -166,7 +166,7 @@ func _enter(v: CharacterBody3D) -> void:
     var arm := _arm()
     if arm:
         arm.add_excluded_object(v.get_rid())
-        arm.spring_length = 7.5
+        arm.spring_length = 12.0 if preload("res://tank_fire.gd").is_tank(v) else 7.5
     if ejected:
         _toast("You pulled the driver out!")
     else:
@@ -237,14 +237,15 @@ func _physics_process(delta: float) -> void:
         player.global_position = car.global_position
         player.rotation.y = car.rotation.y
         player.velocity = Vector3.ZERO
+    var tank: bool = preload("res://tank_fire.gd").is_tank(car)
     var cp := main_node.get("cam_pivot") as Node3D
     if cp:
-        cp.global_position = car.global_position + Vector3(0, 2.2, 0)
+        cp.global_position = car.global_position + Vector3(0, 5.2 if tank else 2.2, 0)
     if int(main_node.get("look_touch")) == -1:
         var yaw: float = main_node.get("cam_yaw")
         main_node.set("cam_yaw", lerp_angle(yaw, car.rotation.y, clampf(1.8 * delta, 0.0, 1.0)))
         var pitch: float = main_node.get("cam_pitch")
-        main_node.set("cam_pitch", lerpf(pitch, -0.16, clampf(1.5 * delta, 0.0, 1.0)))
+        main_node.set("cam_pitch", lerpf(pitch, -0.3 if tank else -0.16, clampf(1.5 * delta, 0.0, 1.0)))
 
 
 # ------------------------------------------------------------ do-angoothe controls (gaari ke andar)

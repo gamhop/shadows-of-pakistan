@@ -936,6 +936,10 @@ func _make_model_vehicle(key: String, pos: Vector3, rot: float) -> bool:
     inst.scale = Vector3.ONE * s
     if info["flip"]:
         inst.rotation.y = PI
+    if key != "supercar":
+        _strip_junk(inst)
+    if key == "aa_tank" or key == "cannon":
+        inst.add_to_group("chalao")
     body.add_child(inst)
     if key == "supercar":
         _setup_lods(inst)
@@ -1013,9 +1017,13 @@ const SPECIAL := {Vector2i(1, 0): "ramp", Vector2i(2, 0): "loop", Vector2i(-1, 0
 func _special_block(what: String, bx: float, bz: float) -> void:
     match what:
         "ramp":
-            _prop("spiral-ramp", Vector3(bx, 0.08, bz), true)
+            # sadak platform ke barabar rahe (warna gaari seedhi se atak jati hai)
+            _show_off(_prop("spiral-ramp", Vector3(bx, -0.21, bz), true), "Beacon Flashes")
         "loop":
-            _prop("track-loop", Vector3(bx, 0.08, bz), true)
+            var loop := _prop("track-loop", Vector3(bx, -0.21, bz), true)
+            _show_off(loop, "Flags Wave")
+            if loop:
+                loop.add_to_group("loop_track")
         "army":
             _make_model_vehicle("aa_tank", Vector3(bx - 10.0, 0.1, bz), 0.0)
             _make_model_vehicle("cannon", Vector3(bx + 10.0, 0.1, bz), 0.0)
@@ -1028,14 +1036,43 @@ func _special_block(what: String, bx: float, bz: float) -> void:
 
 
 # Sajawat / stunt model, chahein to thos (collision) ke saath
-func _prop(file: String, pos: Vector3, solid: bool) -> void:
+func _prop(file: String, pos: Vector3, solid: bool) -> Node3D:
     var path := "res://assets/models/%s.glb" % file
     if not ResourceLoader.exists(path):
-        return
+        return null
     var inst := (load(path) as PackedScene).instantiate() as Node3D
     inst.position = pos
+    _strip_junk(inst)     # add_child se pehle, taaki collision na bane
     add_child(inst)
     _prop_setup(inst, solid)
+    return inst
+
+
+# Model ke andar ke hare collision dabbe aur demo gaari nikaal do
+func _strip_junk(n: Node) -> void:
+    for ch in n.get_children():
+        var nm := str(ch.name)
+        if nm.begins_with("COL_") or nm.begins_with("Puff_") or nm.begins_with("Test_Car"):
+            n.remove_child(ch)
+            ch.free()
+        else:
+            _strip_junk(ch)
+
+
+# CHALAO button ke liye yaad rakho aur ek harkat hamesha chalti rahe
+func _show_off(n: Node3D, idle: String) -> void:
+    if n == null:
+        return
+    n.add_to_group("chalao")
+    var found := n.find_children("*", "AnimationPlayer", true, false)
+    if found.is_empty():
+        return
+    var ap := found[0] as AnimationPlayer
+    if ap.has_animation(idle):
+        ap.get_animation(idle).loop_mode = Animation.LOOP_LINEAR
+        ap.autoplay = idle
+        if ap.is_inside_tree():
+            ap.play(idle)
 
 
 func _prop_setup(n: Node, solid: bool) -> void:

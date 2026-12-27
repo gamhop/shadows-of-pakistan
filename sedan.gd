@@ -106,6 +106,7 @@ static func _dress(n: Node, low: Material, high: Material) -> void:
     if g:
         g.visibility_range_end = NEAR
         g.set_meta("lod", true)
+        g.add_to_group("sedan_near")
     for child in n.get_children():
         _dress(child, low, high)
 
@@ -120,7 +121,16 @@ static func _far_box(body: Node3D, pos: Vector3, size: Vector3, mat: Material) -
     mi.visibility_range_begin = NEAR
     mi.visibility_range_end = 170.0
     mi.set_meta("lod", true)
+    mi.add_to_group("sedan_far")
     body.add_child(mi)
+
+
+static func zoom_range(tree: SceneTree, k: float) -> void:
+    var at := minf(NEAR * k, 168.0)
+    for g in tree.get_nodes_in_group("sedan_near"):
+        (g as GeometryInstance3D).visibility_range_end = at
+    for g in tree.get_nodes_in_group("sedan_far"):
+        (g as GeometryInstance3D).visibility_range_begin = at
 
 
 func _find(n: Node) -> void:

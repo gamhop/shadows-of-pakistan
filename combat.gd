@@ -248,6 +248,12 @@ func _shoot() -> void:
         if fe != null:
             var fp: Vector3 = fe.global_position + Vector3(0, 0.9, 0)
             hit = {"position": fp, "collider": fe, "normal": (from - fp).normalized()}
+    var reach := SHOT_RANGE if hit.is_empty() else from.distance_to(hit["position"])
+    var car_asar := get_tree().get_first_node_in_group("asar")
+    if not ray_enemy and car_asar and car_asar.call("shot_driver", from, dir, reach):
+        hit = {}
+        hit_t = 0.15
+        snd_hit.play()
     var end := to
     var muzzle := player.global_position + Vector3(0, 1.4, 0) + dir * 0.7 + cam.global_transform.basis.x * 0.25
     if not hit.is_empty():

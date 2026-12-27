@@ -49,6 +49,9 @@ var ignore_t := 0.0
 var honk_cd := 0.0
 var yield_t := 0.0      # horn suna: thori der kinare ho jao
 var main_ref: Node = null
+var shove := Vector3.ZERO    # takkar ka dhakka
+var spin := 0.0
+var hit_wait := 0.0
 
 
 func _ready() -> void:
@@ -136,6 +139,9 @@ func start_ai(dir: Vector3, road_c: float, line_list: Array, cruise: float, boun
 
 
 func _physics_process(delta: float) -> void:
+    hit_wait = maxf(hit_wait - delta, 0.0)
+    _slide_shove(delta)
+    _rescue()
     if mode == Mode.AI:
         # bohot door ki gaariyan ruki rehti hain (CPU bachane ke liye)
         far_t -= delta
@@ -152,12 +158,102 @@ func _physics_process(delta: float) -> void:
             _scan_ahead()
         return
     if mode == Mode.PARKED:
+        if shove == Vector3.ZERO:
+            set_physics_process(false)
         return
     _drive(delta)
-    if mode == Mode.COAST and absf(speed) < 0.15:
+    if mode == Mode.COAST and absf(speed) < 0.15 and is_on_floor():   # hawa mein khari na ho
         speed = 0.0
         mode = Mode.PARKED
         set_physics_process(false)
+
+
+# zameen ke neeche ya aasman mein nikal gayi ho to wapas sadak par
+func _rescue() -> void:
+    var y := global_position.y
+    if y > -1.0 and y < 30.0:
+        return
+    global_position.y = 0.4
+    velocity = Vector3.ZERO
+    speed = 0.0
+    shove = Vector3.ZERO
+
+
+# ------------------------------------------------------------ takkar
+func weight() -> float:
+    return maxf(size.x * size.z, 0.5)
+
+
+# kisi ne takkar maari: us taraf sarak jao aur thora ghoom jao
+func bump(push: Vector3, turn: float) -> void:
+    push.y = 0.0
+    shove = (shove + push).limit_length(14.0)
+    spin = clampf(spin + turn, -3.0, 3.0)
+    set_physics_process(true)
+    if size.x < 1.0 and mode != Mode.PLAYER and push.length() > 4.0:
+        _fall_over()
+
+
+func _slide_shove(delta: float) -> void:
+    if shove == Vector3.ZERO:
+        return
+    move_and_collide(shove * delta)
+    rotation.y += spin * delta
+    shove = shove.move_toward(Vector3.ZERO, 14.0 * delta)
+    spin = move_toward(spin, 0.0, 4.0 * delta)
+
+
+# bike gir jati hai, phir thori der mein khari
+func _fall_over() -> void:
+    if has_meta("fallen"):
+        return
+    set_meta("fallen", true)
+    var parts: Array = get_children().filter(func(c): return c is Node3D and not c is CollisionShape3D and not c is CPUParticles3D)
+    var tw := create_tween().set_parallel(true)
+    for p in parts:
+        tw.tween_property(p, "rotation:z", 1.35, 0.3)
+    tw.chain().tween_interval(2.5)
+    var first := true
+    for p in parts:
+        if first:
+            tw.chain().tween_property(p, "rotation:z", 0.0, 0.5)
+            first = false
+        else:
+            tw.tween_property(p, "rotation:z", 0.0, 0.5)
+    tw.chain().tween_callback(remove_meta.bind("fallen"))
+
+
+func _hit_vehicle(other: Node3D, at: Vector3, fwd: Vector3) -> void:
+    var power := absf(speed)
+    if power < 2.5 or hit_wait > 0.0:
+        return
+    hit_wait = 0.5
+    var mine := weight()
+    var theirs: float = other.call("weight")
+    var k := clampf(mine / (mine + theirs) * 1.8, 0.2, 1.3)
+    var dir := fwd * signf(speed)
+    var side := dir.cross(other.global_position - global_position).y
+    other.call("bump", dir * power * k, clampf(side * 0.5, -1.0, 1.0) * power * 0.15)
+    speed *= clampf(1.0 - k * 0.6, 0.2, 0.85)
+    var asar := get_tree().get_first_node_in_group("asar")
+    if asar:
+        asar.call("_crash", self, power * theirs / (mine + theirs) * 2.0)
+        asar.call("_crash", other, power * k * 1.5)
+        if power > 6.0:
+            asar.call("debris", at)
+    # bike se tez takkar: sawar gir jata hai
+    if size.x < 1.0 and mode == Mode.PLAYER and power > 12.0:
+        _throw_off.call_deferred()
+
+
+func _throw_off() -> void:
+    var m := get_tree().current_scene
+    var drive = m.get("drive")
+    if drive == null or drive.get("car") != self:
+        return
+    drive.call("_exit")
+    m.set("health", maxf(float(m.get("health")) - 10.0, 5.0))
+    _fall_over()
 
 
 # AI gaariyan har frame par chalti hain (60Hz physics par chalane se jhatke lagte the)
@@ -194,6 +290,7 @@ func _drive(delta: float) -> void:
         velocity.y = 0.0
     else:
         velocity.y -= 20.0 * delta
+    _step_up(delta)
     move_and_slide()
 
     for i in get_slide_collision_count():
@@ -201,11 +298,24 @@ func _drive(delta: float) -> void:
         var col = c.get_collider()
         if col == null:
             continue
-        if col.has_method("take_damage") and absf(speed) > 4.0:
+        if col.has_method("bump"):
+            _hit_vehicle(col, c.get_position(), fwd)
+        elif col.has_method("take_damage") and absf(speed) > 4.0:
             col.call("take_damage", 40.0 + absf(speed) * 5.0, c.get_position(), fwd, false)
             speed *= 0.75
         elif c.get_normal().dot(fwd * signf(speed)) < -0.6 and absf(speed) > 2.0:
             speed *= 0.35
+
+
+# chhoti si seedhi (footpath ka kinara) ho to upar charh jao; dhalwan par kuchh nahi karta
+func _step_up(delta: float) -> void:
+    if not is_on_floor() or absf(speed) < 0.5:
+        return
+    var step := Vector3(velocity.x, 0.0, velocity.z) * delta
+    var hit := KinematicCollision3D.new()
+    if test_move(global_transform, step, hit) and absf(hit.get_normal().y) < 0.3:
+        if not test_move(global_transform.translated(Vector3.UP * 0.16), step):
+            global_position.y += 0.16
 
 
 # ------------------------------------------------------------ traffic driver

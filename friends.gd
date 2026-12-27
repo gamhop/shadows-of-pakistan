@@ -181,6 +181,7 @@ func _build_rooms() -> void:
         inst.position = at
         holder.add_child(inst)
         _solid_meshes(inst)
+        inst.add_to_group("chalao")
 
 
 func _spawn() -> void:

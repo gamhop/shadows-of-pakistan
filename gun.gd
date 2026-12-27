@@ -26,6 +26,7 @@ const MELEE_RANGE := 2.2
 const MELEE_TIME := 0.55
 const MELEE_HIT_AT := 0.2                    # animation shuru hone ke kitni der baad chot lage
 
+var zoom_k := 1.0
 var main_node: Node
 var model: Node3D
 var skel: Skeleton3D
@@ -461,10 +462,15 @@ func _process(delta: float) -> void:
     var cam := main_node.get("cam") as Camera3D
     if cam:
         if aiming:
-            fov_now = lerpf(fov_now, lerpf(45.0, 10.0, ruler.value), clampf(12.0 * delta, 0.0, 1.0))
+            fov_now = lerpf(fov_now, lerpf(45.0, 5.0, ruler.value), clampf(12.0 * delta, 0.0, 1.0))
             cam.fov = fov_now
         else:
             fov_now = cam.fov
+        # zoom mein door ki gaari dabba nahin, poori gaari dikhe
+        var k := 60.0 / maxf(cam.fov, 1.0) if aiming else 1.0
+        if absf(k - zoom_k) > 0.25:
+            zoom_k = k
+            preload("res://sedan.gd").zoom_range(get_tree(), k)
 
     _animate()
     _place()

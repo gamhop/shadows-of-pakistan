@@ -82,6 +82,7 @@ func blood(at: Vector3, dir: Vector3, floor_y: float, killed: bool) -> void:
     mi.scale = Vector3(0.2, 1.0, 0.2)
     mi.create_tween().tween_property(mi, "scale", Vector3.ONE, 1.2 if killed else 0.3)
     pools.append(mi)
+    get_tree().create_timer(3.0).timeout.connect(mi.queue_free)    # nishan jaldi saaf
     while pools.size() > MAX_POOLS:
         var old = pools.pop_front()
         if is_instance_valid(old):
@@ -99,28 +100,63 @@ func _car_of(n: Node) -> Node3D:
     return null
 
 
+# takkar par tootay hue tukre
+func debris(at: Vector3) -> void:
+    if holder == null or not holder.is_inside_tree():
+        return
+    var p := _puffs(18, 0.9, 0.12, Color(0.12, 0.12, 0.13))
+    p.one_shot = true
+    p.explosiveness = 1.0
+    p.direction = Vector3.UP
+    p.spread = 70.0
+    p.initial_velocity_min = 2.0
+    p.initial_velocity_max = 6.0
+    p.gravity = Vector3(0, -14.0, 0)
+    holder.add_child(p)
+    p.global_position = at + Vector3(0, 0.4, 0)
+    p.emitting = true
+    get_tree().create_timer(1.5).timeout.connect(p.queue_free)
+
+
+# nishan driver par ho to goli us ko lage (gaari ka ghaib dabba aage aa jata tha)
+func shot_driver(from: Vector3, dir: Vector3, reach: float) -> bool:
+    for n in get_tree().get_nodes_in_group("vehicles"):
+        var d = n.get("driver")
+        if d == null or not is_instance_valid(d):
+            continue
+        for part in [[0.55, 0.24], [0.1, 0.3]]:      # sar, dhar
+            var at: Vector3 = (d as Node3D).global_position + Vector3(0, part[0], 0)
+            var t := (at - from).dot(dir)
+            if t < 0.0 or t > reach + 3.5 or (from + dir * t).distance_to(at) > part[1]:
+                continue
+            var car := n as Node3D
+            blood(at, dir, car.global_position.y, true)
+            car.call("eject_driver")
+            car.set("mode", 3)              # COAST: gaari khud ruk jayegi
+            car.set_process(false)
+            car.set_physics_process(true)
+            if is_instance_valid(d):
+                get_tree().create_timer(3.0).timeout.connect(d.queue_free)
+            var police := get_tree().get_first_node_in_group("police")
+            if police:
+                police.call("crime", 2)
+            return true
+    return false
+
+
 # goli kisi cheez par lagi: gaari ho to true
 func bullet(col: Object, at: Vector3, damage: float) -> bool:
     var car := _car_of(col as Node)
     if car == null:
         return false
-    if car.get_child_count() < 60:
-        var dot := SphereMesh.new()
-        dot.radius = 0.045
-        dot.height = 0.09
-        dot.radial_segments = 6
-        dot.rings = 3
-        dot.material = _flat(Color(0.02, 0.02, 0.02))
-        var mi := MeshInstance3D.new()
-        mi.mesh = dot
-        car.add_child(mi)
-        mi.global_position = at
     hurt_car(car, damage * 0.35)
     return true
 
 
 func hurt_car(car: Node3D, amount: float) -> void:
     if car == null or not is_instance_valid(car) or car.has_meta("wreck"):
+        return
+    if preload("res://tank_fire.gd").is_tank(car):     # tank bakhtar band hai
         return
     var hp: float = float(car.get_meta("hp_car", CAR_HP)) - amount
     car.set_meta("hp_car", hp)
@@ -185,7 +221,7 @@ func _explode_car(car: Node3D) -> void:
         var fire = car.get_meta("fire", null)
         if fire and is_instance_valid(fire):
             fire.queue_free()
-        get_tree().create_timer(40.0).timeout.connect(car.queue_free)
+    get_tree().create_timer(3.0).timeout.connect(car.queue_free)    # malba saaf
     var rocket := get_tree().get_first_node_in_group("rocket")
     if rocket:
         rocket.call("_explode", at)   # dhamaka, awaz aur aas paas nuqsan
