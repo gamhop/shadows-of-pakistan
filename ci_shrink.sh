@@ -11,7 +11,6 @@ for t in curl python3; do command -v $t >/dev/null || { echo "::error::$t nahi m
 python3 -c "import numpy" || { echo "::error::numpy nahi mila"; exit 1; }
 sh ci_trees.sh
 python3 ci_halka.py || echo "::warning::models halke nahi hue"
-python3 ci_share.py || echo "::warning::textures share nahi hui"
 godot --headless --import || true
 n=0
 for f in assets/models/*.png.import assets/models/*.jpg.import; do
