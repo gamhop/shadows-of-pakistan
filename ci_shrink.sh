@@ -32,3 +32,4 @@ done
 echo "$n (models bina shadow mesh: $m)" > /tmp/shrunk.txt
 echo "Model textures 512 par: $n, models: $m"
 godot --headless --import || true
+timeout 600 godot --headless --script check_models.gd
