@@ -12,6 +12,7 @@ var guards := 0                   # kitne bodyguard hire kiye
 var garage: Array = []            # khareedi hui gaariyon ki keys
 var weapons_owned: Array = [0]    # khareedey hue hathiyar (index)
 var weapon := 0                   # abhi kaun sa hathiyar hai
+var arms: Array = []              # khareedi/uthai hui cheezein: "axe0".."axe3", "rocket"
 var pop_text := ""
 var pop_t := 0.0
 
@@ -61,6 +62,16 @@ func spend(n: int) -> bool:
     return true
 
 
+func has_arm(key: String) -> bool:
+    return arms.has(key)
+
+
+func add_arm(key: String) -> void:
+    if not arms.has(key):
+        arms.append(key)
+        save_game()
+
+
 func complete_level() -> void:
     level += 1
     save_game()
@@ -74,6 +85,7 @@ func save_game() -> void:
         "garage": garage,
         "weapons": weapons_owned,
         "weapon": weapon,
+        "arms": arms,
     }
     # pehle alag file mein, phir badlo: game beech mein band ho to save kharab na ho
     var f := FileAccess.open(SAVE_PATH + ".tmp", FileAccess.WRITE)
@@ -107,6 +119,9 @@ func load_game() -> void:
     if not weapons_owned.has(0):
         weapons_owned.append(0)
     weapon = int(d.get("weapon", 0))
+    arms = []
+    for a in d.get("arms", []):
+        arms.append(str(a))
     if not weapons_owned.has(weapon):
         weapon = 0
 

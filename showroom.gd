@@ -28,6 +28,8 @@ const VEHICLES := [
     {"key": "humvee", "name": "Humvee", "price": 15000},
     {"key": "supercar", "name": "Supercar (vinish.dev, CC BY 4.0)", "price": 50000},
 ]
+const AxeKit := preload("res://axe_kit.gd")
+const ROCKET_PRICE := 40000
 const GUARD_PRICES := [4000, 6000, 9000]
 const WEAPONS := [
     {"name": "Rifle (starter)", "damage": 20.0, "rate": 0.12, "mag": 30, "price": 0},
@@ -136,6 +138,29 @@ func _show_helmets(c: Vector3) -> void:
     holder.add_child(credit)
 
 
+# peeche wali deewar par saare hathiyar
+func _show_arms(c: Vector3) -> void:
+    var xs := [-7.4, -5.9, 5.9, 7.4]
+    for k in AxeKit.KINDS.size():
+        var axe := AxeKit.make(k, 60.0)
+        if axe == null:
+            continue
+        var s: float = AxeKit.KINDS[k]["scale"]
+        var grip: Vector3 = AxeKit.KINDS[k]["grip"]
+        var b := Basis(Vector3.UP, Vector3.BACK, Vector3.RIGHT)     # dasta seedha khara
+        axe.transform = Transform3D(b.scaled(Vector3.ONE * s), c + Vector3(float(xs[k]), 1.9 + grip.x * s, -3.2))
+        holder.add_child(axe)
+    for item in [["rifle", -3.4, 1.0], ["rocket_launcher", 3.4, 1.0]]:
+        var path := "res://assets/models/%s.glb" % str(item[0])
+        if not ResourceLoader.exists(path):
+            continue
+        var n := (load(path) as PackedScene).instantiate() as Node3D
+        n.position = c + Vector3(float(item[1]), 1.9, -3.1)
+        n.rotation.y = PI / 2.0
+        n.scale = Vector3.ONE * float(item[2])
+        holder.add_child(n)
+
+
 func _display(file: String, pos: Vector3, size: float) -> void:
     var path := "res://assets/models/%s.glb" % file
     if not ResourceLoader.exists(path):
@@ -158,6 +183,7 @@ func _build_showroom() -> void:
     _box(c + Vector3(0, 0.5, -1.8), Vector3(7, 1.0, 1.0), Color(0.35, 0.22, 0.12))
 
     _show_helmets(c)
+    _show_arms(c)
 
     var sign_label := Label3D.new()
     sign_label.text = "SHOWROOM"
@@ -329,6 +355,7 @@ func _buy_weapon(i: int) -> void:
     var owned: Array = eco.get("weapons_owned")
     var w: Dictionary = WEAPONS[i]
     if owned.has(i):
+        _hands_to_rifle()
         eco.set("weapon", i)
         eco.call("save_game")
         apply_weapon()
@@ -339,11 +366,61 @@ func _buy_weapon(i: int) -> void:
         status_label.text = "Not enough money"
         return
     owned.append(i)
+    _hands_to_rifle()
     eco.set("weapon", i)
     eco.call("save_game")
     apply_weapon()
     status_label.text = "%s bought and equipped" % str(w["name"])
     _refresh()
+
+
+# kulhari/rocket haath se hata kar bandook nikalo
+func _hands_to_rifle() -> void:
+    var axe := get_tree().get_first_node_in_group("axe")
+    if axe:
+        axe.call("off")
+    var rocket := get_tree().get_first_node_in_group("rocket")
+    if rocket and rocket.get("on"):
+        rocket.call("toggle")
+    var gun := get_tree().get_first_node_in_group("gun")
+    if gun and gun.get("holstered"):
+        gun.call("_on_holster")
+
+
+# kulhari, hathora aur rocket launcher: khareedo ya haath mein lo
+func _buy_arm(key: String, price: int, title: String) -> void:
+    var eco := _eco()
+    var bought := false
+    if price > 0 and not bool(eco.call("has_arm", key)):
+        if not bool(eco.call("spend", price)):
+            status_label.text = "Not enough money"
+            return
+        eco.call("add_arm", key)
+        bought = true
+    if key == "rocket":
+        var rocket := get_tree().get_first_node_in_group("rocket")
+        if rocket and not rocket.get("on"):
+            var axe := get_tree().get_first_node_in_group("axe")
+            if axe:
+                axe.call("off")
+            rocket.call("toggle")
+    else:
+        var axe := get_tree().get_first_node_in_group("axe")
+        if axe:
+            axe.call("equip", int(key.trim_prefix("axe")))
+    status_label.text = "%s %s" % [title, "bought and equipped" if bought else "equipped"]
+    _refresh()
+
+
+func _arm_row(key: String, title: String, price: int, in_hand: bool, money: int) -> void:
+    var eco := _eco()
+    var cb := _buy_arm.bind(key, price, title)
+    if in_hand:
+        _row(title + "   [EQUIPPED]", false, cb)
+    elif price == 0 or bool(eco.call("has_arm", key)):
+        _row(title + "   [EQUIP]", true, cb)
+    else:
+        _row(title + "   Rs " + str(eco.call("fmt", price)), money >= price, cb)
 
 
 # ------------------------------------------------------------ UI
@@ -498,16 +575,25 @@ func _refresh() -> void:
             title_label.text = "SHOWROOM - WEAPONS"
             var owned: Array = eco.get("weapons_owned")
             var cur: int = int(eco.get("weapon"))
+            var axe := get_tree().get_first_node_in_group("axe")
+            var rocket := get_tree().get_first_node_in_group("rocket")
+            var axe_on: bool = axe != null and bool(axe.get("on"))
+            var rocket_on: bool = rocket != null and bool(rocket.get("on"))
             for i in WEAPONS.size():
                 var w: Dictionary = WEAPONS[i]
                 var label := "%s   dmg %d  rate %d/s  mag %d" % [str(w["name"]), int(w["damage"]), int(round(1.0 / float(w["rate"]))), int(w["mag"])]
-                if i == cur:
+                if i == cur and not axe_on and not rocket_on:
                     _row(label + "   [EQUIPPED]", false, _buy_weapon.bind(i))
                 elif owned.has(i):
                     _row(label + "   [EQUIP]", true, _buy_weapon.bind(i))
                 else:
                     var price: int = int(w["price"])
                     _row(label + "   Rs " + str(eco.call("fmt", price)), money >= price, _buy_weapon.bind(i))
+            for k in AxeKit.KINDS.size():
+                var spec: Dictionary = AxeKit.KINDS[k]
+                var title := "%s   dmg %d" % [str(spec["name"]), int(spec["damage"])]
+                _arm_row("axe%d" % k, title, int(spec["price"]), axe_on and int(axe.get("kind")) == k, money)
+            _arm_row("rocket", "Rocket Launcher", ROCKET_PRICE, rocket_on, money)
 
 
 func _process(_delta: float) -> void:

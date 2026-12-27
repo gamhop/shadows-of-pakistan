@@ -4,6 +4,10 @@ extends Node
 # Paidal ya gaari se upar se guzrein to paise jeb mein.
 
 const Roads := preload("res://roads.gd")
+const AxeKit := preload("res://axe_kit.gd")
+const Showroom := preload("res://showroom.gd")
+const CASH := [0, "money_bag", 2.2, 0, "Money"]
+const GOLD := [0, "gold_bar", 3.0, 0, "Gold"]
 const COUNT := 8
 const WATERS := 5                # sadak par pani ki bottlein
 const WATER := [0, "water", 1.8, 0, "Water bottle"]
@@ -29,6 +33,7 @@ var scenes: Dictionary = {}
 
 
 func _ready() -> void:
+    add_to_group("paisa")
     main_node = get_parent()
     rng.randomize()
     holder = Node3D.new()
@@ -167,7 +172,10 @@ func _process(delta: float) -> void:
         var at := n.global_position
         var d := Vector2(at.x - me.x, at.z - me.z).length()
         if d < reach:
-            _take(int(n.get_meta("amount")), str(n.get_meta("title")))
+            if n.has_meta("arm"):
+                _take_arm(str(n.get_meta("arm")), str(n.get_meta("title")))
+            else:
+                _take(int(n.get_meta("amount")), str(n.get_meta("title")))
         if d < reach or d > 180.0:
             items.remove_at(i)
             n.queue_free()
@@ -180,6 +188,8 @@ func _process(delta: float) -> void:
 
 
 func _take(amount: int, title: String) -> void:
+    if amount < 0:     # gira hua hathiyar (amount -1); naam meta mein
+        return
     if amount == 0:    # pani: sehat +10, aur khali botal bakery mein wapas ho sakti hai
         main_node.set("health", minf(float(main_node.get("health")) + 10.0, 100.0))
         var bakery = main_node.get("bakery")
@@ -195,3 +205,127 @@ func _take(amount: int, title: String) -> void:
     var survival = main_node.get("survival")
     if survival:
         survival.call("_show_toast", "%s  +Rs %d" % [title, amount])
+
+
+# ------------------------------------------------------------ marne walon ka saaman
+# police/dushman/daku/aam aadmi mare to us ka paisa, sona aur hathiyar sadak par
+
+func drop_enemy(e: Node) -> void:
+    var at: Vector3 = (e as Node3D).global_position
+    var daku: bool = e.get_script().resource_path == "res://daku.gd"
+    var police: bool = str(e.get("uniform")) == "police"
+    if daku:
+        var boss: bool = int(e.get("look")) == 0
+        _drop_cash(at, GOLD, 25000 if boss else 5000)
+        _drop_arm(at, "rifle:%d" % (3 if boss else 2))
+        return
+    if rng.randf() < 0.1:
+        _drop_cash(at, GOLD, 15000)
+    else:
+        _drop_cash(at, CASH, rng.randi_range(5, 20) * 100 if police else rng.randi_range(3, 15) * 100)
+    if e.get("axe_man"):
+        var rig = e.get("rig")
+        if rig:
+            _drop_arm(at, "axe:%d" % int(rig.get("axe_kind")))
+    else:
+        _drop_arm(at, "rifle:1")
+
+
+func drop_ped(p: Node) -> void:
+    var at: Vector3 = (p as Node3D).global_position
+    var roll := rng.randf()
+    if roll < 0.05:
+        _drop_cash(at, GOLD, 5000)
+    elif roll < 0.75:
+        _drop_cash(at, CASH, rng.randi_range(1, 9) * 100)
+    var gear := str(p.get("gear"))
+    if gear == "lathi":
+        _drop_cash(at + Vector3(0.0, 0.0, 0.7), CASH, 100)
+    elif gear != "":
+        _drop_arm(at, gear)
+
+
+func _put(n: Node3D, at: Vector3, amount: int, title: String) -> void:
+    n.set_meta("amount", amount)
+    n.set_meta("title", title)
+    holder.add_child(n)
+    n.global_position = Vector3(at.x, at.y + 0.3, at.z)
+    items.append(n)
+
+
+func _drop_cash(at: Vector3, kind: Array, amount: int) -> void:
+    if holder == null or not holder.is_inside_tree():
+        return
+    var entry := kind.duplicate()
+    entry[0] = amount
+    var n := _item(entry)
+    if n:
+        _put(n, at + Vector3(-0.6, 0.0, 0.0), amount, str(entry[4]))
+
+
+func _arm_name(arm: String) -> String:
+    var i := int(arm.get_slice(":", 1))
+    if arm.begins_with("axe:"):
+        return str(AxeKit.KINDS[i]["name"])
+    return str(Showroom.WEAPONS[i]["name"])
+
+
+func _drop_arm(at: Vector3, arm: String) -> void:
+    if holder == null or not holder.is_inside_tree():
+        return
+    var model: Node3D = null
+    if arm.begins_with("axe:"):
+        model = AxeKit.make(int(arm.get_slice(":", 1)), 90.0)
+    elif ResourceLoader.exists("res://assets/models/rifle.glb"):
+        model = (load("res://assets/models/rifle.glb") as PackedScene).instantiate() as Node3D
+        model.scale = Vector3.ONE * 0.85
+    if model == null:
+        return
+    var n := Node3D.new()
+    n.add_child(model)
+    var ring := MeshInstance3D.new()
+    ring.mesh = _disc()
+    ring.position.y = -0.2
+    n.add_child(ring)
+    var tag := Label3D.new()
+    tag.text = _arm_name(arm)
+    tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+    tag.font_size = 40
+    tag.pixel_size = 0.005
+    tag.outline_size = 12
+    tag.modulate = Color(0.6, 0.9, 1.0)
+    tag.position.y = 0.9
+    tag.visibility_range_end = 30.0
+    n.add_child(tag)
+    n.set_meta("arm", arm)
+    _put(n, at + Vector3(0.6, 0.0, 0.0), -1, _arm_name(arm))
+
+
+# naya hathiyar account mein; pehle se ho to us ke badle paisa (daam ka 10va hissa)
+func _take_arm(arm: String, title: String) -> void:
+    var eco = main_node.get("economy")
+    if eco == null:
+        return
+    var i := int(arm.get_slice(":", 1))
+    var price := 0
+    var have := false
+    if arm.begins_with("axe:"):
+        price = int(AxeKit.KINDS[i]["price"])
+        have = price == 0 or bool(eco.call("has_arm", "axe%d" % i))
+    else:
+        price = int(Showroom.WEAPONS[i]["price"])
+        have = (eco.get("weapons_owned") as Array).has(i)
+    var msg := "%s added to your weapons" % title
+    if have:
+        var cash := maxi(int(price / 10.0), 200)
+        eco.call("add_money", cash)
+        msg = "%s sold  +Rs %d" % [title, cash]
+    else:
+        if arm.begins_with("axe:"):
+            eco.call("add_arm", "axe%d" % i)
+        else:
+            (eco.get("weapons_owned") as Array).append(i)
+            eco.call("save_game")
+    var survival = main_node.get("survival")
+    if survival:
+        survival.call("_show_toast", msg)

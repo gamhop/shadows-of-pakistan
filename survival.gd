@@ -151,6 +151,7 @@ func _restart() -> void:
     if eco:
         eco.set("weapons_owned", [0])
         eco.set("weapon", 0)
+        eco.set("arms", [])
         eco.call("save_game")
     if FileAccess.file_exists("user://friends.json"):
         DirAccess.remove_absolute("user://friends.json")

@@ -302,6 +302,9 @@ func _draw_combat() -> void:
         var t := "RELOADING" if reloading else "%d / %d" % [int(combat.get("ammo")), int(combat.get("w_mag"))]
         if has_rocket:
             t = "ROCKET %d" % int(rocket.get("left"))
+        var axe := get_tree().get_first_node_in_group("axe")
+        if axe and axe.get("on"):
+            t = "SWING"
         _word(ui, fb + Vector2(0, 36), t, 26, Color(1.0, 0.9, 0.4))
     var flash := float(combat.get("flash_t"))
     if flash > 0.0:
@@ -430,6 +433,10 @@ func _weapon(h: Control, box: Rect2) -> void:
     if rocket and rocket.get("on"):
         pic = shelf.get("rocket_pic") if shelf else null
         text = str(int(rocket.get("left")))
+    elif get_tree().get_first_node_in_group("axe") and get_tree().get_first_node_in_group("axe").get("on"):
+        var k := int(get_tree().get_first_node_in_group("axe").get("kind"))
+        pic = shelf.get("axe_pics")[k] if shelf else null
+        text = "MELEE"
     elif gun and gun.get("holstered"):
         _word(h, o + Vector2(90, 40), "EMPTY", 32)
     else:

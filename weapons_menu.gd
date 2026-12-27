@@ -5,6 +5,8 @@ extends CanvasLayer
 # WEAPONS mein daalein to yahan khud aa jayega.
 
 const Showroom := preload("res://showroom.gd")
+const AxeKit := preload("res://axe_kit.gd")
+const AxeHand := preload("res://axe.gd")
 const BTN_SIZE := 140.0
 const SLOT := 140.0          # ek bandook ki jagah (upar se neeche)
 const WIDE := 180.0
@@ -18,6 +20,8 @@ var strip: Control
 var tag: Label
 var rifle_pic: Texture2D
 var rocket_pic: Texture2D
+var axe_pics: Array = []
+var axe: Node3D
 var sel := 0                 # ruler par chuni hui jagah
 var scroll := 0.0
 var open_t := 0.0            # 0..1 khulne ki animation
@@ -37,6 +41,10 @@ func _ready() -> void:
 
     rifle_pic = _make_pic("res://assets/models/rifle.glb")
     rocket_pic = _make_pic("res://assets/models/rocket_launcher.glb")
+    for k in AxeKit.KINDS:
+        axe_pics.append(_make_pic(str(k["path"]), true))
+    axe = AxeHand.new()
+    main_node.add_child.call_deferred(axe)
 
     tag = Label.new()
     tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -75,7 +83,7 @@ func _ready() -> void:
 
 
 # 3D model ko side se "photo" le kar button ki tasveer banao
-func _make_pic(path: String) -> Texture2D:
+func _make_pic(path: String, from_top: bool = false) -> Texture2D:
     if not ResourceLoader.exists(path):
         return null
     var view := SubViewport.new()
@@ -100,9 +108,13 @@ func _make_pic(path: String) -> Texture2D:
     var side := Vector3.RIGHT if box.size.z >= box.size.x else Vector3.BACK
     cam.look_at_from_position(mid + side * reach, mid)
     cam.near = 0.001
+    if from_top:     # kulhari chapti hai: ooper se photo
+        side = Vector3.UP
+        cam.size = maxf(box.size.z, box.size.x / 2.0) * 1.1
+        cam.look_at_from_position(mid + side * reach, mid, Vector3.FORWARD)
     var sun := DirectionalLight3D.new()
     view.add_child(sun)
-    sun.look_at_from_position(mid + (side + Vector3.UP) * reach, mid)
+    sun.look_at_from_position(mid + (side + Vector3(0.4, 1.0, 0.4)) * reach, mid)
     var env := Environment.new()
     env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
     env.ambient_light_color = Color(0.7, 0.7, 0.7)
@@ -120,14 +132,20 @@ func _rocket_on() -> bool:
     return r != null and bool(r.get("on"))
 
 
+func _axe_on() -> bool:
+    return axe != null and bool(axe.get("on"))
+
+
 func _empty_hand() -> bool:
     var gun := get_tree().get_first_node_in_group("gun")
-    return not _rocket_on() and gun != null and bool(gun.get("holstered"))
+    return not _rocket_on() and not _axe_on() and gun != null and bool(gun.get("holstered"))
 
 
 func _current() -> String:
     if _rocket_on():
         return "Rocket Launcher"
+    if _axe_on():
+        return str(AxeKit.KINDS[int(axe.get("kind"))]["name"])
     if _empty_hand():
         return "No gun"
     var eco = main_node.get("economy")
@@ -146,9 +164,14 @@ func _items() -> Array:
     for i in Showroom.WEAPONS.size():
         var w: Dictionary = Showroom.WEAPONS[i]
         list.append({"i": i, "name": str(w["name"]), "price": int(w["price"]), "own": owned.has(i), "on": str(w["name"]) == now, "pic": rifle_pic})
+    for k in AxeKit.KINDS.size():
+        var label := str(AxeKit.KINDS[k]["name"])
+        var cost := int(AxeKit.KINDS[k]["price"])
+        var mine: bool = cost == 0 or (eco != null and bool(eco.call("has_arm", "axe%d" % k)))
+        list.append({"i": -10 - k, "name": label, "price": cost, "own": mine, "on": label == now, "pic": axe_pics[k]})
     var r := _rocket()
     if r and r.call("ready_ok"):
-        list.append({"i": -1, "name": "Rocket Launcher", "price": 0, "own": true, "on": _rocket_on(), "pic": rocket_pic})
+        list.append({"i": -1, "name": "Rocket Launcher", "price": Showroom.ROCKET_PRICE, "own": eco != null and bool(eco.call("has_arm", "rocket")), "on": _rocket_on(), "pic": rocket_pic})
     return list
 
 
@@ -256,6 +279,11 @@ func _auto() -> void:
 
 
 func _equip(i: int) -> void:
+    if i <= -10:
+        axe.call("equip", -10 - i)
+        return
+    if axe:
+        axe.call("off")
     if i == -2:
         if _rocket_on():
             _rocket().call("toggle")

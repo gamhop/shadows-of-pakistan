@@ -17,6 +17,7 @@ const SHOOT_CD := 1.2
 const SHOT_DAMAGE := 4.0
 const MAG := 8
 const SoldierRig := preload("res://soldier_rig.gd")
+const AxeKit := preload("res://axe_kit.gd")
 
 var health := MAX_HEALTH
 var dead := false
@@ -48,6 +49,7 @@ var reload_left := 0.0
 var uniform := "dushman"    # "police" bhi
 var hunter := false         # police: hamesha aap ke peeche
 var holds_fire := false     # police 1 star par goli nahi chalati
+var axe_man := false        # kuch dushman rifle ki jagah kulhari rakhte hain
 
 
 func _ready() -> void:
@@ -68,6 +70,9 @@ func _ready() -> void:
     if r.call("setup", uniform):
         rig = r
         add_child(rig)
+        if get_script().resource_path == "res://enemy.gd" and uniform == "dushman" and rng.randf() < 0.3:
+            axe_man = bool(rig.call("use_axe", rng.randi() % AxeKit.KINDS.size()))
+            holds_fire = axe_man
     else:
         r.free()
         _build_primitives()
@@ -157,7 +162,7 @@ func _has_line_of_sight() -> bool:
 
 func _hit_player() -> void:
     var h: float = main_node.get("health")
-    main_node.set("health", h - ATTACK_DAMAGE)
+    main_node.set("health", h - (14.0 if axe_man else ATTACK_DAMAGE))
     var combat := get_tree().get_first_node_in_group("combat")
     if combat:
         combat.call("flash")
@@ -228,6 +233,7 @@ func _snd(kind: String, vol: float) -> void:
 
 func _die() -> void:
     dead = true
+    get_tree().call_group("paisa", "drop_enemy", self)
     _snd("e_die", 0.0)
     died.emit()
     col_shape.set_deferred("disabled", true)

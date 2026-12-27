@@ -2,7 +2,7 @@
 # GitHub build mein bikes, gaariyon aur kamron ke triangles kam karta hai.
 # Texture wale, hilne wale (skin/morph) aur chhote hisse waise hi rehte hain.
 # Repo ki asal files par asar sirf tab hoga jab aap ise khud apne phone par chalayen.
-import json, struct, heapq, os, re, sys
+import json, struct, heapq, os, re, sys, hashlib, shutil
 import numpy as np
 
 RATIO = 0.5
@@ -145,9 +145,25 @@ def shrink(path):
 
 files = sys.argv[1:] or ["assets/models/" + f for f in sorted(os.listdir("assets/models"))
                          if f.endswith(".glb") and PICK.search(f) and not SKIP.search(f)]
+# halki ki hui files .godot ke andar yaad rehti hain (GitHub cache), har build par dobara mehnat nahi.
+# Model ya yeh script badle to naam badal jata hai aur dobara banti hai.
+KEEP = ".godot/halka"
+os.makedirs(KEEP, exist_ok=True)
+with open(__file__, "rb") as f:
+    SCRIPT = f.read()
+
 for path in files:
     try:
+        with open(path, "rb") as f:
+            saved = os.path.join(KEEP, hashlib.md5(SCRIPT + f.read()).hexdigest() + ".glb")
+        if os.path.exists(saved):
+            shutil.copyfile(saved, path)
+            print(path, "pehle se halka", flush=True)
+            continue
         r = shrink(path)
+        if r is not None:
+            shutil.copyfile(path, saved + ".tmp")
+            os.replace(saved + ".tmp", saved)
         print(path, "triangles:", r, flush=True)
     except Exception as e:
         print("::warning::halka nahi hua:", path, e, flush=True)

@@ -61,6 +61,12 @@ func toggle() -> void:
         if gun and gun.get("holstered"):
             gun.call("_on_holster")
     else:
+        var eco = main_node.get("economy")
+        if eco and not eco.call("has_arm", "rocket"):
+            var sv = main_node.get("survival")
+            if sv:
+                sv.call("_show_toast", "Buy the Rocket Launcher in the Showroom")
+            return
         if gun and not gun.get("holstered"):
             gun.call("_on_holster")
         on = true

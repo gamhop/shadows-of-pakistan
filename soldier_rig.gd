@@ -6,6 +6,7 @@ extends Node3D
 # fire(), reload(), flash(), die().
 
 const Pose := preload("res://pose.gd")
+const AxeKit := preload("res://axe_kit.gd")
 const MODEL_PATH := "res://assets/models/hero_pak.glb"
 const RIFLE_PATH := "res://assets/models/rifle.glb"
 const UNIFORMS := {
@@ -49,6 +50,8 @@ var dead := false
 var pose: RefCounted
 var melee_kind := ""
 var melee_t := 0.0
+var axe: Node3D
+var axe_kind := 0
 
 
 # true agar model load ho gaya
@@ -177,8 +180,25 @@ func reload() -> void:
         gun_anim.play("reload", 0.05)
 
 
+# rifle ki jagah kulhari
+func use_axe(k: int) -> bool:
+    var made := AxeKit.make(k, SHOW_DIST)
+    if made == null:
+        return false
+    axe = made
+    axe_kind = k
+    add_child(axe)
+    if weapon:
+        weapon.queue_free()
+    weapon = null
+    body = null
+    mag = null
+    gun_anim = null
+    return true
+
+
 func melee(kind: String) -> void:
-    melee_kind = kind
+    melee_kind = "axe" if axe else kind
     melee_t = 0.0
 
 
@@ -195,6 +215,8 @@ func die() -> void:
         mat.emission = Color(0, 0, 0)
     if weapon:
         weapon.visible = false
+    if axe:
+        axe.visible = false
     if anim:
         anim.speed_scale = 1.0
     _play("fall", 0.1)
@@ -221,6 +243,8 @@ func _process(delta: float) -> void:
     elif speed_now > 0.3:
         want = "rifle_walk"
         sc = clampf(speed_now / 2.6, 0.55, 1.4)
+    if axe:
+        want = want.trim_prefix("rifle_")
     if want != cur or not anim.is_playing():
         _play(want)
     anim.speed_scale = sc
@@ -233,6 +257,15 @@ func _process(delta: float) -> void:
         if gun_anim.has_animation("idle"):
             gun_anim.play("idle", 0.1)
     _hold_rifle()
+    if axe:
+        if melee_kind == "axe":
+            melee_t += delta
+            AxeKit.swing(pose, global_transform.basis, clampf(melee_t / 0.7, 0.0, 1.0))
+            if melee_t >= 0.7:
+                AxeKit.rest(pose)
+                melee_kind = ""
+        AxeKit.hold(axe, axe_kind, skel, global_transform.basis)
+        return
     if melee_kind == "kick":
         melee_t += delta
         pose.kick(global_transform.basis, sin(PI * clampf(melee_t / 0.6, 0.0, 1.0)))

@@ -7,12 +7,18 @@ extends CanvasLayer
 
 const BuildInfo := preload("res://build_info.gd")
 const API := "https://api.github.com/repos/gamhop/shadows-of-pakistan-release/releases/latest"
+# API ek ghante mein ginti ki baar hi jawab deti hai (403). Tab seedha website se poochte hain.
+const WEB := "https://github.com/gamhop/shadows-of-pakistan-release/releases/"
+const APK_NAME := "shadows-of-pakistan.apk"
 
 enum { IDLE, DOWNLOADING, SYSTEM, READY }
 const CFG := "user://update.cfg"    # kaunsi file download ho rahi thi
 
 var action: Button
 var check_http: HTTPRequest
+var web_http: HTTPRequest
+var web_step := 0
+var web_why := ""
 var fill: ColorRect
 var apk_url := ""
 var apk_size := 0
@@ -79,6 +85,10 @@ func _ready() -> void:
     check_http.timeout = 30.0
     add_child(check_http)
     check_http.request_completed.connect(_on_checked)
+    web_http = HTTPRequest.new()
+    web_http.timeout = 30.0
+    add_child(web_http)
+    web_http.request_completed.connect(_on_web)
     _check()
 
 
@@ -122,11 +132,11 @@ func _check() -> void:
 
 
 func _on_checked(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+    if result != HTTPRequest.RESULT_SUCCESS or code != 200:
+        _web_check("%d/%d" % [result, code])
+        return
     var pressed := want
     want = false
-    if result != HTTPRequest.RESULT_SUCCESS or code != 200:
-        action.text = "Check failed (%d/%d). Try again" % [result, code]
-        return
     var data = JSON.parse_string(body.get_string_from_utf8())
     if not (data is Dictionary):
         action.text = "Check failed. Try again"
@@ -146,6 +156,10 @@ func _on_checked(result: int, code: int, _headers: PackedStringArray, body: Pack
     if apk_url == "":
         action.text = "APK not ready yet. Try again"
         return
+    _offer(pressed)
+
+
+func _offer(pressed: bool) -> void:
     action.text = "UPDATE (%d)  %.0f MB" % [latest, apk_size / 1048576.0]
     if dot != null:
         dot.visible = true
@@ -161,6 +175,60 @@ func _on_checked(result: int, code: int, _headers: PackedStringArray, body: Pack
             action.text = "Downloading..."
     if pressed and state == IDLE:
         _download()
+
+
+# doosra raasta: releases/latest khud ".../tag/build-N" par bhejta hai, phir APK ka size
+func _web_check(reason: String) -> void:
+    web_why = reason
+    web_step = 1
+    web_http.max_redirects = 0
+    if web_http.request(WEB + "latest", ["User-Agent: shadows-of-pakistan"]) != OK:
+        _web_fail()
+
+
+func _web_fail() -> void:
+    want = false
+    web_step = 0
+    action.text = "Check failed (%s). Try again" % web_why
+
+
+func _header(headers: PackedStringArray, key: String) -> String:
+    for h in headers:
+        if h.to_lower().begins_with(key + ":"):
+            return h.substr(key.length() + 1).strip_edges()
+    return ""
+
+
+func _on_web(_result: int, code: int, headers: PackedStringArray, _body: PackedByteArray) -> void:
+    if web_step == 1:
+        var target := _header(headers, "location")
+        if not target.contains("/tag/build-"):
+            _web_fail()
+            return
+        latest = int(target.get_slice("/tag/build-", 1))
+        if latest <= int(str(BuildInfo.BUILD).get_slice("-", 0)):
+            want = false
+            web_step = 0
+            action.text = "No new update. CHECK UPDATE"
+            _clean(_folder())
+            return
+        apk_url = WEB + "download/build-%d/%s" % [latest, APK_NAME]
+        web_step = 2
+        web_http.max_redirects = 8
+        # sirf pehla byte: jawab mein poori file ka size aata hai
+        if web_http.request(apk_url, ["User-Agent: shadows-of-pakistan", "Range: bytes=0-0"]) != OK:
+            _web_fail()
+        return
+    var range_text := _header(headers, "content-range")
+    if code != 206 or not range_text.contains("/"):
+        _web_fail()
+        return
+    apk_size = int(range_text.get_slice("/", 1))
+    sha = ""
+    web_step = 0
+    var pressed := want
+    want = false
+    _offer(pressed)
 
 
 # installer sirf app ke "external files" folder se file parh sakta hai

@@ -1,6 +1,8 @@
 extends Node3D
 
 const AvatarScript := preload("res://avatar.gd")
+const AxeKit := preload("res://axe_kit.gd")
+const GEAR_FAR := 45.0
 const KAMEEZ := [Color(0.92, 0.92, 0.88), Color(0.6, 0.75, 0.85), Color(0.55, 0.55, 0.55), Color(0.5, 0.38, 0.28), Color(0.2, 0.4, 0.3), Color(0.45, 0.15, 0.18), Color(0.2, 0.25, 0.4)]
 const SKINS := [Color(0.86, 0.67, 0.52), Color(0.74, 0.54, 0.4), Color(0.62, 0.44, 0.32)]
 const CAPS := [Color(0.46, 0.34, 0.21), Color(0.9, 0.9, 0.85), Color(0.2, 0.2, 0.22)]
@@ -17,6 +19,7 @@ var avatar: Node3D
 var health := 100.0
 var dead := false
 var dead_t := 0.0
+var gear := ""             # marne par yehi cheez sadak par girti hai
 var panic_t := 0.0
 var body: Body
 
@@ -47,6 +50,7 @@ func _ready() -> void:
     })
     add_child(avatar)
     speed = rng.randf_range(1.1, 1.6)
+    _gear(rng.randf())
     body = Body.new()
     body.owner_ped = self
     body.collision_layer = 2
@@ -63,6 +67,65 @@ func _ready() -> void:
     _place()
 
 
+# har aadmi ke paas kuch nahi hota: kisi ke paas kulhari, lathi ya bandook
+func _gear(roll: float) -> void:
+    if roll >= 0.40:
+        return
+    var hand: Node3D = avatar.get("elbow_r")
+    var back: Node3D = avatar.get("body")
+    if hand == null or back == null:
+        return
+    var h := Vector3(0.0, 0.3, -1.0).normalized()
+    var f := Vector3(0.0, -1.0, -0.3).normalized()
+    var grip := Basis(h, f.cross(h), f)      # haath mein: sir aage ki taraf
+    var up := Vector3(0.5, 0.866, 0.0)
+    if roll < 0.18:
+        var k := 2 if roll < 0.10 else 0
+        gear = "axe:%d" % k
+        var axe := AxeKit.make(k, GEAR_FAR)
+        if axe:
+            hand.add_child(axe)
+            axe.transform = Transform3D(grip.scaled(axe.scale), Vector3(0, -0.27, 0))
+    elif roll < 0.23:        # bari kulhari peeth par
+        gear = "axe:1"
+        var big := AxeKit.make(1, GEAR_FAR)
+        if big:
+            back.add_child(big)
+            var b := Basis(up, Vector3.BACK, up.cross(Vector3.BACK))
+            big.transform = Transform3D(b.scaled(big.scale), Vector3(0, 0.25, 0.18) - up * 0.5)
+    elif roll < 0.27:        # hathora haath mein
+        gear = "axe:3"
+        var maul := AxeKit.make(3, GEAR_FAR)
+        if maul:
+            hand.add_child(maul)
+            maul.transform = Transform3D(grip.scaled(maul.scale), Vector3(0, -0.27, 0))
+    elif roll < 0.33:        # lathi
+        gear = "lathi"
+        var stick := MeshInstance3D.new()
+        var cm := CylinderMesh.new()
+        cm.top_radius = 0.022
+        cm.bottom_radius = 0.022
+        cm.height = 1.2
+        cm.radial_segments = 6
+        cm.rings = 1
+        var m := StandardMaterial3D.new()
+        m.albedo_color = Color(0.36, 0.23, 0.12)
+        cm.material = m
+        stick.mesh = cm
+        stick.visibility_range_end = GEAR_FAR
+        hand.add_child(stick)
+        stick.transform = Transform3D(Basis(f, h, f.cross(h)), Vector3(0, -0.27, 0) + h * 0.3)
+    elif ResourceLoader.exists("res://assets/models/rifle.glb"):     # bandook peeth par
+        gear = "rifle:1"
+        var gun := (load("res://assets/models/rifle.glb") as PackedScene).instantiate() as Node3D
+        back.add_child(gun)
+        var y := Vector3(0.866, -0.5, 0.0)
+        var gb := Basis(y.cross(-up), y, -up)
+        gun.transform = Transform3D(gb.scaled(Vector3.ONE * 0.8), Vector3(0, 0.25, 0.18))
+        for mi in gun.find_children("*", "MeshInstance3D", true, false):
+            (mi as MeshInstance3D).visibility_range_end = GEAR_FAR
+
+
 func hurt(amount: float, hit_pos: Vector3, hit_dir: Vector3) -> void:
     if dead:
         return
@@ -75,6 +138,7 @@ func hurt(amount: float, hit_pos: Vector3, hit_dir: Vector3) -> void:
 
 func _die() -> void:
     dead = true
+    get_tree().call_group("paisa", "drop_ped", self)
     body.dead = true
     body.collision_layer = 0
     dead_t = 25.0
