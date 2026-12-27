@@ -307,6 +307,10 @@ func _build_block(key: Vector2i) -> void:
         _mesh_box(Vector3(bx, 0, bz), platform, walk_mat, null, true)
         _solid(Vector3(bx, 0, bz), platform)
         _special_block(str(SPECIAL[spot]), bx, bz)
+    elif preload("res://ghar.gd").wants(city_id, spot, kind, key):
+        _mesh_box(Vector3(bx, 0, bz), platform, walk_mat, null, true)
+        _solid(Vector3(bx, 0, bz), platform)
+        preload("res://ghar.gd").fill(self, bx, bz, city_id, spot, key)
     elif rng.randf() < park_chance:
         _park(bx, bz, platform)
     else:
