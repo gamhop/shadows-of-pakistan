@@ -387,7 +387,7 @@ func _draw_corner(map: Node, h: Control) -> void:
 
     _weapon(h, Rect2(right - 180.0, 138.0, 180.0, 96.0))
     var pink := Color(1.0, 0.5, 0.72)
-    _right(h, str(int(ceil(float(main_node.get("health"))))), right - 200.0, 204.0, 48, pink)
+    _right(h, str(int(ceil(maxf(float(main_node.get("health")), 0.0)))), right - 200.0, 204.0, 48, pink)
     var heart := Vector2(right - 322.0, 182.0)
     for off in [Vector2(-10, -7), Vector2(10, -7)]:
         h.draw_circle(heart + off, 13.0, pink)

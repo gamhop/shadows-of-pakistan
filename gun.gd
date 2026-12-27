@@ -316,6 +316,8 @@ func _set_scope(on: bool) -> void:
 func _on_holster() -> void:
     if melee_left > 0.0:
         return
+    if holstered and bool(main_node.get("dying")):
+        return    # girte waqt bandook dobara nahi nikalti
     holstered = not holstered
     aiming = false
     holster_btn.text = "DRAW" if holstered else "HOLSTER"

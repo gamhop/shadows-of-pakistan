@@ -53,7 +53,7 @@ func _gun() -> Node:
 
 
 func toggle() -> void:
-    if model == null or bool(main_node.get("driving")):
+    if model == null or bool(main_node.get("driving")) or bool(main_node.get("dying")):
         return
     var gun := _gun()
     if on:
@@ -120,6 +120,8 @@ func _process(_delta: float) -> void:
     var gun := _gun()
     if on and gun and not gun.get("holstered"):
         _off()                      # rifle wapas nikal li
+    if on and bool(main_node.get("dying")):
+        _off()                      # marte waqt launcher band
     if not on:
         return
     var player := main_node.get("player") as Node3D
