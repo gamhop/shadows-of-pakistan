@@ -3,6 +3,8 @@
 #  - 3D models ki tasveerein 512px tak (sirf assets/models)
 #  - shadow meshes band (game mein asli saaye istemal nahi hote)
 sh ci_trees.sh
+python3 -c "import numpy" 2>/dev/null || pip install --break-system-packages -q numpy || true
+python3 ci_halka.py || echo "::warning::models halke nahi hue"
 godot --headless --import || true
 n=0
 for f in assets/models/*.png.import assets/models/*.jpg.import; do
