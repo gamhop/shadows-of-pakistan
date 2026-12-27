@@ -26,6 +26,8 @@ var tick := 0.0
 var why := ""          # Android wala download kyun nahi chala (screen par dikhta hai)
 var sha := ""          # GitHub ki di hui APK ki pehchaan (SHA-256)
 var menu: Node               # settings_menu.gd
+var cancel_btn: Button
+var dl_id := -1              # Android download ka number
 var dot: Panel               # Settings button par laal nishan
 var want := false            # button dabaya gaya: check ke baad download shuru karo
 var last_check := 0
@@ -55,6 +57,19 @@ func _ready() -> void:
     fill.color = Color(0.2, 0.85, 0.35, 0.35)
     fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
     action.add_child(fill)
+    cancel_btn = Button.new()
+    cancel_btn.text = "X"
+    cancel_btn.focus_mode = Control.FOCUS_NONE
+    cancel_btn.add_theme_font_size_override("font_size", 30)
+    cancel_btn.pressed.connect(_cancel)
+    cancel_btn.visible = false
+    action.add_child(cancel_btn)
+    cancel_btn.anchor_left = 1.0
+    cancel_btn.anchor_right = 1.0
+    cancel_btn.offset_left = 10.0
+    cancel_btn.offset_right = 78.0
+    cancel_btn.offset_top = 0.0
+    cancel_btn.offset_bottom = 68.0
 
     if BuildInfo.BUILD == "dev":
         action.text = "Test build"
@@ -138,6 +153,7 @@ func _on_checked(result: int, code: int, _headers: PackedStringArray, body: Pack
     var cfg := ConfigFile.new()
     if cfg.load(CFG) == OK and int(cfg.get_value("update", "build", 0)) == latest:
         path = _folder().path_join(str(cfg.get_value("update", "file", "")))
+        dl_id = int(cfg.get_value("update", "id", -1))
         if _complete(path):
             _verify()
         else:
@@ -203,6 +219,7 @@ func _download() -> void:
         var cfg := ConfigFile.new()
         cfg.set_value("update", "build", latest)
         cfg.set_value("update", "file", file_name)
+        cfg.set_value("update", "id", dl_id)
         cfg.save(CFG)
         state = SYSTEM
         action.text = "Download shuru..."
@@ -252,6 +269,7 @@ func _system_download() -> bool:
     var id = manager.enqueue(request)
     if id == null or int(id) <= 0:
         return _fail_at("10 enqueue %s %s %s" % [str(id), e1, _java_error()])
+    dl_id = int(id)
     return true
 
 
@@ -278,6 +296,7 @@ func _show_progress(got: int, total: int, note: String) -> void:
 func _process(delta: float) -> void:
     if menu == null:
         _attach()
+    cancel_btn.visible = state == DOWNLOADING or state == SYSTEM
     if state == DOWNLOADING and down != null:
         var total := apk_size if apk_size > 0 else down.get_body_size()
         if total > 0:
@@ -368,6 +387,29 @@ func _failed() -> void:
     state = IDLE
     fill.size = Vector2.ZERO
     action.text = "Nahi hua. Dobara dabayein"
+
+
+# download band karo aur adhoori file hata do
+func _cancel() -> void:
+    if state == DOWNLOADING and down != null:
+        down.cancel_request()
+        down.queue_free()
+        down = null
+        DirAccess.remove_absolute(path + ".part")
+    elif state == SYSTEM:
+        if dl_id > 0 and Engine.has_singleton("AndroidRuntime"):
+            var activity = Engine.get_singleton("AndroidRuntime").getActivity()
+            var manager = activity.getSystemService("download")
+            if manager != null:
+                manager.remove(PackedInt64Array([dl_id]))
+        DirAccess.remove_absolute(path)
+        DirAccess.remove_absolute(CFG)
+    dl_id = -1
+    state = IDLE
+    still = 0.0
+    fill.size = Vector2.ZERO
+    cancel_btn.visible = false
+    action.text = "Cancel ho gaya. UPDATE (%d)" % latest
 
 
 func _ready_to_install() -> void:
