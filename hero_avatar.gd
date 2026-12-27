@@ -15,7 +15,13 @@ const LOOPS := ["idle", "walk", "run", "drive", "rifle_idle", "rifle_walk", "rif
 var anim: AnimationPlayer
 var cur := ""
 var in_car := false
+var jolt := 0.0
+var jolt_skel: Skeleton3D
 var standing_up := false
+var busy := false
+var acting := ""
+var act_end := 0.0
+var dead := false
 var meshes: Array = []
 var status_t := 0.0
 
@@ -67,8 +73,56 @@ func _show_error(s: String) -> void:
 
 
 func _ready() -> void:
+    process_priority = 5      # animation ke BAAD chalta hai (jhatka upar se lagta hai)
+    jolt_skel = _find_skel(self)
     if anim:
         _play("idle", 0.0)
+
+
+func _find_skel(n: Node) -> Skeleton3D:
+    if n is Skeleton3D:
+        return n
+    for c in n.get_children():
+        var r := _find_skel(c)
+        if r:
+            return r
+    return null
+
+
+# Goli lagne par upar ke jism ka halka jhatka (chalte hue bhi). survival.gd bulata hai.
+func flinch(power: float = 1.0) -> void:
+    if jolt_skel == null:
+        jolt_skel = _find_skel(self)
+    if in_car or jolt_skel == null or bool(get("dead")):
+        return
+    jolt = maxf(jolt, clampf(power, 0.3, 1.5))
+
+
+func _process(delta: float) -> void:
+    if jolt <= 0.0:
+        return
+    if anim == null or not anim.is_playing() or jolt_skel == null:
+        jolt = 0.0
+        return
+    jolt = maxf(jolt - delta * 3.5, 0.0)
+    var k := jolt * jolt
+    _tilt("Spine", -6.0 * k)
+    _tilt("Chest", -4.0 * k)
+    _tilt("Head", -6.0 * k)
+
+
+# Model ke X axis par jhukao (minus = peeche). Animation ke baad chalta hai.
+func _tilt(bone_name: String, deg: float) -> void:
+    var i := jolt_skel.find_bone(bone_name)
+    if i < 0:
+        return
+    var par := jolt_skel.get_bone_parent(i)
+    var g := jolt_skel.get_bone_global_pose(i).basis
+    var gp := Basis.IDENTITY
+    if par >= 0:
+        gp = jolt_skel.get_bone_global_pose(par).basis
+    var local := gp.inverse() * (Basis(Vector3.RIGHT, deg_to_rad(deg)) * g)
+    jolt_skel.set_bone_pose_rotation(i, local.get_rotation_quaternion())
 
 
 # Skinned mesh galat bounding box ki wajah se screen se "cull" ho sakta hai, isliye margin bara
@@ -106,7 +160,13 @@ func _armed() -> bool:
 
 
 func animate(speed: float, running: bool, _delta: float) -> void:
-    if anim == null or in_car:
+    if busy:
+        if Time.get_ticks_msec() / 1000.0 < act_end:
+            return
+        busy = false
+        acting = ""
+        cur = ""
+    if anim == null or in_car or dead:
         return
     if standing_up:
         if speed > 0.3:
@@ -155,8 +215,40 @@ func stand_out() -> void:
     _play("stand_up", 0.15)
 
 
+# Marne par: peeche ki taraf girna, phir zameen par pada rehna. survival.gd bulata hai.
+# true wapas = animation shuru hui
+func fall() -> bool:
+    if anim == null or not anim.has_animation("fall"):
+        return false
+    dead = true
+    in_car = false
+    standing_up = false
+    anim.speed_scale = 1.0
+    _play("fall", 0.1)
+    return true
+
+
+# Mukka/laat jaisi ek dafa chalne wali animation. true wapas = shuru hui. melee.gd bulata hai.
+func act(key: String, speed: float = 1.0) -> bool:
+    if anim == null or in_car or not anim.has_animation(key):
+        return false
+    var a := anim.get_animation(key)
+    busy = true
+    acting = key
+    act_end = Time.get_ticks_msec() / 1000.0 + a.length / maxf(speed, 0.1) + 0.1
+    standing_up = false
+    anim.speed_scale = speed
+    _play(key, 0.08)
+    return true
+
+
 func _on_anim_done(n: StringName) -> void:
     var nm := str(n)
+    if busy and nm == acting:
+        busy = false
+        acting = ""
+        cur = ""
+        return
     if in_car and nm == "sit":
         _play("drive", 0.15)
     elif standing_up and nm == "stand_up":

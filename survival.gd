@@ -4,11 +4,18 @@ extends CanvasLayer
 # Bhook, pyaas, saman aur bag hata diye gaye hain.
 
 const REGEN := 1.0    # sehat per second
+const FALL_TIME := 2.0  # girne ki animation ke baad menu
 
 var main_node: Node
 var toast: Label
 var toast_time := 0.0
 var death_menu: Control
+var last_health := 100.0
+var shake_t := 0.0
+var shake_amp := 0.0
+var shake_prev := Vector2.ZERO
+var dying := false
+var dying_t := 0.0
 
 
 func _ready() -> void:
@@ -68,9 +75,14 @@ func _process(delta: float) -> void:
     if get_tree().paused:
         return
     var health: float = main_node.get("health")
+    _watch_hits(health, delta)
     if health <= 0.0:
-        get_tree().paused = true
-        death_menu.visible = true
+        if not dying:
+            _start_dying()
+        dying_t += delta
+        if dying_t >= FALL_TIME:
+            get_tree().paused = true
+            death_menu.visible = true
         return
     if health < 100.0:
         main_node.set("health", minf(health + REGEN * delta, 100.0))
@@ -78,6 +90,53 @@ func _process(delta: float) -> void:
         toast_time -= delta
         if toast_time <= 0.0:
             toast.visible = false
+
+
+func _start_dying() -> void:
+    dying = true
+    dying_t = 0.0
+    main_node.set("dying", true)
+    var gun := get_tree().get_first_node_in_group("gun")
+    if gun and not gun.get("holstered"):
+        gun.call("_on_holster")
+    var av := main_node.get("avatar") as Node3D
+    var started := false
+    if av and av.has_method("fall") and not bool(main_node.get("driving")):
+        started = bool(av.call("fall"))
+    if not started:
+        dying_t = FALL_TIME      # gaari mein ya animation na ho to foran menu
+
+
+# Sehat girne par: hero ka jhatka + kamre ka halka hilna. melee.gd bhi add_shake() bulata hai.
+func _watch_hits(health: float, delta: float) -> void:
+    var drop := last_health - health
+    last_health = health
+    if drop > 0.5 and health > 0.0 and not bool(get("dying")) and not bool(main_node.get("driving")):
+        var av := main_node.get("avatar") as Node3D
+        if av and av.has_method("flinch"):
+            av.call("flinch", clampf(drop / 12.0, 0.5, 1.5))
+        add_shake(clampf(drop / 25.0, 0.25, 1.0))
+    _tick_shake(delta)
+
+
+func add_shake(power: float) -> void:
+    shake_amp = maxf(shake_amp, 0.012 * power)
+    shake_t = 0.22
+
+
+func _tick_shake(delta: float) -> void:
+    var off := Vector2.ZERO
+    if shake_t > 0.0:
+        shake_t -= delta
+        var k := clampf(shake_t / 0.22, 0.0, 1.0)
+        off = Vector2(sin(shake_t * 90.0), cos(shake_t * 70.0)) * shake_amp * k
+    elif shake_prev != Vector2.ZERO:
+        shake_amp = 0.0
+    var yaw: float = main_node.get("cam_yaw")
+    var pit: float = main_node.get("cam_pitch")
+    main_node.set("cam_yaw", yaw - shake_prev.x + off.x)
+    main_node.set("cam_pitch", pit - shake_prev.y + off.y)
+    shake_prev = off
 
 
 func _show_toast(text: String) -> void:

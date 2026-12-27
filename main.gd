@@ -107,6 +107,7 @@ var driving := false
 var cam_yaw := 0.0
 var cam_pitch := -0.12
 var health := 100.0
+var dying := false
 var stamina := 100.0
 var exhausted := false
 
@@ -321,7 +322,9 @@ func _make_player() -> void:
 func _physics_process(delta: float) -> void:
     cam_pivot.rotation = Vector3(cam_pitch, cam_yaw, 0.0)
     var dir := Vector3(stick.x, 0.0, stick.y).rotated(Vector3.UP, cam_yaw)
-    if driving:
+    if driving or dying:
+        dir = Vector3.ZERO
+    if bool(avatar.get("busy")):
         dir = Vector3.ZERO
     run_on = not driving and stick.length() > 0.85
     var gun := get_tree().get_first_node_in_group("gun")
@@ -390,7 +393,7 @@ func _draw_ui() -> void:
         ui.draw_string(ThemeDB.fallback_font, r + Vector2(-100, 16), "RUN", HORIZONTAL_ALIGNMENT_CENTER, 200, 48)
 
     ui.draw_rect(Rect2(140, 50, 500, 26), Color(0, 0, 0, 0.45))
-    ui.draw_rect(Rect2(140, 50, 500.0 * health / 100.0, 26), Color(0.85, 0.15, 0.15))
+    ui.draw_rect(Rect2(140, 50, 500.0 * maxf(health, 0.0) / 100.0, 26), Color(0.85, 0.15, 0.15))
 
 
 func _input(event: InputEvent) -> void:

@@ -3,8 +3,8 @@ extends CanvasLayer
 # Hero ka MUKKA aur LAAT (haddiyan yahin se hilti hain, model mein ye animation nahi)
 
 const Pose := preload("res://pose.gd")
-const PUNCH := {"time": 0.4, "hit": 0.18, "damage": 25.0, "range": 1.9}
-const KICK := {"time": 0.6, "hit": 0.28, "damage": 40.0, "range": 2.3}
+const PUNCH := {"time": 0.45, "hit": 0.20, "damage": 25.0, "range": 1.9}
+const KICK := {"time": 0.78, "hit": 0.34, "damage": 40.0, "range": 2.3}
 
 var main_node: Node
 var root: Control
@@ -13,6 +13,8 @@ var pose: RefCounted
 var kind := ""
 var t := 0.0
 var done := true
+var clip := false
+var punch_alt := false
 var draw_again := false
 
 
@@ -53,7 +55,7 @@ func _find_skel(n: Node) -> Skeleton3D:
 
 
 func _start(what: String) -> void:
-    if kind != "" or bool(main_node.get("driving")):
+    if kind != "" or bool(main_node.get("driving")) or bool(main_node.get("dying")):
         return
     if skel == null:
         var avatar := main_node.get("avatar") as Node3D
@@ -70,6 +72,15 @@ func _start(what: String) -> void:
     kind = what
     t = 0.0
     done = false
+    clip = false
+    var av := main_node.get("avatar") as Node3D
+    if av and av.has_method("act"):
+        var key := what
+        if what == "punch":
+            if punch_alt:
+                key = "punch_l"
+            punch_alt = not punch_alt
+        clip = bool(av.call("act", key, 1.0))
 
 
 func _process(delta: float) -> void:
@@ -80,16 +91,18 @@ func _process(delta: float) -> void:
     var spec: Dictionary = PUNCH if kind == "punch" else KICK
     t += delta
     player.rotation.y = main_node.get("cam_yaw")
-    var k := sin(PI * clampf(t / float(spec["time"]), 0.0, 1.0))
-    if kind == "punch":
-        pose.punch(player.global_transform.basis, k)
-    else:
-        pose.kick(player.global_transform.basis, k)
+    if not clip:
+        var k := sin(PI * clampf(t / float(spec["time"]), 0.0, 1.0))
+        if kind == "punch":
+            pose.punch(player.global_transform.basis, k)
+        else:
+            pose.kick(player.global_transform.basis, k)
     if not done and t >= float(spec["hit"]):
         done = true
         _hit(spec)
     if t >= float(spec["time"]):
-        pose.rest(kind)
+        if not clip:
+            pose.rest(kind)
         kind = ""
         if draw_again:
             draw_again = false
@@ -116,6 +129,12 @@ func _hit(spec: Dictionary) -> void:
         if to_e.length() > float(spec["range"]) or fwd.dot(to_e.normalized()) < 0.3:
             continue
         e.call("take_damage", float(spec["damage"]), e.global_position + Vector3(0, 1.2, 0), fwd, false)
+        e.set("knock", fwd * (4.2 if kind == "punch" else 8.0))
+        e.set("stagger", 0.35 if kind == "punch" else 0.6)
+        e.set("flinch", 1.0)
+        var sv = main_node.get("survival")
+        if sv:
+            sv.call("add_shake", 0.8 if kind == "punch" else 1.2)
         var au := get_tree().get_first_node_in_group("audio")
         if au:
             au.call("play2d", "punch", 0.0)
