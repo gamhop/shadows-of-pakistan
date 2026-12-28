@@ -15,6 +15,8 @@ var aa := 0
 var fps_idx := 1
 var show_fps := false
 var sens_idx := 2
+var wheel := false          # gaari: false = joystick, true = steering wheel
+var btn_wheel: Button
 
 var sun: DirectionalLight3D
 var menu: Control
@@ -100,7 +102,7 @@ func _build_ui() -> void:
     title.add_theme_font_size_override("font_size", 44)
     box.add_child(title)
 
-    var bsize := Vector2(760, 80)
+    var bsize := Vector2(760, 72)
     btn_preset = _make_button("", bsize)
     btn_preset.pressed.connect(_on_preset)
     box.add_child(btn_preset)
@@ -119,6 +121,9 @@ func _build_ui() -> void:
     btn_sens = _make_button("", bsize)
     btn_sens.pressed.connect(_on_sens)
     box.add_child(btn_sens)
+    btn_wheel = _make_button("", bsize)
+    btn_wheel.pressed.connect(_on_wheel)
+    box.add_child(btn_wheel)
     var btn_close := _make_button("Close", bsize)
     btn_close.pressed.connect(_close)
     box.add_child(btn_close)
@@ -177,7 +182,13 @@ func _on_sens() -> void:
     _apply()
 
 
+func _on_wheel() -> void:
+    wheel = not wheel
+    _apply()
+
+
 func _apply() -> void:
+    Engine.set_meta("steering_wheel", wheel)
     if sun:
         sun.shadow_enabled = false   # saye hamesha band
         sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
@@ -199,6 +210,7 @@ func _apply() -> void:
 
 
 func _refresh() -> void:
+    btn_wheel.text = "Driving: " + ("Steering wheel" if wheel else "Joystick")
     btn_preset.text = "Quality: " + (PRESETS[preset] if preset >= 0 else "Custom")
     btn_shadows.text = "Shadows: Off"
     btn_shadows.disabled = true
@@ -245,6 +257,7 @@ func _save() -> void:
     cfg.set_value("g", "fps_idx", fps_idx)
     cfg.set_value("g", "show_fps", show_fps)
     cfg.set_value("g", "sens_idx", sens_idx)
+    cfg.set_value("g", "wheel", wheel)
     cfg.save(SAVE_PATH)
 
 
@@ -260,3 +273,4 @@ func _load() -> void:
     fps_idx = cfg.get_value("g", "fps_idx", fps_idx)
     show_fps = cfg.get_value("g", "show_fps", show_fps)
     sens_idx = cfg.get_value("g", "sens_idx", sens_idx)
+    wheel = cfg.get_value("g", "wheel", wheel)

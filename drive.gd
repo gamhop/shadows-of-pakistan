@@ -14,6 +14,11 @@ var scan_t := 0.0
 var pad: Control
 var pad_touches: Dictionary = {}
 var steer_v := 0.0
+var wheel_a := 0.0          # steering wheel kitna ghooma (radian)
+var gear_r := false         # gear: false = D (aage), true = R (peeche)
+
+const WHEEL_R := 170.0
+const WHEEL_MAX := 2.2
 const PAD_R := 300.0
 
 
@@ -149,6 +154,8 @@ func _enter(v: CharacterBody3D) -> void:
     _reset_main_input()
     pad_touches.clear()
     steer_v = 0.0
+    wheel_a = 0.0
+    gear_r = false
     var avatar := main_node.get("avatar") as Node3D
     if avatar:
         avatar.visible = true
@@ -170,7 +177,7 @@ func _enter(v: CharacterBody3D) -> void:
     if ejected:
         _toast("You pulled the driver out!")
     else:
-        _toast("Left stick: steer   Right stick: up gas, down brake")
+        _toast("Steering wheel + pedals" if _wheel_mode() else "Left stick: steer   Right stick: up gas, down brake")
 
 
 func _exit() -> void:
@@ -226,9 +233,19 @@ func _physics_process(delta: float) -> void:
     if car == null or not is_instance_valid(car):
         return
     var s := _pad_state()
-    var gas := (1.0 if s["up"] else 0.0) - (1.0 if s["down"] else 0.0)
+    var gas: float = (1.0 if s["up"] else 0.0) - (1.0 if s["down"] else 0.0)
     var steer_t := (1.0 if s["right"] else 0.0) - (1.0 if s["left"] else 0.0)
     steer_v = move_toward(steer_v, steer_t * 0.6, (1.6 if steer_t != 0.0 else 4.0) * delta)
+    if _wheel_mode():
+        if not _held("wheel"):
+            wheel_a = move_toward(wheel_a, 0.0, 8.0 * delta)
+        steer_v = wheel_a / WHEEL_MAX * 0.6
+        var speed := float(car.get("speed"))
+        gas = 0.0
+        if s["down"]:           # brake: sirf rokta hai, ulta nahi chalata
+            gas = -1.0 if speed > 0.5 else (1.0 if speed < -0.5 else 0.0)
+        elif s["up"]:
+            gas = -1.0 if gear_r else 1.0
     car.set("throttle", gas)
     car.set("steer", steer_v)
 
@@ -274,7 +291,72 @@ func _stick(which: String) -> Vector2:
     return Vector2.ZERO
 
 
+func _wheel_mode() -> bool:
+    return bool(Engine.get_meta("steering_wheel", false))
+
+
+func _wheel_base() -> Vector2:
+    return Vector2(300.0, get_viewport().get_visible_rect().size.y - 260.0)
+
+
+func _gas_rect() -> Rect2:
+    var vp := get_viewport().get_visible_rect().size
+    return Rect2(vp.x - 205.0, vp.y - 320.0, 110.0, 260.0)
+
+
+func _brake_rect() -> Rect2:
+    var vp := get_viewport().get_visible_rect().size
+    return Rect2(vp.x - 385.0, vp.y - 270.0, 150.0, 200.0)
+
+
+func _gear_base() -> Vector2:
+    var vp := get_viewport().get_visible_rect().size
+    return Vector2(vp.x - 480.0, vp.y - 130.0)
+
+
+func _held(which: String) -> bool:
+    for t in pad_touches:
+        if pad_touches[t][0] == which:
+            return true
+    return false
+
+
+func _wheel_input(event: InputEvent) -> void:
+    var t := event as InputEventScreenTouch
+    if t:
+        if t.pressed:
+            var which := ""
+            if t.position.distance_to(_wheel_base()) < WHEEL_R * 1.2:
+                which = "wheel"
+            elif _gas_rect().grow(10.0).has_point(t.position):
+                which = "pgas"
+            elif _brake_rect().grow(10.0).has_point(t.position):
+                which = "pbrake"
+            elif t.position.distance_to(_gear_base()) < 70.0:
+                gear_r = not gear_r
+                get_viewport().set_input_as_handled()
+                return
+            if which != "":
+                pad_touches[t.index] = [which, t.position]
+                get_viewport().set_input_as_handled()
+        elif pad_touches.has(t.index):
+            pad_touches.erase(t.index)
+            get_viewport().set_input_as_handled()
+        return
+    var dr := event as InputEventScreenDrag
+    if dr and pad_touches.has(dr.index):
+        var held: Array = pad_touches[dr.index]
+        if held[0] == "wheel":
+            var c := _wheel_base()
+            var turn := wrapf((dr.position - c).angle() - ((held[1] as Vector2) - c).angle(), -PI, PI)
+            wheel_a = clampf(wheel_a + turn, -WHEEL_MAX, WHEEL_MAX)
+        held[1] = dr.position
+        get_viewport().set_input_as_handled()
+
+
 func _pad_state() -> Dictionary:
+    if _wheel_mode():
+        return {"left": wheel_a < -0.1, "right": wheel_a > 0.1, "up": _held("pgas"), "down": _held("pbrake")}
     var x := _stick("steer").x
     var y := _stick("gas").y
     return {"left": x < -STICK_DEAD, "right": x > STICK_DEAD, "up": y < -STICK_DEAD, "down": y > STICK_DEAD}
@@ -287,6 +369,9 @@ func _draw_pad() -> void:
 func _input(event: InputEvent) -> void:
     if car == null:
         pad_touches.clear()
+        return
+    if _wheel_mode():
+        _wheel_input(event)
         return
     var t := event as InputEventScreenTouch
     if t:

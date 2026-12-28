@@ -83,8 +83,8 @@ static func _recolor_red(n: Node, mat: StandardMaterial3D) -> void:
 static func _paint(color: Color) -> StandardMaterial3D:
     var m := StandardMaterial3D.new()
     m.albedo_color = color
-    m.metallic = 0.35
-    m.roughness = 0.3
+    m.metallic = 0.6
+    m.roughness = 0.18
     return m
 
 

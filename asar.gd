@@ -229,7 +229,7 @@ func _explode_car(car: Node3D) -> void:
 
 func _burn(n: Node, black: StandardMaterial3D) -> void:
     var mi := n as MeshInstance3D
-    if mi:
+    if mi and not mi.has_meta("no_burn"):
         mi.material_override = black
     for ch in n.get_children():
         if not ch is CPUParticles3D:

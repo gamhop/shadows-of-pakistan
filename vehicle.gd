@@ -79,7 +79,37 @@ func _ready() -> void:
         accel = 7.0
         wheelbase = 2.9
     set_physics_process(false)
+    _add_shadow()
     call_deferred("_cull")
+
+
+# halka saaya: ek chapta chaukor, asli shadow ki tarah phone par bojh nahi
+static var shadow_mat: ShaderMaterial
+
+
+func _add_shadow() -> void:
+    if shadow_mat == null:
+        var sh := Shader.new()
+        sh.code = """shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, shadows_disabled, cull_disabled;
+void fragment() {
+    vec2 p = abs(UV * 2.0 - 1.0);
+    float d = length(p * p * p);
+    ALBEDO = vec3(0.0);
+    ALPHA = 0.6 * (1.0 - smoothstep(0.3, 1.0, d));
+}
+"""
+        shadow_mat = ShaderMaterial.new()
+        shadow_mat.shader = sh
+    var plane := PlaneMesh.new()
+    plane.size = Vector2(size.x * 1.3, size.z * 1.15)
+    plane.material = shadow_mat
+    var mi := MeshInstance3D.new()
+    mi.mesh = plane
+    mi.position.y = 0.06
+    mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    mi.set_meta("no_burn", true)     # jali gaari par saaya kala dabba na bane
+    add_child(mi)
 
 
 # door ki gaariyan dikhana band (FPS bachane ke liye)

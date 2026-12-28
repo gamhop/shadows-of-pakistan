@@ -362,6 +362,8 @@ func _road(along_z: bool, line: float, mid: float) -> void:
         dm.shader = sh
         dm.set_shader_parameter("use_x", 0.0 if along_z else 1.0)
         mat_cache[key] = dm
+    var marks := _mesh_box(Vector3(line, 0.036, mid) if along_z else Vector3(mid, 0.036, line), Vector3.ONE, road_mat, null, true)
+    marks.mesh = _road_marks(along_z)
     var cable := _mat(Color(0.05, 0.05, 0.05))
     if along_z:
         _mesh_box(Vector3(line, 0, mid), Vector3(10, 0.06, PITCH), road_mat, null, true)
@@ -374,6 +376,39 @@ func _road(along_z: bool, line: float, mid: float) -> void:
             _mesh_box(Vector3(line + 5.4 + o, 7.45, mid), Vector3(0.04, 0.04, PITCH), cable, null, true)
         else:
             _mesh_box(Vector3(mid, 7.45, line + 5.4 + o), Vector3(PITCH, 0.04, 0.04), cable, null, true)
+
+
+# saare nishan ek hi mesh mein (har sadak tukre par sirf ek draw, phone par halka)
+func _road_marks(along_z: bool) -> Mesh:
+    var key := "marks_z" if along_z else "marks_x"
+    if mat_cache.has(key):
+        return mat_cache[key]
+    var st := SurfaceTool.new()
+    st.begin(Mesh.PRIMITIVE_TRIANGLES)
+    var half: float = PITCH / 2.0
+    for side in [-4.5, 4.5]:
+        _mark(st, along_z, side, 0.0, 0.16, PITCH - 20.0)
+    for end in [-1.0, 1.0]:
+        for i in 8:
+            _mark(st, along_z, -4.2 + i * 1.2, end * (half - 7.5), 0.55, 2.4)
+    var paint: StandardMaterial3D = _mat(Color(0.86, 0.86, 0.83)).duplicate()
+    paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+    st.set_material(paint)
+    var mesh := st.commit()
+    mat_cache[key] = mesh
+    return mesh
+
+
+# ek safed patti: across = sadak ki chaurai mein jagah, at = lambai mein jagah
+func _mark(st: SurfaceTool, along_z: bool, across: float, at: float, w: float, length: float) -> void:
+    var cx := across if along_z else at
+    var cz := at if along_z else across
+    var hx := (w if along_z else length) / 2.0
+    var hz := (length if along_z else w) / 2.0
+    var p := [Vector3(cx - hx, 0, cz - hz), Vector3(cx + hx, 0, cz - hz), Vector3(cx + hx, 0, cz + hz), Vector3(cx - hx, 0, cz + hz)]
+    for i in [0, 1, 2, 0, 2, 3]:
+        st.set_normal(Vector3.UP)
+        st.add_vertex(p[i])
 
 
 # khambe, darakht, khari gaariyan, kachra, thele aur log
@@ -955,6 +990,7 @@ func _make_model_vehicle(key: String, pos: Vector3, rot: float) -> bool:
         _setup_lods(inst)
         preload("res://sedan.gd").repaint(inst, rng)
     _limit_view(inst, 90.0)
+    _shine(inst)
     if key == "supercar":
         var anim = preload("res://car_anim.gd").new()
         anim.setup(inst)
@@ -963,6 +999,19 @@ func _make_model_vehicle(key: String, pos: Vector3, rot: float) -> bool:
         body.set("accel", 14.0)
         body.set("brake", 30.0)
     return true
+
+
+# gaari ke paint par aasman ki chamak
+func _shine(n: Node) -> void:
+    var mi := n as MeshInstance3D
+    if mi and mi.mesh:
+        for s in mi.mesh.get_surface_count():
+            var m := mi.mesh.surface_get_material(s) as BaseMaterial3D
+            if m and m.resource_name.begins_with("Paint"):
+                m.metallic = 0.6
+                m.roughness = 0.18
+    for ch in n.get_children():
+        _shine(ch)
 
 
 # Model mein teen detail level hain: qareeb wala sirf qareeb dikhana

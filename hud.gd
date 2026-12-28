@@ -179,6 +179,8 @@ func _process(delta: float) -> void:
         _take_draw("eco", eco.get("ui"), eco, "_draw_ui", _draw_nothing)
     var drive = main_node.get("drive")
     if drive:
+        if drive.get("speed_label"):
+            drive.get("speed_label").visible = false     # ab speedometer hai
         _take_draw("pad", drive.get("pad"), drive, "_draw_pad", _draw_pad)
         var enter = drive.get("btn")
         if enter:
@@ -359,6 +361,10 @@ func _draw_pad() -> void:
     var drive: Node = main_node.get("drive")
     var pad: Control = drive.get("pad")
     var state: Dictionary = drive.call("_pad_state")
+    _draw_speedo(drive, pad)
+    if bool(drive.call("_wheel_mode")):
+        _draw_wheel(drive, pad, state)
+        return
     for side_name in ["steer", "gas"]:
         var c: Vector2 = drive.call("_base", side_name)
         var big := 150.0      # drive.gd ka STICK_R
@@ -373,6 +379,60 @@ func _draw_pad() -> void:
             pad.draw_colored_polygon(PackedVector2Array([at + d * 24.0, at - d * 14.0 + side * 24.0, at - d * 14.0 - side * 24.0]), col)
         var held: bool = v != Vector2.ZERO
         _ring(pad, c + v * 80.0, 55.0, Color(1.0, 0.6, 0.15, 0.6) if held else Color(1, 1, 1, 0.35), Color(1, 1, 1, 0.8))
+
+
+# steering wheel, do pedals aur D / R gear
+func _draw_wheel(drive: Node, pad: Control, state: Dictionary) -> void:
+    var c: Vector2 = drive.call("_wheel_base")
+    var a: float = drive.get("wheel_a")
+    var dark := Color(0.07, 0.07, 0.08, 0.92)
+    var red := Color(0.85, 0.1, 0.08, 0.95)
+    pad.draw_arc(c, 150.0, 0.0, TAU, 64, dark, 40.0, true)
+    for mid in [PI, 0.0]:          # dono haathon ki jagah lal
+        pad.draw_arc(c, 150.0, a + mid - 0.45, a + mid + 0.45, 24, red, 40.0, true)
+    for spoke in [0.0, PI / 2.0, PI]:
+        var d := Vector2.from_angle(a + spoke)
+        pad.draw_line(c + d * 40.0, c + d * 134.0, dark, 34.0, true)
+    _ring(pad, c, 55.0, dark, Color(0.75, 0.77, 0.8, 0.9))
+
+    _pedal(pad, drive.call("_gas_rect"), bool(state["up"]), "GAS")
+    _pedal(pad, drive.call("_brake_rect"), bool(state["down"]), "BRAKE")
+    var g: Vector2 = drive.call("_gear_base")
+    var back: bool = drive.get("gear_r")
+    _ring(pad, g, 60.0, Color(0.8, 0.15, 0.1, 0.7) if back else Color(0.04, 0.06, 0.09, 0.5), Color(1, 1, 1, 0.7))
+    _word(pad, g, "R" if back else "D", 56)
+
+
+func _pedal(pad: Control, box: Rect2, on: bool, name_text: String) -> void:
+    var r := box.grow(-6.0) if on else box
+    var bg := Color(1.0, 0.6, 0.15, 0.85) if on else Color(0.72, 0.74, 0.78, 0.8)
+    pad.draw_style_box(_box(bg, Color(0.1, 0.1, 0.12, 0.9), 20.0), r)
+    var y := r.position.y + 30.0
+    while y < r.end.y - 55.0:
+        pad.draw_line(Vector2(r.position.x + 18.0, y), Vector2(r.end.x - 18.0, y), Color(0.15, 0.15, 0.17, 0.75), 9.0)
+        y += 30.0
+    _word(pad, Vector2(r.get_center().x, r.end.y - 26.0), name_text, 24)
+
+
+# neeche beech mein gol speedometer
+func _draw_speedo(drive: Node, pad: Control) -> void:
+    var car = drive.get("car")
+    if car == null or not is_instance_valid(car):
+        return
+    var vp := get_viewport().get_visible_rect().size
+    var c := Vector2(vp.x / 2.0, vp.y - 115.0)
+    var kmh := absf(float(car.get("speed"))) * 3.6
+    _ring(pad, c, 100.0, Color(0.03, 0.05, 0.09, 0.6), Color(0.75, 0.8, 0.9, 0.8))
+    var from := PI * 0.75
+    var sweep := PI * 1.5
+    for i in 9:
+        var d := Vector2.from_angle(from + sweep * i / 8.0)
+        pad.draw_line(c + d * 78.0, c + d * 94.0, Color(1.0, 0.3, 0.2) if i >= 7 else Color.WHITE, 4.0)
+    var n := Vector2.from_angle(from + sweep * clampf(kmh / 160.0, 0.0, 1.0))
+    pad.draw_line(c, c + n * 82.0, Color(1.0, 0.25, 0.15), 6.0, true)
+    pad.draw_circle(c, 11.0, Color.WHITE)
+    _word(pad, c + Vector2(0, 42), str(int(kmh)), 40)
+    _word(pad, c + Vector2(0, 76), "km/h", 20)
 
 
 # upar daayen: Vice City jaisa kona. Naqshe ke neeche: jagah ka naam
