@@ -950,8 +950,6 @@ func _make_model_vehicle(key: String, pos: Vector3, rot: float) -> bool:
         inst.rotation.y = PI
     if key != "supercar":
         _strip_junk(inst)
-    if key == "aa_tank" or key == "cannon":
-        inst.add_to_group("chalao")
     body.add_child(inst)
     if key == "supercar":
         _setup_lods(inst)
