@@ -5,7 +5,7 @@ extends Node
 
 const PATH := "res://assets/models/sedan.glb"
 const SIZE := 0.85
-const NEAR := 35.0
+const NEAR := 60.0          # itni door tak asli model (zoom karne par aur door)
 # [neeche ka rang, darwazon/chhat ka rang, taxi]
 const LOOKS := [
     [Color(0.85, 0.86, 0.87), Color(0.85, 0.86, 0.87), false],   # safed

@@ -26,6 +26,10 @@ const VEHICLE_MODELS := {
     "bike_touring": {"path": "res://assets/models/touring-motorcycle.glb", "scale": 1.0, "flip": true, "collider": Vector3(0.6, 1.1, 1.9)},
     "bike_race": {"path": "res://assets/models/race-sport-bike.glb", "scale": 1.0, "flip": true, "collider": Vector3(0.8, 1.2, 2.6)},
     "bike_canopy": {"path": "res://assets/models/future-canopy-bike.glb", "scale": 1.0, "flip": true, "collider": Vector3(0.8, 1.2, 2.6)},
+    "family_suv": {"path": "res://assets/models/family-suv.glb", "scale": 1.0, "flip": true, "collider": Vector3(2.2, 1.9, 5.0)},
+    "coupe_suv": {"path": "res://assets/models/coupe-suv.glb", "scale": 1.0, "flip": true, "collider": Vector3(2.2, 1.75, 4.9)},
+    "three_suv": {"path": "res://assets/models/three-row-suv.glb", "scale": 1.0, "flip": true, "collider": Vector3(2.2, 1.8, 5.2)},
+    "pickup": {"path": "res://assets/models/sport-pickup.glb", "scale": 1.0, "flip": true, "collider": Vector3(2.2, 1.85, 5.6)},
     "aa_tank": {"path": "res://assets/models/anti-aircraft-tank.glb", "scale": 1.0, "flip": true, "collider": Vector3(3.4, 2.8, 6.6)},
     "cannon": {"path": "res://assets/models/self-propelled-cannon.glb", "scale": 1.0, "flip": true, "collider": Vector3(3.7, 3.0, 9.0)},
     "dog_trike": {"path": "res://assets/models/dog-carrier-trike.glb", "scale": 1.0, "flip": true, "collider": Vector3(0.95, 1.0, 2.3)},
@@ -453,6 +457,27 @@ func _street(bx: float, bz: float) -> void:
         p.set("dir", 1.0 if rng.randf() < 0.5 else -1.0)
         p.set("seed_v", rng.randi() % 100000)
         add_child(p)
+    _bus_stop(lx, bz)
+
+
+# [file, sadak ke saath chaurai]
+const SHELTERS := [["brick-bus-shelter", 3.9], ["wooden-bus-shelter", 3.7], ["bus-shelter-with-light-box", 4.4], ["double-bus-shelter", 8.0]]
+
+
+# sadak ke kinare kabhi shelter, kabhi sirf stop ka khamba
+func _bus_stop(lx: float, bz: float) -> void:
+    var roll := rng.randf()
+    if roll < 0.18:
+        var pick: Array = SHELTERS[rng.randi() % SHELTERS.size()]
+        var at := Vector3(lx + 6.3, 0.08, bz + 21.0)
+        var shelter := _prop(str(pick[0]), at, false)
+        if shelter:
+            shelter.rotation.y = -PI / 2.0      # khula rukh sadak ki taraf
+            _solid(at + Vector3(0.95, 1.2, 0), Vector3(0.25, 2.4, float(pick[1]) - 0.6))
+    elif roll < 0.30:
+        var pole := _prop("bus-stop-sign-pole", Vector3(lx + 5.6, 0.08, bz + 21.0), false)
+        if pole:
+            pole.rotation.y = -PI / 2.0
 
 
 # karkhane: chhat wale godown, chimni aur container
@@ -938,7 +963,14 @@ func _plate_label(parent: Node3D, pos: Vector3, text: String, facing_back: bool)
     parent.add_child(l)
 
 
+# bari gaariyan: model sirf ek dafa memory mein aata hai, har gaari usi ko istemaal karti hai
+const BIG_CARS := ["family_suv", "coupe_suv", "three_suv", "pickup"]
+const BIG_CHANCE := 0.18      # har 100 mein se taqreeban 18, zyada hon to phone atakta hai
+
+
 func _make_car(pos: Vector3, rot: float) -> void:
+    if rng.randf() < BIG_CHANCE and _make_model_vehicle(BIG_CARS[rng.randi() % BIG_CARS.size()], pos, rot):
+        return
     if preload("res://sedan.gd").make(self, pos, rot):
         return
     # Suzuki Mehran style hatchback. Front is -Z.
@@ -991,6 +1023,8 @@ func _make_model_vehicle(key: String, pos: Vector3, rot: float) -> bool:
         preload("res://sedan.gd").repaint(inst, rng)
     _limit_view(inst, 90.0)
     _shine(inst)
+    if key in BIG_CARS:
+        _dress_big(body, inst, csize)
     if key == "supercar":
         var anim = preload("res://car_anim.gd").new()
         anim.setup(inst)
@@ -999,6 +1033,36 @@ func _make_model_vehicle(key: String, pos: Vector3, rot: float) -> bool:
         body.set("accel", 14.0)
         body.set("brake", 30.0)
     return true
+
+
+# bari SUV: rang, ghoomte pahiye, aur bohat door se sada dabba (sedan wala hi nizaam, zoom ke saath)
+func _dress_big(body: Node3D, inst: Node3D, csize: Vector3) -> void:
+    var sedan := preload("res://sedan.gd")
+    var looks: Array = sedan.LOOKS
+    var color: Color = looks[rng.randi() % 6][0]
+    var paint: StandardMaterial3D = sedan._paint(color)
+    _near_big(inst, paint, sedan.NEAR)
+    sedan._far_box(body, Vector3(0, 0.75, 0), Vector3(csize.x - 0.3, 0.75, csize.z - 0.2), paint)
+    sedan._far_box(body, Vector3(0, 1.4, 0.3), Vector3(csize.x - 0.5, 0.6, csize.z * 0.55), paint)
+    var spinner = load("res://sedan.gd").new()
+    spinner.call("_find", inst)
+    body.add_child(spinner)
+
+
+func _near_big(n: Node, paint: Material, near: float) -> void:
+    var mi := n as MeshInstance3D
+    if mi and mi.mesh:
+        for s in mi.mesh.get_surface_count():
+            var m := mi.mesh.surface_get_material(s)
+            if m and m.resource_name.begins_with("Paint"):
+                mi.set_surface_override_material(s, paint)
+    var g := n as GeometryInstance3D
+    if g:
+        g.visibility_range_end = near
+        g.set_meta("lod", true)
+        g.add_to_group("sedan_near")
+    for ch in n.get_children():
+        _near_big(ch, paint, near)
 
 
 # gaari ke paint par aasman ki chamak
