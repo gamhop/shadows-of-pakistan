@@ -22,14 +22,14 @@ var wheels: Array = []
 var spin := 0.0
 
 
-static func make(city: Node, pos: Vector3, rot: float) -> bool:
+static func make(city: Node, pos: Vector3, rot: float, forced: int = -1) -> bool:
     if not ResourceLoader.exists(PATH):
         return false
     var scene := load(PATH) as PackedScene
     if scene == null:
         return false
     var rng: RandomNumberGenerator = city.get("rng")
-    var look: Array = LOOKS[rng.randi() % LOOKS.size()]
+    var look: Array = LOOKS[forced if forced >= 0 else rng.randi() % LOOKS.size()]
     var body: Node3D = city.call("_vehicle_body", pos, Vector3(1.9, 1.5, 4.2), rot)
     var model := scene.instantiate() as Node3D
     model.rotation.y = PI          # model ka aage +Z hai
@@ -41,12 +41,14 @@ static func make(city: Node, pos: Vector3, rot: float) -> bool:
     _far_box(body, Vector3(0, 0.65, 0), Vector3(1.8, 0.6, 4.2), low)
     _far_box(body, Vector3(0, 1.15, 0.25), Vector3(1.6, 0.45, 2.0), high)
     if look[2]:
+        body.set_meta("taxi", true)
+        _board(body)
         var sign_box := MeshInstance3D.new()
         var bm := BoxMesh.new()
-        bm.size = Vector3(0.55, 0.18, 0.25)
+        bm.size = Vector3(0.8, 0.26, 0.25)
         bm.material = _paint(Color(0.95, 0.9, 0.3))
         sign_box.mesh = bm
-        sign_box.position = Vector3(0, 1.4, 0.2)
+        sign_box.position = Vector3(0, 1.5, 0.2)
         sign_box.visibility_range_end = 150.0
         sign_box.set_meta("lod", true)
         body.add_child(sign_box)
@@ -54,6 +56,22 @@ static func make(city: Node, pos: Vector3, rot: float) -> bool:
     spinner.call("_find", model)
     body.add_child(spinner)
     return true
+
+
+# chhat ke board par TAXI (aage aur peeche)
+static func _board(body: Node3D) -> void:
+    for side in [-1.0, 1.0]:
+        var label := Label3D.new()
+        label.text = "TAXI"
+        label.font_size = 56
+        label.pixel_size = 0.004
+        label.outline_size = 0
+        label.modulate = Color(0.02, 0.02, 0.02)
+        label.position = Vector3(0, 1.5, 0.2 + side * 0.135)
+        label.rotation.y = 0.0 if side > 0.0 else PI
+        label.visibility_range_end = 80.0
+        label.set_meta("lod", true)
+        body.add_child(label)
 
 
 # supercar ka lal rang badalna (sirf "Paint" wale lal hisse)
