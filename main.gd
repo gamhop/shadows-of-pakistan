@@ -105,6 +105,7 @@ var run_touch := -1
 var run_on := false
 var driving := false
 var cam_yaw := 0.0
+var move_yaw := 0.0    # chalne ka rukh: joystick pakre hue camera ghumane se nahi badalta
 var cam_pitch := -0.12
 var health := 100.0
 var dying := false
@@ -327,7 +328,10 @@ func _make_player() -> void:
 
 func _physics_process(delta: float) -> void:
     cam_pivot.rotation = Vector3(cam_pitch, cam_yaw, 0.0)
-    var dir := Vector3(stick.x, 0.0, stick.y).rotated(Vector3.UP, cam_yaw)
+    var shooter := get_tree().get_first_node_in_group("gun")
+    if stick.length() <= 0.1 or (shooter and float(shooter.get("aim_t")) > 0.0):
+        move_yaw = cam_yaw    # joystick chhora, ya fire/aim: aage wahi jo camera dekh raha hai
+    var dir := Vector3(stick.x, 0.0, stick.y).rotated(Vector3.UP, move_yaw)
     if driving or dying:
         dir = Vector3.ZERO
     if bool(avatar.get("busy")):

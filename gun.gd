@@ -15,6 +15,8 @@ const MAG_POINT := Vector3(0.0, -0.15, -0.02) # magazine (reload mein baayan haa
 const HOLD := Vector3(0.05, -0.17, -0.07)
 const TORSO_TURN := -0.7                    # dhar thora tirchha, taake baayan haath rifle tak pohnche
 const NO_HAND := Vector3(0.0, 1.45, 0.0)     # kandhon ki haddi na mile to yahan
+const CARRY_PITCH := -0.05                    # bina fire ke rifle seedhi, hero ke muh wali taraf
+const FRONT_RAISE := 0.09                     # aage se dekhne par rifle itni ooper (saaf nazar aaye)
 # kalai grip se thora peeche rehti hai (daayen, ooper, aage)
 const R_WRIST := Vector3(0.03, 0.0, -0.06)
 const L_WRIST := Vector3(-0.05, -0.02, -0.03)
@@ -571,8 +573,18 @@ func _place() -> void:
     var hb := Basis(Vector3.UP, yaw)
     var grip_pos := shoulders + hb * HOLD
 
+    # FIRE / AIM na ho to rifle jism ke saath rahe, warna camera ghumane par haath peeche chale jate hain
+    var carry: bool = not running and aim_t <= 0.0
+    if carry:
+        pitch = CARRY_PITCH
+        var view := main_node.get("cam") as Camera3D
+        if view:
+            var look := -view.global_transform.basis.z
+            var facing := -(hb * Vector3.FORWARD).dot(Vector3(look.x, 0.0, look.z).normalized())
+            grip_pos.y += FRONT_RAISE * smoothstep(0.7, 0.97, facing)
+
     # crosshair ki taraf: naali se nishane tak ki seedhi line
-    if not running and has_target:
+    if not running and not carry and has_target:
         var muzzle_from_grip: Vector3 = (MUZZLE - GRIP) * LENGTH
         var d := target - grip_pos
         for i in 2:
