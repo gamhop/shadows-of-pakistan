@@ -182,7 +182,9 @@ func _process(delta: float) -> void:
         _take_draw("pad", drive.get("pad"), drive, "_draw_pad", _draw_pad)
         var enter = drive.get("btn")
         if enter:
-            _pill(enter, Vector2(1, 1), Vector2(-430, -600), Vector2(210, 84), 32)
+            # EXIT / ENTER horn ke ooper (paidal: MUKKA LAAT ke ooper)
+            var at := Vector2(-215, -610) if driving else Vector2(-425, -610)
+            _pill(enter, Vector2(1, 1), at, Vector2(190, 84), 32)
 
     _gun_buttons()
     _melee_buttons()
@@ -223,9 +225,24 @@ func _gun_buttons() -> void:
         b.visible = false
 
 
-# MUKKA aur LAAT apni jagah par rehte hain
+# MUKKA aur LAAT: gol, horn wali jagah ke saamne (sirf paidal; gaari mein melee.gd chhupa deta hai)
+# HORN: gol (sirf gaari mein)
 func _melee_buttons() -> void:
-    pass
+    var melee := _part("melee.gd")
+    if melee and melee.get("root"):
+        var list: Array = []
+        _buttons_in(melee.get("root"), list)
+        for b in list:
+            if not b.has_meta("hud_skin"):
+                b.set_meta("hud_skin", true)
+                var x: float = -500.0 if b.text == "PUNCH" else -350.0
+                _round(b, Vector2(x, -470), 130.0, 28)
+    var sound := _part("sound.gd")
+    if sound and sound.get("horn"):
+        var horn: Button = sound.get("horn")
+        if not horn.has_meta("hud_skin"):
+            horn.set_meta("hud_skin", true)
+            _round(horn, Vector2(-200, -480), 150.0, 32)
 
 
 func _other_buttons() -> void:
@@ -337,21 +354,25 @@ func _draw_crosshair(combat: Node, ui: Control) -> void:
         ui.draw_line(c + d * 8.0, c + d * 22.0, cc, 3.0)
 
 
-# gaari ke andar gol arrows (dabne ki jagah wahi purani bari hai)
+# gaari ke andar do joystick: baayan mudne ka, daayan gas/brake ka (teer ke nishan ke saath)
 func _draw_pad() -> void:
     var drive: Node = main_node.get("drive")
     var pad: Control = drive.get("pad")
     var state: Dictionary = drive.call("_pad_state")
-    var zones: Dictionary = drive.call("_zones")
-    var dirs := {"up": Vector2.UP, "down": Vector2.DOWN, "left": Vector2.LEFT, "right": Vector2.RIGHT}
-    for k in zones:
-        var rect: Rect2 = zones[k]
-        var at := rect.get_center()
-        var on: bool = state[k]
-        _ring(pad, at, 105.0, Color(1.0, 0.6, 0.15, 0.55) if on else Color(0.04, 0.06, 0.09, 0.3), Color(1, 1, 1, 0.45))
-        var d: Vector2 = dirs[k]
-        var side := Vector2(-d.y, d.x)
-        pad.draw_colored_polygon(PackedVector2Array([at + d * 40.0, at - d * 24.0 + side * 36.0, at - d * 24.0 - side * 36.0]), Color(1, 1, 1, 0.85))
+    for side_name in ["steer", "gas"]:
+        var c: Vector2 = drive.call("_base", side_name)
+        var big := 150.0      # drive.gd ka STICK_R
+        var v: Vector2 = drive.call("_stick", side_name)
+        _ring(pad, c, big, Color(0.04, 0.06, 0.09, 0.25), Color(1, 1, 1, 0.4))
+        var keys: Array = ["left", "right"] if side_name == "steer" else ["up", "down"]
+        for k in keys:
+            var d: Vector2 = {"up": Vector2.UP, "down": Vector2.DOWN, "left": Vector2.LEFT, "right": Vector2.RIGHT}[k]
+            var at := c + d * (big - 36.0)
+            var side := Vector2(-d.y, d.x)
+            var col := Color(1.0, 0.65, 0.15, 1.0) if state[k] else Color(1, 1, 1, 0.8)
+            pad.draw_colored_polygon(PackedVector2Array([at + d * 24.0, at - d * 14.0 + side * 24.0, at - d * 14.0 - side * 24.0]), col)
+        var held: bool = v != Vector2.ZERO
+        _ring(pad, c + v * 80.0, 55.0, Color(1.0, 0.6, 0.15, 0.6) if held else Color(1, 1, 1, 0.35), Color(1, 1, 1, 0.8))
 
 
 # upar daayen: Vice City jaisa kona. Naqshe ke neeche: jagah ka naam

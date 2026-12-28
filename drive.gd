@@ -170,7 +170,7 @@ func _enter(v: CharacterBody3D) -> void:
     if ejected:
         _toast("You pulled the driver out!")
     else:
-        _toast("Left thumb: steer   Right thumb: gas / brake")
+        _toast("Left stick: steer   Right stick: up gas, down brake")
 
 
 func _exit() -> void:
@@ -248,62 +248,40 @@ func _physics_process(delta: float) -> void:
         main_node.set("cam_pitch", lerpf(pitch, -0.3 if tank else -0.16, clampf(1.5 * delta, 0.0, 1.0)))
 
 
-# ------------------------------------------------------------ do-angoothe controls (gaari ke andar)
-# Bayen angoothe se: LEFT / RIGHT (mudna). Daayen angoothe se: GAS / BRAKE.
+# ------------------------------------------------------------ do joystick (gaari ke andar)
+# Bayan joystick: LEFT / RIGHT (mudna). Daayan joystick: upar GAS, neeche BRAKE.
 # Har ungli alag sunni jati hai, isliye mudte hue gas bhi dabi rehti hai.
-func _zones() -> Dictionary:
+const STICK_R := 150.0
+const STICK_DEAD := 0.22
+
+
+func _base(which: String) -> Vector2:
     var vp := get_viewport().get_visible_rect().size
-    return {
-        "left": Rect2(50.0, vp.y - 310.0, 250.0, 260.0),
-        "right": Rect2(300.0, vp.y - 310.0, 250.0, 260.0),
-        "up": Rect2(vp.x - 340.0, vp.y - 330.0, 280.0, 280.0),
-        "down": Rect2(vp.x - 660.0, vp.y - 330.0, 280.0, 280.0),
-    }
+    if which == "steer":
+        return Vector2(300.0, vp.y - 240.0)
+    return Vector2(vp.x - 210.0, vp.y - 210.0)
 
 
-func _in_pad(pos: Vector2) -> bool:
-    var z := _zones()
-    for k in z:
-        var r: Rect2 = z[k]
-        if r.has_point(pos):
-            return true
-    return false
+# ungli joystick ko kahan tak khisaka rahi hai (-1..1)
+func _stick(which: String) -> Vector2:
+    for t in pad_touches:
+        var held: Array = pad_touches[t]
+        if held[0] == which:
+            var v: Vector2 = ((held[1] as Vector2) - _base(which)) / (STICK_R * 0.65)
+            if which == "steer":
+                return Vector2(clampf(v.x, -1.0, 1.0), 0.0)
+            return Vector2(0.0, clampf(v.y, -1.0, 1.0))
+    return Vector2.ZERO
 
 
 func _pad_state() -> Dictionary:
-    var s := {"up": false, "down": false, "left": false, "right": false}
-    var z := _zones()
-    for t in pad_touches:
-        var pos: Vector2 = pad_touches[t]
-        for k in z:
-            var r: Rect2 = z[k]
-            if r.has_point(pos):
-                s[k] = true
-    return s
+    var x := _stick("steer").x
+    var y := _stick("gas").y
+    return {"left": x < -STICK_DEAD, "right": x > STICK_DEAD, "up": y < -STICK_DEAD, "down": y > STICK_DEAD}
 
 
 func _draw_pad() -> void:
-    var s := _pad_state()
-    var z := _zones()
-    var dirs := {"up": Vector2(0, -1), "down": Vector2(0, 1), "left": Vector2(-1, 0), "right": Vector2(1, 0)}
-    for k in z:
-        var r: Rect2 = z[k]
-        var on: bool = s[k]
-        var col := Color(1.0, 0.6, 0.2, 0.5) if on else Color(1, 1, 1, 0.14)
-        pad.draw_rect(r.grow(-5.0), col)
-        var d: Vector2 = dirs[k]
-        _arrow(r.get_center(), d, on)
-
-
-func _arrow(center: Vector2, dir: Vector2, pressed: bool) -> void:
-    var perp := Vector2(-dir.y, dir.x)
-    var pts := PackedVector2Array([
-        center + dir * 48.0,
-        center - dir * 30.0 + perp * 46.0,
-        center - dir * 30.0 - perp * 46.0,
-    ])
-    var col := Color(1.0, 0.6, 0.2, 0.95) if pressed else Color(1, 1, 1, 0.5)
-    pad.draw_colored_polygon(pts, col)
+    pass          # hud.gd banata hai
 
 
 func _input(event: InputEvent) -> void:
@@ -313,16 +291,18 @@ func _input(event: InputEvent) -> void:
     var t := event as InputEventScreenTouch
     if t:
         if t.pressed:
-            if _in_pad(t.position):
-                pad_touches[t.index] = t.position
-                get_viewport().set_input_as_handled()
+            for which in ["steer", "gas"]:
+                if t.position.distance_to(_base(which)) < STICK_R * 1.2:
+                    pad_touches[t.index] = [which, t.position]
+                    get_viewport().set_input_as_handled()
+                    break
         elif pad_touches.has(t.index):
             pad_touches.erase(t.index)
             get_viewport().set_input_as_handled()
         return
     var dr := event as InputEventScreenDrag
     if dr and pad_touches.has(dr.index):
-        pad_touches[dr.index] = dr.position
+        pad_touches[dr.index][1] = dr.position
         get_viewport().set_input_as_handled()
 
 
