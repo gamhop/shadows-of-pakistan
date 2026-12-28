@@ -296,16 +296,18 @@ func _process(delta: float) -> void:
 # ------------------------------------------------------------ player / coasting
 func _drive(delta: float) -> void:
     var t := throttle if mode == Mode.PLAYER else 0.0
+    var pace := float(Engine.get_meta("car_speed", 0.7))     # Settings: gaari ki speed
+    var pull := accel * (0.4 + 0.6 * pace)
     if t > 0.05:
         if speed < 0.0:
             speed = move_toward(speed, 0.0, brake * delta)
         else:
-            speed = move_toward(speed, max_speed * t, accel * delta)
+            speed = move_toward(speed, max_speed * pace * t, pull * delta)
     elif t < -0.05:
         if speed > 0.5:
             speed = move_toward(speed, 0.0, brake * delta)
         else:
-            speed = move_toward(speed, -max_speed * 0.3 * absf(t), accel * delta)
+            speed = move_toward(speed, -max_speed * 0.3 * pace * absf(t), pull * delta)
     else:
         speed = move_toward(speed, 0.0, 6.0 * delta)
 
@@ -423,11 +425,12 @@ func _ai(delta: float) -> void:
     honk_cd = maxf(honk_cd - delta, 0.0)
     yield_t = maxf(yield_t - delta, 0.0)
     ignore_t = maxf(ignore_t - delta, 0.0)
-    var target := ai_cruise
+    var cruise := ai_cruise * float(Engine.get_meta("car_speed", 0.7))
+    var target := cruise
     if ignore_t <= 0.0 and block_dist < INF:
         # rukawat jitni kareeb, utni dheemi (achanak brake nahi)
         var stop_d := 3.0 + speed * 0.6
-        target = ai_cruise * clampf((block_dist - stop_d) / 8.0, 0.0, 1.0)
+        target = cruise * clampf((block_dist - stop_d) / 8.0, 0.0, 1.0)
     # bahut der se phansi ho (aur wajah aap nahi) to thoda aage nikal jao
     if target == 0.0 and speed < 0.3 and not blocked_by_player:
         stuck_t += delta

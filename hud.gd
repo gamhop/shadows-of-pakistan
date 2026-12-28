@@ -314,6 +314,14 @@ func _draw_combat() -> void:
         var fb: Vector2 = combat.call("_fire_base")
         var down := int(combat.get("fire_touch")) != -1
         _ring(ui, fb, FIRE_R, Color(0.9, 0.2, 0.15, 0.7) if down else Color(0.8, 0.15, 0.1, 0.38), Color(1, 1, 1, 0.65))
+        if bool(Engine.get_meta("fire_stick", false)):
+            for d in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+                var at: Vector2 = fb + d * (FIRE_R - 14.0)
+                var side := Vector2(-d.y, d.x)
+                ui.draw_colored_polygon(PackedVector2Array([at + d * 9.0, at - d * 7.0 + side * 11.0, at - d * 7.0 - side * 11.0]), Color(1, 1, 1, 0.8))
+            if down:
+                var v: Vector2 = combat.call("_fire_stick")
+                _ring(ui, fb + v * 70.0, 34.0, Color(1.0, 0.6, 0.15, 0.7), Color.WHITE)
         _word(ui, fb + Vector2(0, -12), "FIRE", 40)
         var rocket := _rocket()
         var has_rocket: bool = rocket != null and bool(rocket.get("on"))
@@ -365,6 +373,9 @@ func _draw_pad() -> void:
     if bool(drive.call("_wheel_mode")):
         _draw_wheel(drive, pad, state)
         return
+    if bool(drive.call("_button_mode")):
+        _draw_buttons(drive, pad, state)
+        return
     for side_name in ["steer", "gas"]:
         var c: Vector2 = drive.call("_base", side_name)
         var big := 150.0      # drive.gd ka STICK_R
@@ -379,6 +390,20 @@ func _draw_pad() -> void:
             pad.draw_colored_polygon(PackedVector2Array([at + d * 24.0, at - d * 14.0 + side * 24.0, at - d * 14.0 - side * 24.0]), col)
         var held: bool = v != Vector2.ZERO
         _ring(pad, c + v * 80.0, 55.0, Color(1.0, 0.6, 0.15, 0.6) if held else Color(1, 1, 1, 0.35), Color(1, 1, 1, 0.8))
+
+
+# purane 4 gol arrow button
+func _draw_buttons(drive: Node, pad: Control, state: Dictionary) -> void:
+    var zones: Dictionary = drive.call("_zones")
+    var dirs := {"up": Vector2.UP, "down": Vector2.DOWN, "left": Vector2.LEFT, "right": Vector2.RIGHT}
+    for k in zones:
+        var rect: Rect2 = zones[k]
+        var at := rect.get_center()
+        var on: bool = state[k]
+        _ring(pad, at, 105.0, Color(1.0, 0.6, 0.15, 0.55) if on else Color(0.04, 0.06, 0.09, 0.3), Color(1, 1, 1, 0.45))
+        var d: Vector2 = dirs[k]
+        var side := Vector2(-d.y, d.x)
+        pad.draw_colored_polygon(PackedVector2Array([at + d * 40.0, at - d * 24.0 + side * 36.0, at - d * 24.0 - side * 36.0]), Color(1, 1, 1, 0.85))
 
 
 # steering wheel, do pedals aur D / R gear

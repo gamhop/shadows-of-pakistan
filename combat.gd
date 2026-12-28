@@ -26,6 +26,7 @@ var reload_left := 0.0
 var empty_left := 0.0  # khaali click, phir reload
 var cooldown := 0.0
 var fire_touch := -1
+var fire_pos := Vector2.ZERO     # FIRE wali ungli abhi kahan hai
 var kills := 0
 var alive := 0
 var flash_t := 0.0
@@ -160,15 +161,39 @@ func _input(event: InputEvent) -> void:
         if t.pressed:
             if fire_touch == -1 and t.position.distance_to(_fire_base()) < 115.0:
                 fire_touch = t.index
+                fire_pos = t.position
                 get_viewport().set_input_as_handled()
         elif t.index == fire_touch:
             fire_touch = -1
+    elif event is InputEventScreenDrag and event.index == fire_touch:
+        fire_pos = event.position
+
+
+# FIRE joystick kitna aur kidhar khiska hua hai (-1..1)
+func _fire_stick() -> Vector2:
+    if fire_touch == -1 or not bool(Engine.get_meta("fire_stick", false)):
+        return Vector2.ZERO
+    var v := ((fire_pos - _fire_base()) / 100.0).limit_length(1.0)
+    return v if v.length() > 0.2 else Vector2.ZERO
+
+
+# jidhar khiskao, nishana udhar chalta rahe
+func _steer_aim(delta: float) -> void:
+    var v := _fire_stick()
+    if v == Vector2.ZERO:
+        return
+    var cam := get_viewport().get_camera_3d()
+    var zoom := minf(cam.fov / 60.0, 1.0) if cam else 1.0
+    var k := zoom * float(Engine.get_meta("cam_sens", 1.0)) * delta
+    main_node.set("cam_yaw", float(main_node.get("cam_yaw")) - v.x * 2.2 * k)
+    main_node.set("cam_pitch", clampf(float(main_node.get("cam_pitch")) - v.y * 1.4 * k, -1.5, 0.95))
 
 
 func _process(delta: float) -> void:
     if get_tree().paused:
         fire_touch = -1
         return
+    _steer_aim(delta)
     flash_t = maxf(flash_t - delta, 0.0)
     hit_t = maxf(hit_t - delta, 0.0)
     head_t = maxf(head_t - delta, 0.0)

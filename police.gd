@@ -294,7 +294,7 @@ func _drive_car(car: Node3D, me: Vector3, driving: bool, delta: float) -> void:
         if not driving:
             _deploy(car)
         return
-    var step := minf((15.0 + wanted) * delta, dist)
+    var step := minf((15.0 + wanted) * float(Engine.get_meta("car_speed", 0.7)) * delta, dist)
     var pos := car.global_position + off
     var city := _city_of(pos)
     var dir: Vector3 = car.get_meta("dir")
@@ -308,10 +308,10 @@ func _drive_car(car: Node3D, me: Vector3, driving: bool, delta: float) -> void:
         # sadak ki lakeer par raho
         if along_x:
             dir = Vector3(signf(dir.x), 0, 0)
-            pos.z = move_toward(pos.z, _road(pos.z, p.z, grid), 8.0 * delta)
+            pos.z = move_toward(pos.z, _road(pos.z, p.z, grid), 8.0 * float(Engine.get_meta("car_speed", 0.7)) * delta)
         else:
             dir = Vector3(0, 0, signf(dir.z) if dir.z != 0.0 else 1.0)
-            pos.x = move_toward(pos.x, _road(pos.x, p.x, grid), 8.0 * delta)
+            pos.x = move_toward(pos.x, _road(pos.x, p.x, grid), 8.0 * float(Engine.get_meta("car_speed", 0.7)) * delta)
         var first := (p.x if along_x else p.z) - grid / 2.0 * PITCH
         var a := pos.x if along_x else pos.z
         var b := a + (dir.x if along_x else dir.z) * step

@@ -177,7 +177,7 @@ func _enter(v: CharacterBody3D) -> void:
     if ejected:
         _toast("You pulled the driver out!")
     else:
-        _toast("Steering wheel + pedals" if _wheel_mode() else "Left stick: steer   Right stick: up gas, down brake")
+        _toast("Steering wheel + pedals" if _wheel_mode() else ("Left: steer   Right: gas / brake"))
 
 
 func _exit() -> void:
@@ -292,7 +292,34 @@ func _stick(which: String) -> Vector2:
 
 
 func _wheel_mode() -> bool:
-    return bool(Engine.get_meta("steering_wheel", false))
+    return int(Engine.get_meta("drive_mode", 1)) == 2
+
+
+func _button_mode() -> bool:
+    return int(Engine.get_meta("drive_mode", 1)) == 0
+
+
+# purane 4 button: baayen mudna, daayen gas / brake
+func _zones() -> Dictionary:
+    var vp := get_viewport().get_visible_rect().size
+    return {
+        "left": Rect2(50.0, vp.y - 310.0, 250.0, 260.0),
+        "right": Rect2(300.0, vp.y - 310.0, 250.0, 260.0),
+        "up": Rect2(vp.x - 340.0, vp.y - 330.0, 280.0, 280.0),
+        "down": Rect2(vp.x - 660.0, vp.y - 330.0, 280.0, 280.0),
+    }
+
+
+func _zone_state() -> Dictionary:
+    var s := {"up": false, "down": false, "left": false, "right": false}
+    var z := _zones()
+    for t in pad_touches:
+        var pos: Vector2 = pad_touches[t][1]
+        for k in z:
+            var r: Rect2 = z[k]
+            if r.has_point(pos):
+                s[k] = true
+    return s
 
 
 func _wheel_base() -> Vector2:
@@ -357,6 +384,8 @@ func _wheel_input(event: InputEvent) -> void:
 func _pad_state() -> Dictionary:
     if _wheel_mode():
         return {"left": wheel_a < -0.1, "right": wheel_a > 0.1, "up": _held("pgas"), "down": _held("pbrake")}
+    if _button_mode():
+        return _zone_state()
     var x := _stick("steer").x
     var y := _stick("gas").y
     return {"left": x < -STICK_DEAD, "right": x > STICK_DEAD, "up": y < -STICK_DEAD, "down": y > STICK_DEAD}
@@ -376,6 +405,15 @@ func _input(event: InputEvent) -> void:
     var t := event as InputEventScreenTouch
     if t:
         if t.pressed:
+            if _button_mode():
+                var z := _zones()
+                for k in z:
+                    var r: Rect2 = z[k]
+                    if r.has_point(t.position):
+                        pad_touches[t.index] = ["btn", t.position]
+                        get_viewport().set_input_as_handled()
+                        break
+                return
             for which in ["steer", "gas"]:
                 if t.position.distance_to(_base(which)) < STICK_R * 1.2:
                     pad_touches[t.index] = [which, t.position]

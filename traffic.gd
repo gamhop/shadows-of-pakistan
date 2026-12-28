@@ -191,7 +191,7 @@ func _place_of(c: Dictionary) -> Array:
 # Door wali gaari sirf hisaab mein aage barhti hai
 func _advance(c: Dictionary, delta: float) -> void:
     if c.has("hw"):
-        var s: float = c["s"] + c["sgn"] * c["cruise"] * delta
+        var s: float = c["s"] + c["sgn"] * c["cruise"] * float(Engine.get_meta("car_speed", 0.7)) * delta
         var total := Roads.length(c["hw"])
         if s < 4.0 or s > total - 4.0:
             c["sgn"] = -c["sgn"]
@@ -201,7 +201,7 @@ func _advance(c: Dictionary, delta: float) -> void:
     var is_z := absf(dir.z) > 0.5
     var da := dir.z if is_z else dir.x
     var a: float = c["along"]
-    var b := a + da * float(c["cruise"]) * delta
+    var b := a + da * float(c["cruise"]) * float(Engine.get_meta("car_speed", 0.7)) * delta
     var half := Roads.half(c["city"])
     if b * da > half - 14.0:
         c["dir"] = -dir
