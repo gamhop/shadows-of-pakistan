@@ -25,6 +25,7 @@ var time_left := 0.0
 var fare := 0
 var rides := 0
 var wait := 0.0
+var was_in := false         # taxi mein baithne ka lamha pakarne ke liye
 
 
 func _ready() -> void:
@@ -70,8 +71,12 @@ func _on_btn() -> void:
         if not _give_taxi():
             _toast("Pehle shehar mein aayen")
             return
-        _toast("Peeli taxi sadak par hai, us mein baithen")
-    state = PICK
+        _toast("Peeli taxi sadak par hai, baithte hi kaam shuru hoga")
+        return
+    _start()
+
+
+func _start() -> void:
     rides = 0
     _new_rider()
 
@@ -281,19 +286,29 @@ func _process(delta: float) -> void:
     btn.visible = not paused
     info.visible = not paused and state != OFF
     btn.text = "TAXI KAAM" if state == OFF else "TAXI BAND"
-    if paused or state == OFF:
+    if paused:
+        return
+    var car := _car()
+    var in_taxi := car != null and car.has_meta("taxi") and not car.has_meta("wreck")
+    if not in_taxi:
+        was_in = false
+        if state != OFF:
+            _stop("Taxi se utre, kaam band")
+    elif not was_in and _city_at(_here() + Roads.offset()) >= 0:
+        was_in = true
+        if state == OFF:
+            _start()       # baithte hi kaam khud shuru
+    if state == OFF:
         return
     if bool(main_node.get("dying")):
         _stop("Mission khatam")
         return
-    var car := _car()
-    var in_taxi := car != null and car.has_meta("taxi") and not car.has_meta("wreck")
     var stopped := in_taxi and absf(float(car.get("speed"))) < 2.0
     var target := beacon.global_position
     var d := _dist(_here(), target)
     match state:
         PICK:
-            info.text = "Sawari %d m door" % int(d) if in_taxi else "Peeli taxi mein baithen"
+            info.text = "Sawari %d m door" % int(d)
             if stopped and d < REACH:
                 if rider and is_instance_valid(rider):
                     rider.visible = false
@@ -308,8 +323,6 @@ func _process(delta: float) -> void:
         RIDE:
             time_left -= delta
             info.text = "Manzil %d m   |   %d sec   |   Rs %d" % [int(d), int(ceil(maxf(time_left, 0.0))), fare]
-            if not in_taxi:
-                info.text = "Taxi mein wapas aayen!   %d sec" % int(ceil(maxf(time_left, 0.0)))
             if time_left <= 0.0:
                 _toast("Der ho gayi, sawari utar gayi")
                 _clear()
