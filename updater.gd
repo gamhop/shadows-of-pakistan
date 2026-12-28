@@ -144,6 +144,8 @@ func _attach() -> void:
         menu = null
         return
     var list: Node = (menu.get("btn_preset") as Button).get_parent()
+    if list is GridContainer:
+        list = list.get_parent()
     list.add_child(action)
     list.move_child(action, 1)
     var gear: Button = menu.get("gear")

@@ -184,6 +184,7 @@ func _steer_aim(delta: float) -> void:
         return
     var cam := get_viewport().get_camera_3d()
     var zoom := minf(cam.fov / 60.0, 1.0) if cam else 1.0
+    v *= v.length()          # thora khiskao = bareek nishana
     var k := zoom * float(Engine.get_meta("cam_sens", 1.0)) * delta
     main_node.set("cam_yaw", float(main_node.get("cam_yaw")) - v.x * 2.2 * k)
     main_node.set("cam_pitch", clampf(float(main_node.get("cam_pitch")) - v.y * 1.4 * k, -1.5, 0.95))
@@ -194,6 +195,7 @@ func _process(delta: float) -> void:
         fire_touch = -1
         return
     _steer_aim(delta)
+    _auto_aim(delta)
     flash_t = maxf(flash_t - delta, 0.0)
     hit_t = maxf(hit_t - delta, 0.0)
     head_t = maxf(head_t - delta, 0.0)
@@ -250,6 +252,41 @@ func _aim_point() -> Vector2:
         var pitch: float = main_node.get("cam_pitch")
         y = lerpf(y, low, clampf((0.1 - pitch) / 0.22, 0.0, 1.0))
     return Vector2(vp.x / 2.0, y)
+
+
+# FIRE daba ho aur dushman crosshair ke qareeb ho to nishana narmi se us par jaye
+func _auto_aim(delta: float) -> void:
+    if fire_touch == -1 or bool(main_node.get("driving")) or _fire_stick().length() > 0.7:
+        return
+    var cam := get_viewport().get_camera_3d()
+    if cam == null or holder == null:
+        return
+    var aim := _aim_point()
+    var best := Vector3.ZERO
+    var best_d := 130.0
+    for n in holder.get_children():
+        if not n.has_method("take_damage") or n.get("dead"):
+            continue
+        var chest: Vector3 = n.global_position + Vector3(0, 1.2, 0)
+        if cam.is_position_behind(chest) or cam.global_position.distance_to(chest) > 60.0:
+            continue
+        var d := cam.unproject_position(chest).distance_to(aim)
+        if d >= best_d:
+            continue
+        var q := PhysicsRayQueryParameters3D.create(cam.global_position, chest)
+        q.exclude = [(main_node.get("player") as CharacterBody3D).get_rid()]
+        var hit := cam.get_world_3d().direct_space_state.intersect_ray(q)
+        if hit.is_empty() or hit["collider"] == n:      # deewar ke peeche nahi
+            best = chest
+            best_d = d
+    if best == Vector3.ZERO:
+        return
+    var now := cam.project_ray_normal(aim)
+    var want := (best - cam.project_ray_origin(aim)).normalized()
+    var k := clampf(6.0 * delta, 0.0, 1.0)
+    var dyaw := angle_difference(atan2(-now.x, -now.z), atan2(-want.x, -want.z))
+    main_node.set("cam_yaw", float(main_node.get("cam_yaw")) + dyaw * k)
+    main_node.set("cam_pitch", clampf(float(main_node.get("cam_pitch")) + (asin(want.y) - asin(now.y)) * k, -1.5, 0.95))
 
 
 func _shoot() -> void:
@@ -345,7 +382,7 @@ func _fire_feel(muzzle: Vector3) -> void:
     main_node.set("cam_pitch", clampf(cp + kick, -1.5, 0.95))
     recoil_off += kick
     var cy: float = main_node.get("cam_yaw")
-    main_node.set("cam_yaw", cy + rng.randf_range(-0.004, 0.004))
+    main_node.set("cam_yaw", cy)
     var cam := get_viewport().get_camera_3d()
     if cam:
         cam.fov -= 1.6

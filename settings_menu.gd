@@ -47,7 +47,53 @@ func _ready() -> void:
             sun = c as DirectionalLight3D
     _load()
     _build_ui()
+    _prettify()
     _apply()
+
+
+# do khane wali tarteeb, gol kinare: poora menu screen mein aa jata hai
+func _prettify() -> void:
+    var box := btn_preset.get_parent() as VBoxContainer
+    var grid := GridContainer.new()
+    grid.columns = 2
+    grid.add_theme_constant_override("h_separation", 14)
+    grid.add_theme_constant_override("v_separation", 14)
+    var close: Button = null
+    for c in box.get_children():
+        if c is Button and (c as Button).text == "Close":
+            close = c
+        elif c is Button:
+            box.remove_child(c)
+            grid.add_child(c)
+            (c as Button).custom_minimum_size = Vector2(540, 84)
+            (c as Button).add_theme_font_size_override("font_size", 30)
+            _style(c, Color(0.13, 0.16, 0.22))
+    box.add_child(grid)
+    box.add_theme_constant_override("separation", 16)
+    if close:
+        box.move_child(close, -1)
+        close.custom_minimum_size = Vector2(540, 84)
+        close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+        _style(close, Color(0.6, 0.2, 0.14))
+    var n: Node = box
+    while n and not (n is PanelContainer):
+        n = n.get_parent()
+    if n:
+        var bg := StyleBoxFlat.new()
+        bg.bg_color = Color(0.05, 0.07, 0.1, 0.95)
+        bg.border_color = Color(1.0, 0.65, 0.2, 0.8)
+        bg.set_border_width_all(3)
+        bg.set_corner_radius_all(28)
+        (n as PanelContainer).add_theme_stylebox_override("panel", bg)
+
+
+func _style(b: Button, color: Color) -> void:
+    for st in ["normal", "hover", "pressed"]:
+        var s := StyleBoxFlat.new()
+        s.bg_color = color.lightened(0.2) if st == "pressed" else color
+        s.set_corner_radius_all(20)
+        b.add_theme_stylebox_override(st, s)
+    b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 
 
 func _make_button(text: String, min_size: Vector2) -> Button:
