@@ -26,6 +26,57 @@ var wait := 0.0
 var shots: Array = []        # [node, rukh, umar, gaari ka rid]
 var sight: Control           # nishan: gola yahin lagega
 var sight_at := Vector3.ZERO
+var aim_finger := -1
+var aim_pos := Vector2.ZERO
+
+const AIM_R := 80.0             # chota joystick (nali ghumane ka)
+const TURN_SPEED := 1.1         # radian fi second
+const LIFT_SPEED := 0.4
+const LOW := -0.14
+const HIGH := 0.45
+const REST := -0.08             # seedhi haalat mein gola taqreeban 26 m par
+
+
+# chota joystick EXIT button ke saamne
+func _aim_base() -> Vector2:
+    var vp := get_viewport().get_visible_rect().size
+    return Vector2(vp.x - 400.0, vp.y - 650.0)
+
+
+func _aim_stick() -> Vector2:
+    if aim_finger == -1:
+        return Vector2.ZERO
+    var v := ((aim_pos - _aim_base()) / (AIM_R * 0.8)).limit_length(1.0)
+    return Vector2(v.x if absf(v.x) > 0.2 else 0.0, v.y if absf(v.y) > 0.35 else 0.0)
+
+
+# tank ki nali wale hisse (AA tank: do bandooqen, tope: Main_Gun)
+func _guns(car: Node3D) -> Array:
+    var out: Array = []
+    for nm in ["Main_Gun", "Guns_L", "Guns_R"]:
+        var g := car.find_child(nm, true, false) as Node3D
+        if g:
+            out.append(g)
+    return out
+
+
+# joystick ke mutabik turret aur nali ghumao
+func _turn_gun(car: Node3D, delta: float) -> void:
+    var v := _aim_stick()
+    var yaw := float(car.get_meta("aim_yaw", 0.0))
+    var lift := float(car.get_meta("aim_lift", REST))
+    if v != Vector2.ZERO:
+        for p in car.find_children("*", "AnimationPlayer", true, false):
+            (p as AnimationPlayer).stop()      # CHALAO wali harkat nali na roke
+        yaw = wrapf(yaw - v.x * TURN_SPEED * delta, -PI, PI)
+        lift = clampf(lift - v.y * LIFT_SPEED * delta, LOW, HIGH)
+    car.set_meta("aim_yaw", yaw)
+    car.set_meta("aim_lift", lift)
+    var turret := car.find_child("Turret", true, false) as Node3D
+    if turret:
+        turret.rotation.y = yaw
+    for g in _guns(car):
+        (g as Node3D).rotation.x = -lift
 
 
 func _ready() -> void:
@@ -37,22 +88,22 @@ func _ready() -> void:
     box.bg_color = Color(0.8, 0.2, 0.1, 0.55)
     box.border_color = Color(1, 1, 1, 0.7)
     box.set_border_width_all(3)
-    box.set_corner_radius_all(90)
+    box.set_corner_radius_all(75)
     panel.add_theme_stylebox_override("panel", box)
     add_child(panel)
-    panel.anchor_left = 0.5
-    panel.anchor_right = 0.5
+    panel.anchor_left = 1.0
+    panel.anchor_right = 1.0
     panel.anchor_top = 1.0
     panel.anchor_bottom = 1.0
-    panel.offset_left = -90.0
-    panel.offset_right = 90.0
-    panel.offset_top = -340.0
-    panel.offset_bottom = -160.0
+    panel.offset_left = -445.0
+    panel.offset_right = -295.0
+    panel.offset_top = -555.0
+    panel.offset_bottom = -405.0
     var word := Label.new()
     word.text = "CANNON"
     word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     word.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-    word.add_theme_font_size_override("font_size", 40)
+    word.add_theme_font_size_override("font_size", 28)
     panel.add_child(word)
     word.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     panel.visible = false
@@ -66,12 +117,24 @@ func _ready() -> void:
 
 
 func _muzzle(car: Node3D) -> Vector3:
+    var sum := Vector3.ZERO
+    var count := 0
+    for nm in ["Main_Gun_Flash", "Guns_L_Flash", "Guns_R_Flash"]:
+        var tip := car.find_child(nm, true, false) as Node3D
+        if tip:
+            sum += tip.global_position
+            count += 1
+    if count > 0:
+        return sum / float(count) + _aim_dir(car) * 0.4
     var size: Vector3 = car.get("size")
     var front := -car.global_transform.basis.z.normalized()
     return car.global_position + Vector3(0, size.y * 0.75, 0) + front * (size.z * 0.5 + 0.5)
 
 
 func _aim_dir(car: Node3D) -> Vector3:
+    var guns := _guns(car)
+    if not guns.is_empty():       # jidhar nali, udhar gola (model ki nali +Z par hai)
+        return (guns[0] as Node3D).global_transform.basis.z.normalized()
     var size: Vector3 = car.get("size")
     var front := -car.global_transform.basis.z.normalized()
     return (front * RANGE + Vector3(0, -size.y * 0.75, 0)).normalized()
@@ -95,7 +158,23 @@ func _aim_point(car: Node3D) -> Vector3:
     return hit["position"]
 
 
+func _draw_aim_stick() -> void:
+    var c := _aim_base()
+    var v := _aim_stick()
+    var white := Color(1, 1, 1, 0.85)
+    sight.draw_circle(c, AIM_R, Color(0.04, 0.06, 0.09, 0.3))
+    sight.draw_arc(c, AIM_R, 0.0, TAU, 40, Color(1, 1, 1, 0.45), 3.0, true)
+    for d in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+        var at: Vector2 = c + d * (AIM_R - 16.0)
+        var side := Vector2(-d.y, d.x)
+        sight.draw_colored_polygon(PackedVector2Array([at + d * 11.0, at - d * 7.0 + side * 12.0, at - d * 7.0 - side * 12.0]), white)
+    var knob := c + v * 40.0
+    sight.draw_circle(knob, 30.0, Color(1.0, 0.6, 0.15, 0.7) if aim_finger != -1 else Color(1, 1, 1, 0.4))
+    sight.draw_arc(knob, 30.0, 0.0, TAU, 32, white, 3.0, true)
+
+
 func _draw_sight() -> void:
+    _draw_aim_stick()
     var cam := main_node.get("cam") as Camera3D
     if cam == null or cam.is_position_behind(sight_at):
         return
@@ -158,10 +237,21 @@ func _tank() -> Array:
 func _input(event: InputEvent) -> void:
     if not panel.visible:
         finger = -1
+        aim_finger = -1
         return
-    if event is InputEventScreenTouch:
+    if event is InputEventScreenDrag and event.index == aim_finger:
+        aim_pos = event.position
+        get_viewport().set_input_as_handled()
+    elif event is InputEventScreenTouch:
         if event.pressed and panel.get_global_rect().has_point(event.position):
             finger = event.index
+            get_viewport().set_input_as_handled()
+        elif event.pressed and event.position.distance_to(_aim_base()) < AIM_R * 1.1:
+            aim_finger = event.index
+            aim_pos = event.position
+            get_viewport().set_input_as_handled()
+        elif not event.pressed and event.index == aim_finger:
+            aim_finger = -1
             get_viewport().set_input_as_handled()
         elif not event.pressed and event.index == finger:
             finger = -1
@@ -201,6 +291,7 @@ func _fire(car: Node3D) -> void:
 func _physics_process(delta: float) -> void:
     var tank := _tank()
     if not tank.is_empty():
+        _turn_gun(tank[0], delta)
         _crush(tank[0])
         sight_at = _aim_point(tank[0])
     if shots.is_empty():

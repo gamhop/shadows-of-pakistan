@@ -243,7 +243,7 @@ func _physics_process(delta: float) -> void:
         cp.global_position = car.global_position + Vector3(0, 5.2 if tank else 2.2, 0)
     if int(main_node.get("look_touch")) == -1:
         var yaw: float = main_node.get("cam_yaw")
-        main_node.set("cam_yaw", lerp_angle(yaw, car.rotation.y, clampf(1.8 * delta, 0.0, 1.0)))
+        main_node.set("cam_yaw", lerp_angle(yaw, car.rotation.y + float(car.get_meta("aim_yaw", 0.0)), clampf(1.8 * delta, 0.0, 1.0)))
         var pitch: float = main_node.get("cam_pitch")
         main_node.set("cam_pitch", lerpf(pitch, -0.3 if tank else -0.16, clampf(1.5 * delta, 0.0, 1.0)))
 
