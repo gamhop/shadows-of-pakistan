@@ -16,6 +16,10 @@ const GEAR := [
     ["beret", "Beret", 400, 0.28, 0.16, false],
 ]
 
+# motorcycle helmet ki jagah (sar ki haddi se: daayen, ooper, aage) aur aage se neeche jhukao
+const MOTO_AT := Vector3(-0.004, 0.114, 0.072)
+const MOTO_TILT := 16.0
+
 var main_node: Node
 var ice_btn: Button
 var topi_btn: Button
@@ -186,9 +190,16 @@ func _dress() -> void:
             break
     if bone < 0:
         return
-    var at: Vector3 = skel.global_transform * skel.get_bone_global_pose(bone).origin
-    worn.global_position = at + Vector3(0, float(worn_info[4]), 0)
-    worn.global_rotation = Vector3(0, player.global_rotation.y + PI, 0)
+    var pose := skel.get_bone_global_pose(bone)
+    if worn_info[0] == "motorcycle-helmet":
+        # sar ke saath jhukta aur ghoomta hai
+        var turn := pose.basis.orthonormalized() * skel.get_bone_global_rest(bone).basis.orthonormalized().inverse()
+        var facing := skel.global_transform.basis.orthonormalized() * turn
+        worn.global_position = skel.global_transform * (pose.origin + turn * MOTO_AT)
+        worn.global_basis = facing * Basis(Vector3.RIGHT, deg_to_rad(MOTO_TILT))
+    else:
+        worn.global_position = skel.global_transform * pose.origin + Vector3(0, float(worn_info[4]), 0)
+        worn.global_rotation = Vector3(0, player.global_rotation.y + PI, 0)
     worn.visible = true
 
 
