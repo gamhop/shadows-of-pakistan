@@ -308,7 +308,7 @@ func _sync(budget: int, first: bool) -> void:
             waiting.append([wd, c, wp, info[1]])
     waiting.sort_custom(func(x, y): return x[0] < y[0])
     for item in waiting:
-        if budget <= 0 or real >= MAX_REAL:
+        if budget <= 0 or real >= (MAX_REAL / 2 if Engine.get_meta("fast", true) else MAX_REAL):
             break
         var c: Dictionary = item[1]
         var d: float = item[0]

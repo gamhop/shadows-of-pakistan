@@ -24,6 +24,8 @@ var fire_stick := false     # FIRE: false = sada button, true = joystick (khiska
 var btn_wheel: Button
 var btn_speed: Button
 var btn_fire: Button
+var fast := true            # TEZ (FPS): kam resolution, door ki gaariyan sada
+var btn_fast: Button
 
 var sun: DirectionalLight3D
 var menu: Control
@@ -110,6 +112,9 @@ func _build_ui() -> void:
     box.add_child(title)
 
     var bsize := Vector2(760, 66)
+    btn_fast = _make_button("", bsize)
+    btn_fast.pressed.connect(_on_fast)
+    box.add_child(btn_fast)
     btn_preset = _make_button("", bsize)
     btn_preset.pressed.connect(_on_preset)
     box.add_child(btn_preset)
@@ -141,6 +146,11 @@ func _build_ui() -> void:
     var btn_close := _make_button("Close", bsize)
     btn_close.pressed.connect(_close)
     box.add_child(btn_close)
+
+
+func _on_fast() -> void:
+    fast = not fast
+    _apply()
 
 
 func _on_preset() -> void:
@@ -228,6 +238,15 @@ func _apply() -> void:
             vp.msaa_3d = Viewport.MSAA_2X
         2:
             vp.msaa_3d = Viewport.MSAA_4X
+    # TEZ: 3D kam resolution par banta hai (buttons aur likhai saaf rehte hain)
+    Engine.set_meta("fast", fast)
+    vp.scaling_3d_scale = 0.6 if fast else 1.0
+    if fast:
+        vp.msaa_3d = Viewport.MSAA_DISABLED
+    var cam = get_parent().get("cam")
+    if cam:
+        cam.far = 300.0 if fast else 400.0
+    preload("res://sedan.gd").zoom_range(get_tree(), 1.0)
     Engine.max_fps = FPS_VALUES[fps_idx]
     Engine.set_meta("cam_sens", SENS_VALUES[sens_idx])
     fps_label.visible = show_fps
@@ -236,6 +255,7 @@ func _apply() -> void:
 
 
 func _refresh() -> void:
+    btn_fast.text = "Graphics: " + ("TEZ (zyada FPS)" if fast else "Khoobsurat")
     btn_wheel.text = "Driving: " + DRIVE_NAMES[drive_mode]
     btn_speed.text = "Gaari ki speed: " + SPEED_NAMES[speed_idx]
     btn_fire.text = "FIRE: " + ("Joystick" if fire_stick else "Button")
@@ -288,6 +308,7 @@ func _save() -> void:
     cfg.set_value("g", "drive_mode", drive_mode)
     cfg.set_value("g", "speed_idx", speed_idx)
     cfg.set_value("g", "fire_stick", fire_stick)
+    cfg.set_value("g", "fast", fast)
     cfg.save(SAVE_PATH)
 
 
@@ -306,3 +327,4 @@ func _load() -> void:
     drive_mode = cfg.get_value("g", "drive_mode", 2 if cfg.get_value("g", "wheel", false) else 1)
     speed_idx = cfg.get_value("g", "speed_idx", speed_idx)
     fire_stick = cfg.get_value("g", "fire_stick", fire_stick)
+    fast = cfg.get_value("g", "fast", fast)

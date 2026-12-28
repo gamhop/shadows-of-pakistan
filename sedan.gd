@@ -22,6 +22,11 @@ var wheels: Array = []
 var spin := 0.0
 
 
+# TEZ mode mein asli model sirf qareeb
+static func near_dist() -> float:
+    return 32.0 if Engine.get_meta("fast", true) else NEAR
+
+
 static func make(city: Node, pos: Vector3, rot: float, forced: int = -1) -> bool:
     if not ResourceLoader.exists(PATH):
         return false
@@ -122,7 +127,7 @@ static func _dress(n: Node, low: Material, high: Material) -> void:
                 mi.set_surface_override_material(s, _paint(Color(0.03, 0.05, 0.07)))
     var g := n as GeometryInstance3D
     if g:
-        g.visibility_range_end = NEAR
+        g.visibility_range_end = near_dist()
         g.set_meta("lod", true)
         g.add_to_group("sedan_near")
     for child in n.get_children():
@@ -136,7 +141,7 @@ static func _far_box(body: Node3D, pos: Vector3, size: Vector3, mat: Material) -
     bm.material = mat
     mi.mesh = bm
     mi.position = pos
-    mi.visibility_range_begin = NEAR
+    mi.visibility_range_begin = near_dist()
     mi.visibility_range_end = 170.0
     mi.set_meta("lod", true)
     mi.add_to_group("sedan_far")
@@ -144,7 +149,7 @@ static func _far_box(body: Node3D, pos: Vector3, size: Vector3, mat: Material) -
 
 
 static func zoom_range(tree: SceneTree, k: float) -> void:
-    var at := minf(NEAR * k, 168.0)
+    var at := minf(near_dist() * k, 168.0)
     for g in tree.get_nodes_in_group("sedan_near"):
         (g as GeometryInstance3D).visibility_range_end = at
     for g in tree.get_nodes_in_group("sedan_far"):

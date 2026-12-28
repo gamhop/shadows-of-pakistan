@@ -1021,7 +1021,7 @@ func _make_model_vehicle(key: String, pos: Vector3, rot: float) -> bool:
     if key == "supercar":
         _setup_lods(inst)
         preload("res://sedan.gd").repaint(inst, rng)
-    _limit_view(inst, 90.0)
+    _limit_view(inst, 55.0 if Engine.get_meta("fast", true) else 90.0)
     _shine(inst)
     if key in BIG_CARS:
         _dress_big(body, inst, csize)
@@ -1041,7 +1041,7 @@ func _dress_big(body: Node3D, inst: Node3D, csize: Vector3) -> void:
     var looks: Array = sedan.LOOKS
     var color: Color = looks[rng.randi() % 6][0]
     var paint: StandardMaterial3D = sedan._paint(color)
-    _near_big(inst, paint, sedan.NEAR)
+    _near_big(inst, paint, sedan.near_dist())
     sedan._far_box(body, Vector3(0, 0.75, 0), Vector3(csize.x - 0.3, 0.75, csize.z - 0.2), paint)
     sedan._far_box(body, Vector3(0, 1.4, 0.3), Vector3(csize.x - 0.5, 0.6, csize.z * 0.55), paint)
     var spinner = load("res://sedan.gd").new()
