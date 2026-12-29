@@ -7,7 +7,7 @@ const DakuRig := preload("res://daku_rig.gd")
 var look := 0
 var title := "Boss"
 var max_hp := 600.0       # aam dushman 100
-var reward := 5000
+var reward := 2000
 var extra_cd := -0.6      # goli ke darmiyan waqfa: minus = tez
 var size := 1.12
 
@@ -16,7 +16,7 @@ func _ready() -> void:
 	if look > 0:
 		title = "Bandit %d" % look
 		max_hp = 130.0
-		reward = 700
+		reward = 300
 		extra_cd = 0.8
 		size = 1.0
 		if look == 2:

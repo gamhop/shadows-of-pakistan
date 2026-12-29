@@ -253,7 +253,7 @@ func _process(_delta: float) -> void:
 			service = "doctor"
 	btn.visible = service != ""
 	if btn.visible:
-		btn.text = "Buy medicine  Rs 150  (health +50)" if service == "pharmacy" else "Doctor check-up  Rs 400  (full health)"
+		btn.text = "Buy medicine  Rs 300  (health +50)" if service == "pharmacy" else "Doctor check-up  Rs 800  (full health)"
 
 
 func _use() -> void:
@@ -261,7 +261,7 @@ func _use() -> void:
 	var survival = main_node.get("survival")
 	if eco == null or survival == null:
 		return
-	var price := 150 if service == "pharmacy" else 400
+	var price := 300 if service == "pharmacy" else 800
 	if float(main_node.get("health")) >= 100.0:
 		survival.call("_show_toast", "Health is already full")
 	elif not eco.call("spend", price):

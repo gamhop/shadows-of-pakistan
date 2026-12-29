@@ -185,9 +185,9 @@ func _steer_aim(delta: float) -> void:
     var cam := get_viewport().get_camera_3d()
     var zoom := minf(cam.fov / 60.0, 1.0) if cam else 1.0
     v *= v.length()          # thora khiskao = bareek nishana
-    var k := zoom * float(Engine.get_meta("cam_sens", 1.0)) * delta
-    main_node.set("cam_yaw", float(main_node.get("cam_yaw")) - v.x * 2.2 * k)
-    main_node.set("cam_pitch", clampf(float(main_node.get("cam_pitch")) - v.y * 1.4 * k, -1.5, 0.95))
+    var k := zoom * minf(float(Engine.get_meta("cam_sens", 1.0)), 1.0) * delta
+    main_node.set("cam_yaw", float(main_node.get("cam_yaw")) - v.x * 1.1 * k)
+    main_node.set("cam_pitch", clampf(float(main_node.get("cam_pitch")) - v.y * 0.7 * k, -1.5, 0.95))
 
 
 func _process(delta: float) -> void:
@@ -256,7 +256,7 @@ func _aim_point() -> Vector2:
 
 # FIRE daba ho aur dushman crosshair ke qareeb ho to nishana narmi se us par jaye
 func _auto_aim(delta: float) -> void:
-    if fire_touch == -1 or bool(main_node.get("driving")) or _fire_stick().length() > 0.7:
+    if fire_touch == -1 or bool(main_node.get("driving")) or bool(Engine.get_meta("fire_stick", false)):
         return
     var cam := get_viewport().get_camera_3d()
     if cam == null or holder == null:

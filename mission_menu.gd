@@ -7,7 +7,7 @@ const RACE_AT := Vector3(32.5, 0, 32.5)     # race.gd ka pehla ghera
 # naam, tareeqa
 const LIST := [
     ["Taxi Job", "Sit in the yellow taxi, pick up a passenger and drop them off."],
-    ["Car / Bike Race", "Drive into the circle in a car or bike. 2 laps. Win Rs 2000, plus Rs 3000 for a new record."],
+    ["Car / Bike Race", "Drive into the circle in a car or bike. 2 laps. Win Rs 1000, plus Rs 1000 for a new record."],
     ["Stunt loop", "Drive fast into the loop on the east side of the plaza."],
     ["Street Money", "Pick up cash and water bottles from the road."],
     ["Ambulance", "Sit in the ambulance, pick up patients and rush them to the hospital."],

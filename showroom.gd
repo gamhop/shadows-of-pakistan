@@ -14,31 +14,31 @@ const MAX_GARAGE := 6
 const MAX_GUARDS := 3
 
 const VEHICLES := [
-    {"key": "bike_scooter", "name": "Scooter", "price": 1500},
-    {"key": "bike_cafe", "name": "Cafe Racer", "price": 3000},
-    {"key": "bike_street", "name": "Street", "price": 3500},
-    {"key": "bike_enduro", "name": "Enduro", "price": 4000},
-    {"key": "bike_chopper", "name": "Chopper", "price": 5500},
-    {"key": "bike_cruiser", "name": "Cruiser", "price": 6000},
-    {"key": "bike_sport", "name": "Sport", "price": 8000},
-    {"key": "bike_touring", "name": "Touring", "price": 9000},
-    {"key": "bike_race", "name": "Race Sport", "price": 12000},
-    {"key": "bike_canopy", "name": "Future Canopy", "price": 20000},
-    {"key": "dog_trike", "name": "Dog Carrier Trike", "price": 2500},
-    {"key": "rickshaw", "name": "Rickshaw", "price": 2500},
-    {"key": "car", "name": "Car (Mehran)", "price": 5000},
-    {"key": "truck", "name": "Truck", "price": 12000},
-    {"key": "humvee", "name": "Humvee", "price": 15000},
-    {"key": "supercar", "name": "Supercar (vinish.dev, CC BY 4.0)", "price": 50000},
+    {"key": "bike_scooter", "name": "Scooter", "price": 3000},
+    {"key": "bike_cafe", "name": "Cafe Racer", "price": 6000},
+    {"key": "bike_street", "name": "Street", "price": 7000},
+    {"key": "bike_enduro", "name": "Enduro", "price": 8000},
+    {"key": "bike_chopper", "name": "Chopper", "price": 11000},
+    {"key": "bike_cruiser", "name": "Cruiser", "price": 12000},
+    {"key": "bike_sport", "name": "Sport", "price": 16000},
+    {"key": "bike_touring", "name": "Touring", "price": 18000},
+    {"key": "bike_race", "name": "Race Sport", "price": 24000},
+    {"key": "bike_canopy", "name": "Future Canopy", "price": 40000},
+    {"key": "dog_trike", "name": "Dog Carrier Trike", "price": 5000},
+    {"key": "rickshaw", "name": "Rickshaw", "price": 5000},
+    {"key": "car", "name": "Car (Mehran)", "price": 10000},
+    {"key": "truck", "name": "Truck", "price": 24000},
+    {"key": "humvee", "name": "Humvee", "price": 30000},
+    {"key": "supercar", "name": "Supercar (vinish.dev, CC BY 4.0)", "price": 100000},
 ]
 const AxeKit := preload("res://axe_kit.gd")
-const ROCKET_PRICE := 40000
-const GUARD_PRICES := [4000, 6000, 9000]
+const ROCKET_PRICE := 80000
+const GUARD_PRICES := [8000, 12000, 18000]
 const WEAPONS := [
     {"name": "Rifle (starter)", "damage": 20.0, "rate": 0.12, "mag": 30, "price": 0},
-    {"name": "Assault Rifle", "damage": 28.0, "rate": 0.10, "mag": 40, "price": 6000},
-    {"name": "Machine Gun", "damage": 30.0, "rate": 0.07, "mag": 90, "price": 14000},
-    {"name": "Heavy Rifle", "damage": 55.0, "rate": 0.14, "mag": 30, "price": 25000},
+    {"name": "Assault Rifle", "damage": 28.0, "rate": 0.10, "mag": 40, "price": 12000},
+    {"name": "Machine Gun", "damage": 30.0, "rate": 0.07, "mag": 90, "price": 28000},
+    {"name": "Heavy Rifle", "damage": 55.0, "rate": 0.14, "mag": 30, "price": 50000},
 ]
 
 var main_node: Node

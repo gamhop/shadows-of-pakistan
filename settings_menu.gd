@@ -24,6 +24,8 @@ var fire_stick := false     # FIRE: false = sada button, true = joystick (khiska
 var btn_wheel: Button
 var btn_speed: Button
 var btn_fire: Button
+var btn_smoke: Button
+var smoke := true           # dhund: true = mausam jaisa, false = bilkul saaf
 var fast := true            # TEZ (FPS): kam resolution, door ki gaariyan sada
 var btn_fast: Button
 const TIME_NAMES := ["Apne aap", "Hamesha din", "Hamesha raat"]
@@ -195,6 +197,9 @@ func _build_ui() -> void:
     btn_fire = _make_button("", bsize)
     btn_fire.pressed.connect(_on_fire)
     box.add_child(btn_fire)
+    btn_smoke = _make_button("", bsize)
+    btn_smoke.pressed.connect(_on_smoke)
+    box.add_child(btn_smoke)
     var btn_close := _make_button("Close", bsize)
     btn_close.pressed.connect(_close)
     box.add_child(btn_close)
@@ -273,6 +278,11 @@ func _on_fire() -> void:
     _apply()
 
 
+func _on_smoke() -> void:
+    smoke = not smoke
+    _apply()
+
+
 func _on_wheel() -> void:
     drive_mode = (drive_mode + 1) % 3
     _apply()
@@ -282,6 +292,7 @@ func _apply() -> void:
     Engine.set_meta("drive_mode", drive_mode)
     Engine.set_meta("car_speed", SPEED_VALUES[speed_idx])
     Engine.set_meta("fire_stick", fire_stick)
+    Engine.set_meta("smoke", smoke)
     if sun:
         sun.shadow_enabled = false   # saye hamesha band
         sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
@@ -318,6 +329,7 @@ func _refresh() -> void:
     btn_wheel.text = "Driving: " + DRIVE_NAMES[drive_mode]
     btn_speed.text = "Car speed: " + SPEED_NAMES[speed_idx]
     btn_fire.text = "FIRE: " + ("Joystick" if fire_stick else "Button")
+    btn_smoke.text = "Smoke: " + ("On" if smoke else "Off")
     btn_preset.text = "Quality: " + (PRESETS[preset] if preset >= 0 else "Custom")
     btn_shadows.text = "Shadows: Off"
     btn_shadows.disabled = true
@@ -367,6 +379,7 @@ func _save() -> void:
     cfg.set_value("g", "drive_mode", drive_mode)
     cfg.set_value("g", "speed_idx", speed_idx)
     cfg.set_value("g", "fire_stick", fire_stick)
+    cfg.set_value("g", "smoke", smoke)
     cfg.set_value("g", "fast", fast)
     cfg.set_value("g", "time_mode", time_mode)
     cfg.save(SAVE_PATH)
@@ -387,5 +400,6 @@ func _load() -> void:
     drive_mode = cfg.get_value("g", "drive_mode", 2 if cfg.get_value("g", "wheel", false) else 1)
     speed_idx = cfg.get_value("g", "speed_idx", speed_idx)
     fire_stick = cfg.get_value("g", "fire_stick", fire_stick)
+    smoke = cfg.get_value("g", "smoke", smoke)
     fast = cfg.get_value("g", "fast", fast)
     time_mode = cfg.get_value("g", "time_mode", time_mode)

@@ -5,15 +5,15 @@ extends CanvasLayer
 const Roads := preload("res://roads.gd")
 const Showroom := preload("res://showroom.gd")
 const SAVE := "user://topi.json"
-const ICE_PRICE := 100
+const ICE_PRICE := 200
 const ICE_HEALTH := 25.0
 # file, naam, daam, chaurai, sar ki haddi se unchai, helmet hai?
 const GEAR := [
-    ["motorcycle-helmet", "Motorcycle Helmet", 800, 0.30, 0.10, true],
-    ["motocross-helmet", "Motocross Helmet", 1000, 0.30, 0.10, true],
-    ["combat-helmet", "Army Helmet", 1500, 0.29, 0.13, true],
-    ["fedora", "Fedora", 500, 0.34, 0.16, false],
-    ["beret", "Beret", 400, 0.28, 0.16, false],
+    ["motorcycle-helmet", "Motorcycle Helmet", 1600, 0.30, 0.10, true],
+    ["motocross-helmet", "Motocross Helmet", 2000, 0.30, 0.10, true],
+    ["combat-helmet", "Army Helmet", 3000, 0.29, 0.13, true],
+    ["fedora", "Fedora", 1000, 0.34, 0.16, false],
+    ["beret", "Beret", 800, 0.28, 0.16, false],
 ]
 
 # motorcycle helmet ki jagah (sar ki haddi se: daayen, ooper, aage) aur aage se neeche jhukao
@@ -166,7 +166,7 @@ func _make(g: Array) -> Node3D:
     return holder
 
 
-const SUIT_PRICE := 1500
+const SUIT_PRICE := 3000
 const SUIT_CODE := """shader_type spatial;
 uniform sampler2D tex;
 void fragment() {

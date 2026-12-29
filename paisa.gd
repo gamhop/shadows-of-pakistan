@@ -15,11 +15,11 @@ const PITCH := 65.0
 const ROAD_AT := 32.5            # sadak = shehar ke markaz se 32.5 + 65n
 # [raqam, model file, bara karne ka hisaab, kitni baar (100 mein se), naam]
 const LOOT := [
-    [5000, "bank_cards", 5.0, 35, "Bank card"],
-    [7500, "money_bag", 2.2, 30, "Money bag"],
-    [10000, "cash_briefcase", 1.6, 20, "Cash briefcase"],
-    [15000, "gold_bar", 3.0, 12, "Gold bar"],
-    [25000, "gold_stack", 2.2, 3, "Gold pile"],
+    [500, "bank_cards", 5.0, 35, "Bank card"],
+    [800, "money_bag", 2.2, 30, "Money bag"],
+    [1200, "cash_briefcase", 1.6, 20, "Cash briefcase"],
+    [2000, "gold_bar", 3.0, 12, "Gold bar"],
+    [5000, "gold_stack", 2.2, 3, "Gold pile"],
 ]
 
 var main_node: Node
@@ -317,7 +317,7 @@ func _take_arm(arm: String, title: String) -> void:
         have = (eco.get("weapons_owned") as Array).has(i)
     var msg := "%s added to your weapons" % title
     if have:
-        var cash := maxi(int(price / 10.0), 200)
+        var cash := maxi(int(price / 25.0), 100)
         eco.call("add_money", cash)
         msg = "%s sold  +Rs %d" % [title, cash]
     else:

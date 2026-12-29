@@ -47,7 +47,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _reward() -> void:
-    var prize := int(air * 4.0) * 100
+    var prize := int(air * 4.0) * 40
     var eco = main_node.get("economy")
     if eco:
         eco.call("add_money", prize)

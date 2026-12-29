@@ -103,6 +103,7 @@ func _process(delta: float) -> void:
     fog = move_toward(fog, PLAN[step][4], RATE * delta)
 
     var dull := maxf(cloud, fog * 0.7)
+    env.fog_enabled = bool(Engine.get_meta("smoke", true))    # Settings: Smoke On/Off
     env.fog_density = float(base["fog"]) + fog * 0.035 + rain * 0.007
     env.fog_light_color = (base["fog_color"] as Color).lerp(GREY, dull)
     env.fog_sky_affect = lerpf(float(base["affect"]), 0.95, fog)

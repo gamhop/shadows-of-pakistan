@@ -185,7 +185,7 @@ func _buy() -> void:
     if eco == null or survival == null:
         return
     var medicine := "PHARMACY" in near_name
-    var price := 200 if medicine else 80
+    var price := 400 if medicine else 160
     var gain := 50.0 if medicine else 20.0
     if float(main_node.get("health")) >= 100.0:
         survival.call("_show_toast", "Health is already full")
@@ -239,4 +239,4 @@ func _process(delta: float) -> void:
     btn.visible = near_name != ""
     if btn.visible:
         var medicine := "PHARMACY" in near_name
-        btn.text = "%s:  %s  Rs %d" % [near_name, "medicine" if medicine else "eat", 200 if medicine else 80]
+        btn.text = "%s:  %s  Rs %d" % [near_name, "medicine" if medicine else "eat", 400 if medicine else 160]

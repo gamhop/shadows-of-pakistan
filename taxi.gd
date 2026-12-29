@@ -317,7 +317,7 @@ func _process(delta: float) -> void:
                 var way := absf(to.x - target.x) + absf(to.z - target.z)
                 var pace := float(Engine.get_meta("car_speed", 0.7))
                 time_left = 35.0 + way / (12.0 * pace)
-                fare = 100 + int(way * 0.6)
+                fare = 60 + int(way * 0.3)
                 _mark(to, "Drop-off")
                 state = RIDE
                 _toast("Passenger is in. Fare Rs %d" % fare)

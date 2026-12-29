@@ -161,5 +161,5 @@ func _finish(done: bool) -> void:
     if done:
         var eco = main_node.get("economy")
         if eco:
-            eco.call("add_money", 500)
-        _toast("Loop complete!  +Rs 500")
+            eco.call("add_money", 200)
+        _toast("Loop complete!  +Rs 200")

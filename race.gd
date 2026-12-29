@@ -5,8 +5,8 @@ extends CanvasLayer
 const Roads := preload("res://roads.gd")
 const SAVE := "user://race.json"
 const LAPS := 2
-const REWARD := 2000
-const BONUS := 3000          # naya record
+const REWARD := 1000
+const BONUS := 1000          # naya record
 # plaza ke mashriq mein ramp aur loop wale blocks ke gird ki sadkein
 const POINTS := [Vector3(32.5, 0, 32.5), Vector3(162.5, 0, 32.5), Vector3(162.5, 0, -32.5), Vector3(32.5, 0, -32.5)]
 
@@ -59,7 +59,36 @@ func _ready() -> void:
             best = float(data.get("best", 0.0))
 
 
+# upar wala teer agle ghere ki taraf (taxi jaisa)
+var aimed := -1
+
+
+func _point_arrow(index: int) -> void:
+    if index == aimed:
+        return
+    var map: Node = null
+    for c in main_node.get_children():
+        var sc: Script = c.get_script()
+        if sc and sc.resource_path == "res://map.gd":
+            map = c
+    if map == null:
+        return
+    aimed = index
+    if index < 0:
+        if str(map.get("dest_name")) == "Race":
+            map.call("_clear_dest")
+        return
+    var at: Vector3 = POINTS[index]
+    map.set("dest", Vector2(at.x, at.z))
+    map.set("dest_name", "Race")
+    map.set("has_dest", true)
+    var me: Array = map.call("_me")
+    if not me.is_empty():
+        map.call("_make_route", me[0])
+
+
 func _process(delta: float) -> void:
+    _point_arrow(passed % POINTS.size() if state == "run" else -1)
     var player := main_node.get("player") as Node3D
     if player == null:
         return
@@ -103,7 +132,7 @@ func _process(delta: float) -> void:
         "run":
             t += delta
             var total := POINTS.size() * LAPS
-            rivals.run(delta, POINTS, total)
+            rivals.run(delta, POINTS, total, passed, here + Roads.offset())
             label.text = "Lap %d/%d    %.1f s    %d racers finished" % [mini((passed - 1) / POINTS.size() + 1, LAPS), LAPS, t, rivals.finished()]
             if inside:
                 passed += 1

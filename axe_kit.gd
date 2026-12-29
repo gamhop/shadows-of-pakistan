@@ -5,9 +5,9 @@ extends RefCounted
 # "grip" = model mein haath ki jagah.
 
 const KINDS := [
-    {"name": "Double Axe", "path": "res://assets/models/axe_double.glb", "scale": 0.95, "grip": Vector3(-0.37, 0.022, 0.0), "damage": 70.0, "range": 2.4, "time": 0.7, "price": 5000},
-    {"name": "Great Axe", "path": "res://assets/models/axe_great.glb", "scale": 0.85, "grip": Vector3(-0.62, 0.022, -0.072), "damage": 120.0, "range": 2.9, "time": 1.0, "price": 9000},
-    {"name": "Bearded Axe", "path": "res://assets/models/axe_bearded.glb", "scale": 0.95, "grip": Vector3(-0.34, 0.017, -0.09), "damage": 55.0, "range": 2.2, "time": 0.55, "price": 3000},
+    {"name": "Double Axe", "path": "res://assets/models/axe_double.glb", "scale": 0.95, "grip": Vector3(-0.37, 0.022, 0.0), "damage": 70.0, "range": 2.4, "time": 0.7, "price": 10000},
+    {"name": "Great Axe", "path": "res://assets/models/axe_great.glb", "scale": 0.85, "grip": Vector3(-0.62, 0.022, -0.072), "damage": 120.0, "range": 2.9, "time": 1.0, "price": 18000},
+    {"name": "Bearded Axe", "path": "res://assets/models/axe_bearded.glb", "scale": 0.95, "grip": Vector3(-0.34, 0.017, -0.09), "damage": 55.0, "range": 2.2, "time": 0.55, "price": 6000},
     {"name": "Great Maul", "path": "res://assets/models/maul.glb", "scale": 0.95, "grip": Vector3(-0.5, 0.028, 0.0), "damage": 80.0, "range": 2.4, "time": 0.8, "price": 0},
 ]
 

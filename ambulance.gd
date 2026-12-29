@@ -280,7 +280,7 @@ func _new_patient() -> void:
     health = 100.0
     var far := _dist(_here(), at) + _dist(at, _hospital_spot())
     drain = 100.0 / (45.0 + far / 9.0)        # waqt faasle ke hisab se
-    pay = 300 + int(far * 0.7)
+    pay = 150 + int(far * 0.35)
     state = GO
     _toast("Emergency! A patient needs help")
 
@@ -455,7 +455,7 @@ func _process(delta: float) -> void:
                 saved += 1
                 var money := int(pay * (0.5 + health / 200.0))
                 if saved % 5 == 0:
-                    money += 2000
+                    money += 800
                 var eco = main_node.get("economy")
                 if eco:
                     eco.call("add_money", money)

@@ -19,13 +19,13 @@ const ROOMS := [
 ]
 # [shakal, naam, qeemat, dere mein jagah]
 const ROSTER := [
-    [0, "Boss", 5000, Vector3(0.0, 0.1, -9.0)],
-    [1, "Sher Khan", 2000, Vector3(-4.0, 0.1, -8.0)],
-    [2, "Pehalwan", 2500, Vector3(4.0, 0.1, -8.0)],
-    [3, "Bilal", 1500, Vector3(-8.0, 0.1, -6.0)],
-    [4, "Naqabposh", 2000, Vector3(8.0, 0.1, -6.0)],
-    [5, "Hamza", 2500, Vector3(-6.0, 0.1, -1.0)],
-    [6, "Chacha", 3000, Vector3(6.0, 0.1, -1.0)],
+    [0, "Boss", 10000, Vector3(0.0, 0.1, -9.0)],
+    [1, "Sher Khan", 4000, Vector3(-4.0, 0.1, -8.0)],
+    [2, "Pehalwan", 5000, Vector3(4.0, 0.1, -8.0)],
+    [3, "Bilal", 3000, Vector3(-8.0, 0.1, -6.0)],
+    [4, "Naqabposh", 4000, Vector3(8.0, 0.1, -6.0)],
+    [5, "Hamza", 5000, Vector3(-6.0, 0.1, -1.0)],
+    [6, "Chacha", 6000, Vector3(6.0, 0.1, -1.0)],
 ]
 
 var main_node: Node

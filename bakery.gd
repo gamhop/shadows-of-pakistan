@@ -12,12 +12,12 @@ const BOTTLE_REFUND := 15
 const Roads := preload("res://roads.gd")
 const MODEL_DIR := "res://assets/models/"
 const CATALOG := [
-    {"name": "Bread", "heal": 20, "price": 30, "kind": 1, "amount": 1, "model": "", "prim": "bread", "scale": 1.6},
-    {"name": "Water Bottle", "heal": 10, "price": 40, "kind": 0, "amount": 1, "model": "", "prim": "water", "scale": 1.6},
-    {"name": "Eggs", "heal": 30, "price": 150, "kind": 1, "amount": 2, "model": "egg-carton.glb", "prim": "box", "scale": 1.8},
-    {"name": "Chips", "heal": 15, "price": 60, "kind": 1, "amount": 1, "model": "chips-bag.glb", "prim": "box", "scale": 1.8},
-    {"name": "Cereal", "heal": 40, "price": 200, "kind": 1, "amount": 2, "model": "cereal-box.glb", "prim": "box", "scale": 1.7},
-    {"name": "Medkit", "heal": 100, "price": 300, "kind": 2, "amount": 1, "model": "", "prim": "medkit", "scale": 1.6},
+    {"name": "Bread", "heal": 20, "price": 60, "kind": 1, "amount": 1, "model": "", "prim": "bread", "scale": 1.6},
+    {"name": "Water Bottle", "heal": 10, "price": 80, "kind": 0, "amount": 1, "model": "", "prim": "water", "scale": 1.6},
+    {"name": "Eggs", "heal": 30, "price": 300, "kind": 1, "amount": 2, "model": "egg-carton.glb", "prim": "box", "scale": 1.8},
+    {"name": "Chips", "heal": 15, "price": 120, "kind": 1, "amount": 1, "model": "chips-bag.glb", "prim": "box", "scale": 1.8},
+    {"name": "Cereal", "heal": 40, "price": 400, "kind": 1, "amount": 2, "model": "cereal-box.glb", "prim": "box", "scale": 1.7},
+    {"name": "Medkit", "heal": 100, "price": 600, "kind": 2, "amount": 1, "model": "", "prim": "medkit", "scale": 1.6},
 ]
 const TABLE_X := [-6.5, -3.9, -1.3, 1.3, 3.9, 6.5]
 

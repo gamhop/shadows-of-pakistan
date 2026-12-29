@@ -8,6 +8,9 @@ const Roads := preload("res://roads.gd")
 var list: Array = []      # {node, pos, next, speed, top, grid, done}
 var main_node: Node
 
+# har hareef aap ki gaari ki top speed ka itna hissa chalata hai
+const SKILL := [0.78, 0.83, 0.88, 0.93]
+
 
 func spawn(main: Node, points: Array, bike: bool) -> void:
     clear()
@@ -49,7 +52,7 @@ func spawn(main: Node, points: Array, bike: bool) -> void:
         var side := (3.2 if bike else 4.0) * (-1.0 if i % 2 == 0 else 1.0)
         var grid := start + Vector3(-6.0 * float(i / 2), 0, side)
         list.append({"node": n, "pos": grid - Vector3(28, 0, 0), "grid": grid, "next": 1,
-                "speed": 0.0, "top": (15.0 if bike else 18.0) + float(i) * 1.2, "done": false})
+                "speed": 0.0, "skill": SKILL[i], "done": false})
 
 
 # sab apni jagah par pahunch gaye?
@@ -62,11 +65,27 @@ func gather(delta: float) -> bool:
     return all_in
 
 
-func run(delta: float, points: Array, total: int) -> void:
+func run(delta: float, points: Array, total: int, passed: int, here: Vector3) -> void:
+    # aap ki apni gaari aur Settings ki "Car speed" ke hisaab se
+    var pace := float(Engine.get_meta("car_speed", 0.7))
+    var car = main_node.get("drive").get("car")
+    var best := 20.0
+    var accel := 8.0
+    if car != null and is_instance_valid(car):
+        best = float(car.get("max_speed"))
+        accel = float(car.get("accel"))
+    var top := best * pace
+    var pull := accel * (0.4 + 0.6 * pace) * 0.7
+    var seg: float = (points[0] as Vector3).distance_to(points[1])
+    var mine: float = passed * seg - here.distance_to(points[passed % points.size()])
     for r in list:
         if r["done"]:
             continue
-        r["speed"] = move_toward(r["speed"], r["top"], 7.0 * delta)
+        # aage nikal jayen to thora dheere, peeche reh jayen to thora tez
+        var theirs: float = int(r["next"]) * seg - (r["pos"] as Vector3).distance_to(points[r["next"] % points.size()])
+        var band := clampf((mine - theirs) / 120.0, -1.0, 1.0)
+        var goal: float = top * float(r["skill"]) * (1.0 + band * (0.06 if band > 0.0 else 0.12))
+        r["speed"] = move_toward(r["speed"], goal, pull * delta)
         var target: Vector3 = points[r["next"] % points.size()]
         var to: Vector3 = target - r["pos"]
         r["pos"] = (r["pos"] as Vector3).move_toward(target, r["speed"] * delta)
