@@ -1,0 +1,117 @@
+extends CanvasLayer
+
+# Settings ke sath MISSION button: game ke saare kaam ek list mein.
+const Roads := preload("res://roads.gd")
+const RACE_AT := Vector3(32.5, 0, 32.5)     # race.gd ka pehla ghera
+
+# naam, tareeqa
+const LIST := [
+    ["Taxi ka kaam", "Peeli taxi mein baithein, sawari uthayen aur manzil par chhorein."],
+    ["Gaari / bike race", "Gaari ya bike se hare ghere mein aayein. 2 chakkar. Inaam Rs 2000, naye record par aur Rs 3000."],
+    ["Stunt loop", "Plaza ke mashriq mein loop par bike ya gaari tez raftar se le jayen."],
+    ["Sadak ke paise", "Sadak par pare note aur pani ki botalein uthayen."],
+]
+
+var main_node: Node
+var btn: Button
+var panel: Control
+var where: Label
+
+
+func _ready() -> void:
+    main_node = get_parent()
+    layer = 11
+    process_mode = Node.PROCESS_MODE_ALWAYS
+    var root := Control.new()
+    root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    add_child(root)
+    root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    btn = _button("MISSION", Vector2(190, 66), Color(0.85, 0.5, 0.08))
+    btn.pressed.connect(_open.bind(true))
+    root.add_child(btn)
+
+    panel = ColorRect.new()
+    (panel as ColorRect).color = Color(0, 0, 0, 0.75)
+    panel.visible = false
+    root.add_child(panel)
+    panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    var center := CenterContainer.new()
+    panel.add_child(center)
+    center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    var box := VBoxContainer.new()
+    box.add_theme_constant_override("separation", 14)
+    center.add_child(box)
+    box.add_child(_label("MISSIONS", 46, Color(1.0, 0.75, 0.2)))
+    for i in LIST.size():
+        var b := _button(LIST[i][0], Vector2(820, 80), Color(0.13, 0.16, 0.22))
+        b.pressed.connect(_pick.bind(i))
+        box.add_child(b)
+    where = _label("Kisi mission par dabayein", 30, Color.WHITE)
+    where.custom_minimum_size = Vector2(820, 120)
+    where.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    box.add_child(where)
+    var close := _button("Close", Vector2(400, 80), Color(0.6, 0.2, 0.14))
+    close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+    close.pressed.connect(_open.bind(false))
+    box.add_child(close)
+
+
+func _button(text: String, size: Vector2, color: Color) -> Button:
+    var b := Button.new()
+    b.text = text
+    b.focus_mode = Control.FOCUS_NONE
+    b.custom_minimum_size = size
+    b.add_theme_font_size_override("font_size", 30)
+    for st in ["normal", "hover", "pressed"]:
+        var s := StyleBoxFlat.new()
+        s.bg_color = color.lightened(0.2) if st == "pressed" else color
+        s.set_corner_radius_all(20)
+        b.add_theme_stylebox_override(st, s)
+    return b
+
+
+func _label(text: String, size: int, color: Color) -> Label:
+    var l := Label.new()
+    l.text = text
+    l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    l.add_theme_font_size_override("font_size", size)
+    l.add_theme_color_override("font_color", color)
+    return l
+
+
+func _open(on: bool) -> void:
+    panel.visible = on
+    get_tree().paused = on
+
+
+func _part(file: String) -> Node:
+    for c in main_node.get_children():
+        var sc: Script = c.get_script()
+        if sc and sc.resource_path == "res://" + file:
+            return c
+    return null
+
+
+func _pick(i: int) -> void:
+    var text: String = LIST[i][1]
+    var player := main_node.get("player") as Node3D
+    if i == 1 and player:
+        var d: Vector3 = RACE_AT - (player.global_position + Roads.offset())
+        text += "\nRace ka ghera %d m door hai." % int(Vector2(d.x, d.z).length())
+    if i == 0:
+        var taxi := _part("taxi.gd")
+        if taxi and int(taxi.get("state")) == 0:
+            _open(false)
+            taxi.call("_on_btn")     # taxi sadak par le aao
+            return
+    where.text = text
+
+
+# Settings button ke theek saath raho
+func _process(_delta: float) -> void:
+    var settings := _part("settings_menu.gd")
+    var gear: Button = settings.get("gear") if settings else null
+    if gear:
+        btn.position = gear.global_position + Vector2(gear.size.x + 16.0, 0.0)
+        btn.size = Vector2(190, gear.size.y)
+    btn.visible = not get_tree().paused
