@@ -20,8 +20,8 @@ var loaded: Node3D            # launcher ke andar wala rocket
 var flying: Array = []        # [node, rukh, umar]
 var target := Vector3.ZERO
 var arms_used := false
-var boom_sound: AudioStreamWAV
-var fire_sound: AudioStreamWAV
+var boom_sound: AudioStream
+var fire_sound: AudioStream
 
 
 func _ready() -> void:
@@ -42,6 +42,13 @@ func _ready() -> void:
     loaded = inner.find_child("Rocket", true, false) as Node3D
     boom_sound = _noise(0.9, 5.0, 0.12)
     fire_sound = _noise(0.5, 7.0, 0.5)
+    var real := preload("res://real_snd.gd")
+    var boom = real.mix_of(["explosion_crunch_01", "explosion_crunch_02", "explosion_crunch_03"])
+    if boom:
+        boom_sound = boom
+    var shot = real.one("howitzer_02")
+    if shot:
+        fire_sound = shot
 
 
 func ready_ok() -> bool:
@@ -324,7 +331,7 @@ func _noise(length: float, fade: float, soft: float) -> AudioStreamWAV:
     return w
 
 
-func _play(stream: AudioStreamWAV, at: Vector3) -> void:
+func _play(stream: AudioStream, at: Vector3) -> void:
     var s := AudioStreamPlayer3D.new()
     s.stream = stream
     s.unit_size = 14.0

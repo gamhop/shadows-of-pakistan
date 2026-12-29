@@ -22,6 +22,7 @@ const HORNS := {
     "sport": [500.0, 630.0, 0.45, 2],
     "truck": [185.0, 233.0, 1.0, 1],
 }
+const RealSnd := preload("res://real_snd.gd")
 const RATE := 11025
 const AMB_RATE := 8000
 
@@ -86,6 +87,7 @@ func _ready() -> void:
     # pehla frame dikhne do, phir awaazein banao
     await get_tree().process_frame
     _build_bank()
+    _use_real()
     _start_ambient()
     ready_ok = true
 
@@ -294,6 +296,24 @@ func _gen_horn(p: Array) -> AudioStreamWAV:
         var s := sin(TAU * float(p[0]) * t) + 0.8 * sin(TAU * float(p[1]) * t) + 0.4 * sin(TAU * float(p[0]) * 2.0 * t)
         buf[i] = tanh(s * 1.6) * 0.3 * env
     return _wav(buf, RATE, false)
+
+
+# jahan asli recording hai wahan wohi, baqi code wali awaaz
+func _use_real() -> void:
+    var real := {
+        "step": RealSnd.mix_of(["footstep_concrete_01", "footstep_concrete_02", "footstep_concrete_03", "footstep_concrete_04", "footstep_concrete_05"]),
+        "punch": RealSnd.mix_of(["punch_heavy_01", "punch_heavy_02", "punch_heavy_03"]),
+        "crash": RealSnd.mix_of(["metal_heavy_01", "metal_heavy_02", "metal_heavy_03"]),
+        "door": RealSnd.mix_of(["door_close_01", "door_close_02"]),
+        "pickup": RealSnd.one("coins_01"),
+        "click": RealSnd.one("metal_click_01"),
+        "eng_tank": RealSnd.loop("tank_rumble_01"),
+    }
+    for k in real:
+        if real[k] != null:
+            bank[k] = real[k]
+    if not bank.has("crash"):
+        bank["crash"] = bank["punch"]
 
 
 func _start_ambient() -> void:

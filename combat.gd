@@ -506,12 +506,20 @@ func _bullet_hole(pos: Vector3, normal: Vector3) -> void:
 func _build_audio() -> void:
     for tone in GUN_TONES:
         gun_sounds.append(_shot(tone))
+    var real_guns := ["rifle_shot_01", "rifle_shot_03", "rifle_shot_04", "howitzer_01"]
+    for i in mini(real_guns.size(), gun_sounds.size()):
+        var s: AudioStream = preload("res://real_snd.gd").one(real_guns[i])
+        if s:
+            gun_sounds[i] = s
     for i in 4:
         snd_shot.append(_player(gun_sounds[0], -4.0))
     snd_hit = _player(_synth(0.14, 1), -3.0)
     snd_head = _player(_synth(0.22, 2), -2.0)
     snd_wall = _player(_synth(0.1, 3), -8.0)
     snd_click = _player(_synth(0.06, 4), -6.0)
+    var latch: AudioStream = preload("res://real_snd.gd").one("metal_latch_01")
+    if latch:
+        snd_click.stream = latch
 
 
 func _wave(kind: int, t: float, nz: float) -> float:

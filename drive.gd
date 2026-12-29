@@ -203,6 +203,8 @@ func _enter(v: CharacterBody3D) -> void:
         var au := get_tree().get_first_node_in_group("audio")
         if au:
             au.call("play2d", "punch", -2.0)
+    if (v.get("size") as Vector3).x >= 1.5:
+        _door()
     _set_player_collision(false)
     var arm := _arm()
     if arm:
@@ -214,10 +216,18 @@ func _enter(v: CharacterBody3D) -> void:
         _toast("Ek joystick: upar gas, neeche brake, daayen baayen mudein" if _one_hand() else "Steering wheel + pedals" if _wheel_mode() else ("Left: steer   Right: gas / brake"))
 
 
+func _door() -> void:
+    var au := get_tree().get_first_node_in_group("audio")
+    if au:
+        au.call("play2d", "door", -4.0)
+
+
 func _exit() -> void:
     var v := car
     var spot := _exit_spot(v)
     v.call("release")
+    if (v.get("size") as Vector3).x >= 1.5:
+        _door()
     var arm := _arm()
     if arm:
         arm.remove_excluded_object(v.get_rid())

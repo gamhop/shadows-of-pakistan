@@ -246,6 +246,9 @@ func _physics_process(delta: float) -> void:
         if car == last_car and last_speed - speed > 6.0 and crash_wait <= 0.0:
             crash_wait = 1.0
             _crash(car, minf(last_speed - speed, 12.0))
+            var au := get_tree().get_first_node_in_group("audio")
+            if au:
+                au.call("play2d", "crash", -3.0)
         last_car = car
         last_speed = speed
     else:
