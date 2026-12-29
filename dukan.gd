@@ -6,7 +6,7 @@ const SHOW := 38.0
 const HIDE := 52.0
 const MOST := 5
 const FOOD := ["BURGER", "BIRYANI", "TIKKA", "KARAHI", "KABAB", "CHAI", "LASSI", "NAN", "PIZZA",
-    "CAFE", "BAKERY", "SWEETS", "KULFA", "PAYE", "FOOD", "PULAO", "QAHWA", "NAMKEEN", "FRUITS", "PHARMACY"]
+    "CAFE", "BAKERY", "SWEETS", "ICE CREAM", "PAYE", "FOOD", "PULAO", "GREEN TEA", "SNACKS", "FRUITS", "PHARMACY"]
 
 var main_node: Node
 var open_fronts: Dictionary = {}     # plate -> dukaan
@@ -164,7 +164,7 @@ func _named(front: Node3D, title: String) -> void:
             _round(front, 0.12, 0.06, Vector3(x, 1.16, 1.05), Color(0.8, 0.52, 0.2))
             _round(front, 0.13, 0.04, Vector3(x, 1.21, 1.05), Color(0.3, 0.14, 0.08))
             _round(front, 0.12, 0.07, Vector3(x, 1.27, 1.05), Color(0.85, 0.58, 0.25))
-    elif "CHAI" in title or "QAHWA" in title or "LASSI" in title or "CAFE" in title:
+    elif "CHAI" in title or "GREEN TEA" in title or "LASSI" in title or "CAFE" in title:
         for i in 6:
             _round(front, 0.05, 0.12, Vector3(0.2 + i * 0.2, 1.08, 1.0), Color(0.95, 0.95, 0.92))
     elif "MOBILE" in title:

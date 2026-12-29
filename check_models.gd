@@ -13,7 +13,7 @@ func _init() -> void:
 		count += 1
 		var scene := load(DIR + f) as PackedScene
 		if scene == null:
-			_fail(f, "model nahi khula")
+			_fail(f, "model did not open")
 			continue
 		var inst := scene.instantiate()
 		_check(inst, _textured(DIR + f), f)

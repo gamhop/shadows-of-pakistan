@@ -76,13 +76,13 @@ func _process(delta: float) -> void:
 
     match state:
         "wait":
-            label.text = "RACE: drive into the green circle" if dist < 40.0 else ""
+            label.text = "RACE: drive into the circle" if dist < 40.0 else ""
             if inside:
                 state = "gather"
                 var car: Node3D = main_node.get("drive").get("car")
                 rivals.spawn(main_node, POINTS, car != null and (car.get("size") as Vector3).x < 1.0)
         "gather":
-            label.text = "Racer jama ho rahe hain..."
+            label.text = "Racers are getting ready..."
             var all_ready: bool = rivals.gather(delta)
             if not inside:
                 state = "wait"
@@ -104,7 +104,7 @@ func _process(delta: float) -> void:
             t += delta
             var total := POINTS.size() * LAPS
             rivals.run(delta, POINTS, total)
-            label.text = "Lap %d/%d    %.1f s    %d racer pohanch gaye" % [mini((passed - 1) / POINTS.size() + 1, LAPS), LAPS, t, rivals.finished()]
+            label.text = "Lap %d/%d    %.1f s    %d racers finished" % [mini((passed - 1) / POINTS.size() + 1, LAPS), LAPS, t, rivals.finished()]
             if inside:
                 passed += 1
                 if passed > total:

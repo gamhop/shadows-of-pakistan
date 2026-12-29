@@ -17,7 +17,7 @@ var scan_t := 0.0
 func _ready() -> void:
     main_node = get_parent()
     layer = 10
-    btn = _button("CHALAO", Vector2(300, 80))
+    btn = _button("USE", Vector2(300, 80))
     add_child(btn)
     btn.anchor_left = 0.5
     btn.anchor_right = 0.5
@@ -119,7 +119,7 @@ func _toggle() -> void:
     for c in rows.get_children():
         c.queue_free()
     var ap := _player_of(target)
-    var stop := _button("ROKO", Vector2(0, 66))
+    var stop := _button("STOP", Vector2(0, 66))
     stop.pressed.connect(_stop)
     rows.add_child(stop)
     for a in ap.get_animation_list():

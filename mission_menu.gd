@@ -6,10 +6,10 @@ const RACE_AT := Vector3(32.5, 0, 32.5)     # race.gd ka pehla ghera
 
 # naam, tareeqa
 const LIST := [
-    ["Taxi ka kaam", "Peeli taxi mein baithein, sawari uthayen aur manzil par chhorein."],
-    ["Gaari / bike race", "Gaari ya bike se hare ghere mein aayein. 2 chakkar. Inaam Rs 2000, naye record par aur Rs 3000."],
-    ["Stunt loop", "Plaza ke mashriq mein loop par bike ya gaari tez raftar se le jayen."],
-    ["Sadak ke paise", "Sadak par pare note aur pani ki botalein uthayen."],
+    ["Taxi Job", "Sit in the yellow taxi, pick up a passenger and drop them off."],
+    ["Car / Bike Race", "Drive into the circle in a car or bike. 2 laps. Win Rs 2000, plus Rs 3000 for a new record."],
+    ["Stunt loop", "Drive fast into the loop on the east side of the plaza."],
+    ["Street Money", "Pick up cash and water bottles from the road."],
 ]
 
 var main_node: Node
@@ -46,7 +46,7 @@ func _ready() -> void:
         var b := _button(LIST[i][0], Vector2(820, 80), Color(0.13, 0.16, 0.22))
         b.pressed.connect(_pick.bind(i))
         box.add_child(b)
-    where = _label("Kisi mission par dabayein", 30, Color.WHITE)
+    where = _label("Tap a mission", 30, Color.WHITE)
     where.custom_minimum_size = Vector2(820, 120)
     where.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     box.add_child(where)
@@ -97,7 +97,7 @@ func _pick(i: int) -> void:
     var player := main_node.get("player") as Node3D
     if i == 1 and player:
         var d: Vector3 = RACE_AT - (player.global_position + Roads.offset())
-        text += "\nRace ka ghera %d m door hai." % int(Vector2(d.x, d.z).length())
+        text += "\nThe race circle is %d m away." % int(Vector2(d.x, d.z).length())
     if i == 0:
         var taxi := _part("taxi.gd")
         if taxi and int(taxi.get("state")) == 0:

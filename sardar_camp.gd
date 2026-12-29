@@ -43,7 +43,7 @@ func _process(_delta: float) -> void:
 		var d := player.global_position.distance_to(boss.global_position)
 		var rel := (boss.global_position - player.global_position).rotated(Vector3.UP, -float(main_node.get("cam_yaw")))
 		var where: String = "aage" if -rel.z > absf(rel.x) else ("peeche" if rel.z > absf(rel.x) else ("daayen" if rel.x > 0.0 else "baayen"))
-		label.text = "SARDAR  %d m  (%s)" % [int(d), where]
+		label.text = "BOSS  %d m  (%s)" % [int(d), where]
 	else:
 		label.text = ""
 

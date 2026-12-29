@@ -5,7 +5,7 @@ extends "res://enemy.gd"
 const DakuRig := preload("res://daku_rig.gd")
 
 var look := 0
-var title := "Sardar"
+var title := "Boss"
 var max_hp := 600.0       # aam dushman 100
 var reward := 5000
 var extra_cd := -0.6      # goli ke darmiyan waqfa: minus = tez

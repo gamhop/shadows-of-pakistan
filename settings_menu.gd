@@ -17,7 +17,7 @@ var show_fps := false
 var sens_idx := 2
 const DRIVE_NAMES := ["4 Buttons", "Joystick", "Steering wheel"]
 const SPEED_VALUES := [0.5, 0.7, 1.0]
-const SPEED_NAMES := ["Aahista", "Darmiyani", "Tez"]
+const SPEED_NAMES := ["Slow", "Medium", "Fast"]
 var drive_mode := 1         # 0 = 4 button, 1 = joystick, 2 = steering wheel
 var speed_idx := 1          # gaariyon ki raftar
 var fire_stick := false     # FIRE: false = sada button, true = joystick (khiskao = nishana)
@@ -301,9 +301,9 @@ func _apply() -> void:
 
 
 func _refresh() -> void:
-    btn_fast.text = "Graphics: " + ("TEZ (zyada FPS)" if fast else "Khoobsurat")
+    btn_fast.text = "Graphics: " + ("BOOST (more FPS)" if fast else "Khoobsurat")
     btn_wheel.text = "Driving: " + DRIVE_NAMES[drive_mode]
-    btn_speed.text = "Gaari ki speed: " + SPEED_NAMES[speed_idx]
+    btn_speed.text = "Car speed: " + SPEED_NAMES[speed_idx]
     btn_fire.text = "FIRE: " + ("Joystick" if fire_stick else "Button")
     btn_preset.text = "Quality: " + (PRESETS[preset] if preset >= 0 else "Custom")
     btn_shadows.text = "Shadows: Off"

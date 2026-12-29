@@ -64,14 +64,14 @@ func _ready() -> void:
 
 func _on_btn() -> void:
     if state != OFF:
-        _stop("Taxi kaam band")
+        _stop("Taxi job stopped")
         return
     var car := _car()
     if car == null or not car.has_meta("taxi"):
         if not _give_taxi():
-            _toast("Pehle shehar mein aayen")
+            _toast("Go to the city first")
             return
-        _toast("Peeli taxi sadak par hai, baithte hi kaam shuru hoga")
+        _toast("A yellow taxi is on the road. Sit in it to start")
         return
     _start()
 
@@ -184,7 +184,7 @@ func _new_rider() -> void:
     arrow.visibility_range_end = 150.0
     arrow.position.y = 2.25
     rider.add_child(arrow)
-    _mark(at, "Sawari")
+    _mark(at, "Passenger")
     state = PICK
 
 
@@ -206,7 +206,7 @@ func _drop_rider() -> void:
     if beacon:
         beacon.visible = false
     var map := _map()
-    if map and map.get("has_dest") and str(map.get("dest_name")) in ["Sawari", "Manzil"]:
+    if map and map.get("has_dest") and str(map.get("dest_name")) in ["Passenger", "Drop-off"]:
         map.call("_clear_dest")
 
 
@@ -256,7 +256,7 @@ func _clear() -> void:
     if beacon:
         beacon.visible = false
     var map := _map()
-    if map and map.get("has_dest") and str(map.get("dest_name")) in ["Sawari", "Manzil"]:
+    if map and map.get("has_dest") and str(map.get("dest_name")) in ["Passenger", "Drop-off"]:
         map.call("_clear_dest")
 
 
@@ -285,7 +285,7 @@ func _process(delta: float) -> void:
     var paused := get_tree().paused
     btn.visible = not paused
     info.visible = not paused and state != OFF
-    btn.text = "TAXI KAAM" if state == OFF else "TAXI BAND"
+    btn.text = "TAXI JOB" if state == OFF else "STOP TAXI"
     if paused:
         return
     var car := _car()
@@ -293,7 +293,7 @@ func _process(delta: float) -> void:
     if not in_taxi:
         was_in = false
         if state != OFF:
-            _stop("Taxi se utre, kaam band")
+            _stop("You left the taxi. Job stopped")
     elif not was_in and _city_at(_here() + Roads.offset()) >= 0:
         was_in = true
         if state == OFF:
@@ -308,7 +308,7 @@ func _process(delta: float) -> void:
     var d := _dist(_here(), target)
     match state:
         PICK:
-            info.text = "Sawari %d m door" % int(d)
+            info.text = "Passenger %d m away" % int(d)
             if stopped and d < REACH:
                 if rider and is_instance_valid(rider):
                     rider.visible = false
@@ -317,14 +317,14 @@ func _process(delta: float) -> void:
                 var pace := float(Engine.get_meta("car_speed", 0.7))
                 time_left = 35.0 + way / (12.0 * pace)
                 fare = 100 + int(way * 0.6)
-                _mark(to, "Manzil")
+                _mark(to, "Drop-off")
                 state = RIDE
-                _toast("Sawari baith gayi. Kiraya Rs %d" % fare)
+                _toast("Passenger is in. Fare Rs %d" % fare)
         RIDE:
             time_left -= delta
-            info.text = "Manzil %d m   |   %d sec   |   Rs %d" % [int(d), int(ceil(maxf(time_left, 0.0))), fare]
+            info.text = "Drop-off %d m   |   %d sec   |   Rs %d" % [int(d), int(ceil(maxf(time_left, 0.0))), fare]
             if time_left <= 0.0:
-                _toast("Der ho gayi, sawari utar gayi")
+                _toast("Too late, the passenger left")
                 _clear()
                 state = DONE
                 wait = 3.0
@@ -334,7 +334,7 @@ func _process(delta: float) -> void:
                     eco.call("add_money", fare)
                     eco.call("save_game")
                 rides += 1
-                _toast("Pahunch gaye! Rs %d mile" % fare)
+                _toast("You arrived! You got Rs %d" % fare)
                 _drop_rider()
                 state = DONE
                 wait = 3.0

@@ -346,33 +346,33 @@ func _download() -> void:
 func _system_download() -> bool:
     why = ""
     if apk_size <= 0:
-        return _fail_at("1 size nahi mila")
+        return _fail_at("1 size not found")
     if not Engine.has_singleton("AndroidRuntime"):
-        return _fail_at("2 AndroidRuntime nahi")
+        return _fail_at("2 no AndroidRuntime")
     var activity = Engine.get_singleton("AndroidRuntime").getActivity()
     if activity == null:
-        return _fail_at("3 activity nahi")
+        return _fail_at("3 no activity")
     var uri_class = JavaClassWrapper.wrap("android.net.Uri")
     var file_class = JavaClassWrapper.wrap("java.io.File")
     var request_class = JavaClassWrapper.wrap("android.app.DownloadManager$Request")
     var manager = activity.getSystemService("download")
     if uri_class == null or file_class == null:
-        return _fail_at("4 Uri/File class nahi")
+        return _fail_at("4 no Uri/File class")
     if request_class == null:
-        return _fail_at("5 Request class nahi")
+        return _fail_at("5 no Request class")
     if manager == null:
-        return _fail_at("6 manager nahi")
+        return _fail_at("6 no manager")
     var source = uri_class.parse(apk_url)
     if source == null:
-        return _fail_at("7 link parse nahi hua")
+        return _fail_at("7 bad link")
     var request = request_class.call("Request", source)
     if request == null:
         request = request_class.call("DownloadManager$Request", source)
     if request == null:
-        return _fail_at("8 Request nahi bani")
+        return _fail_at("8 request failed")
     var file = file_class.File(path)
     if file == null:
-        return _fail_at("9 file nahi bani")
+        return _fail_at("9 file not created")
     # Android khud app ke apne "Download" folder mein rakhe (ijazat ka masla nahi)
     request.setDestinationInExternalFilesDir(activity, "Download", path.get_file())
     var e1 := _java_error()

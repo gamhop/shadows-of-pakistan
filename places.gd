@@ -12,7 +12,7 @@ var t := 0.0
 func _ready() -> void:
     for p in Showroom.SHOPS:
         _mark(p + Vector3(0, 0, 10), "SHOWROOM", Color(0.2, 1.0, 0.4), true)
-    _mark(Vector3(-9, 0, -32.5), "YAARON KA DERA", Color(1.0, 0.75, 0.15), true)
+    _mark(Vector3(-9, 0, -32.5), "FRIENDS HOUSE", Color(1.0, 0.75, 0.15), true)
     _mark(Vector3(9, 0, -32.5), "BAKERY", Color(1.0, 0.45, 0.6), true)
     _mark(Vector3(32.5, 0, 32.5), "RACE", Color(0.3, 0.6, 1.0), false)   # ghera race.gd ka hai
 

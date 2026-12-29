@@ -562,10 +562,10 @@ func _refresh() -> void:
                 var has: Array = shop.get("owned")
                 var info: Dictionary = shop.get_script().get_script_constant_map()
                 var suit_price: int = info["SUIT_PRICE"]
-                var suit_text := "pehni hui (utarein)" if has.has("suit-on") else ("pehnein" if has.has("racer-suit") else "Rs %d" % suit_price)
+                var suit_text := "wearing (take off)" if has.has("suit-on") else ("wear" if has.has("racer-suit") else "Rs %d" % suit_price)
                 _row("RACER  Racing Wardi     %s" % suit_text, has.has("racer-suit") or money >= suit_price, _wear.bind(shop, null))
                 for g in info["GEAR"]:
-                    var t := "pehna hua (utarein)" if shop.get("wear") == g[0] else ("pehnein" if has.has(g[0]) else "Rs %d" % g[2])
+                    var t := "wearing (take off)" if shop.get("wear") == g[0] else ("wear" if has.has(g[0]) else "Rs %d" % g[2])
                     _row("%s     %s" % [g[1], t], has.has(g[0]) or money >= int(g[2]), _wear.bind(shop, g))
         0:
             var g: Array = eco.get("garage")

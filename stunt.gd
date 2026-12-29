@@ -78,7 +78,7 @@ func _physics_process(delta: float) -> void:
                 return
             if warn_t <= 0.0 and speed > 0.5:
                 warn_t = 3.0
-                _toast("Loop ke liye tez aao (25 km/h se zyada)")
+                _toast("Go faster for the loop (over 25 km/h)")
 
 
 func _start(c: CharacterBody3D, f: Transform3D, lp: Vector3, speed: float) -> void:

@@ -35,7 +35,7 @@ func setup() -> void:
     if ResourceLoader.exists(MODEL_PATH):
         scene = load(MODEL_PATH) as PackedScene
     if scene == null:
-        _show_error("hero: hero_pak.glb nahi mili/load nahi hui")
+        _show_error("hero: hero_pak.glb did not load")
         return
     var inst := scene.instantiate() as Node3D
     if inst == null:
@@ -47,7 +47,7 @@ func setup() -> void:
     _fix_meshes(inst)
     anim = _find_anim(inst)
     if anim == null or meshes.is_empty():
-        _show_error("hero: mesh %d, animations %s" % [meshes.size(), "nahi" if anim == null else "ok"])
+        _show_error("hero: mesh %d, animations %s" % [meshes.size(), "no" if anim == null else "ok"])
         return
     for key in LOOPS:
         if anim.has_animation(key):

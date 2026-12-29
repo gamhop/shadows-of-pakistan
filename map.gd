@@ -202,10 +202,10 @@ func _remember(p: Vector2) -> void:
         for i in range(0, trail.size(), 2):
             half.append(trail[i])
         trail = half
-    if has_dest and p.distance_to(dest) < 60.0 and not dest_name in ["Sawari", "Manzil"]:
+    if has_dest and p.distance_to(dest) < 60.0 and not dest_name in ["Passenger", "Drop-off"]:
         var sv = main_node.get("survival")
         if sv:
-            sv.call("_show_toast", "Pahunch gaye: " + dest_name)
+            sv.call("_show_toast", "You arrived: " + dest_name)
         _clear_dest()
 
 
