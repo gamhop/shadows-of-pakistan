@@ -347,6 +347,9 @@ func _apply() -> void:
     Engine.set_meta("fast", fast)
     Engine.set_meta("time_mode", time_mode)
     vp.scaling_3d_scale = 0.6 if fast else 1.0
+    var env = get_parent().get("env")
+    if env:
+        env.glow_enabled = not fast
     if fast:
         vp.msaa_3d = Viewport.MSAA_DISABLED
     var cam = get_parent().get("cam")

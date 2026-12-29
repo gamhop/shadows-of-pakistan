@@ -259,8 +259,22 @@ func _make_world() -> void:
     env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
     env.tonemap_white = 6.0
     env.adjustment_enabled = true
-    env.adjustment_contrast = 1.1
-    env.adjustment_saturation = 1.12
+    env.adjustment_contrast = 1.12
+    env.adjustment_saturation = 1.22
+    # cinematic rang: thande saaye, garam roshni (FPS par na hone ke barabar asar)
+    var grade := Gradient.new()
+    grade.offsets = PackedFloat32Array([0.0, 0.25, 0.5, 0.75, 1.0])
+    grade.colors = PackedColorArray([Color(0.0, 0.0, 0.015), Color(0.23, 0.245, 0.27),
+        Color(0.51, 0.5, 0.49), Color(0.775, 0.755, 0.725), Color(1.0, 0.985, 0.955)])
+    var lut := GradientTexture1D.new()
+    lut.gradient = grade
+    lut.width = 256
+    env.adjustment_color_correction = lut
+    # halki chamak (glow): settings mein TEZ on ho to band
+    env.glow_intensity = 0.6
+    env.glow_strength = 0.9
+    env.glow_bloom = 0.02
+    env.glow_hdr_threshold = 0.95
     env.fog_enabled = true
     env.fog_light_color = horizon
     env.fog_density = 0.012
