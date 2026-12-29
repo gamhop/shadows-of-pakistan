@@ -97,6 +97,9 @@ func _toast(msg: String) -> void:
         sv.call("_show_toast", msg)
 
 
+var near_police: Node3D
+
+
 func _find_near(player: Node3D) -> CharacterBody3D:
     var best: CharacterBody3D = null
     var best_d := NEAR_DIST
@@ -112,7 +115,34 @@ func _find_near(player: Node3D) -> CharacterBody3D:
         if absf(lp.y) < 2.5 and d < best_d:
             best_d = d
             best = v
+    near_police = null
+    for n in get_tree().get_nodes_in_group("police_car"):
+        var p := n as Node3D
+        var lp := p.to_local(player.global_position)
+        var d := Vector2(maxf(absf(lp.x) - 1.0, 0.0), maxf(absf(lp.z) - 2.3, 0.0)).length()
+        if absf(lp.y) < 2.5 and d < best_d:
+            best_d = d
+            best = null
+            near_police = p       # ENTER dabane par hi li jayegi
     return best
+
+
+# police gaari ko chalane wali gaari bana do
+func _take_police(p: Node3D) -> CharacterBody3D:
+    var city: Node3D = main_node.get("city")
+    var v: CharacterBody3D = city.call("_vehicle_body", Vector3.ZERO, Vector3(2.0, 1.6, 4.6), 0.0)
+    v.global_position = p.global_position + Vector3(0, 0.1, 0)
+    v.global_rotation.y = p.global_rotation.y
+    for c in p.get_children():
+        if c is Node3D and not (c is CollisionObject3D or c is AudioStreamPlayer3D):
+            c.reparent(v, false)
+    for n in main_node.get_children():
+        var sc: Script = n.get_script()
+        if sc and sc.resource_path == "res://police.gd":
+            (n.get("cars") as Array).erase(p)
+    p.remove_from_group("police_car")
+    p.queue_free()
+    return v
 
 
 func _process(delta: float) -> void:
@@ -136,12 +166,16 @@ func _process(delta: float) -> void:
         scan_t = 0.12
         near_car = _find_near(player)
     btn.text = "ENTER"
-    btn.visible = near_car != null and is_instance_valid(near_car)
+    btn.visible = (near_car != null and is_instance_valid(near_car)) or (near_police != null and is_instance_valid(near_police))
 
 
 func _on_btn() -> void:
     if car != null:
         _exit()
+    elif near_police != null and is_instance_valid(near_police):
+        var taken := _take_police(near_police)
+        near_police = null
+        _enter(taken)
     elif near_car != null and is_instance_valid(near_car):
         _enter(near_car)
 

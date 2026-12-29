@@ -450,15 +450,15 @@ func _items(kind: String) -> Array:
             var full := g.size() >= MAX_GARAGE
             for i in VEHICLES.size():
                 var price: int = VEHICLES[i]["price"]
-                out.append({"name": str(VEHICLES[i]["name"]), "price": price, "label": "Garage full" if full else "Khareedein",
+                out.append({"name": str(VEHICLES[i]["name"]), "price": price, "label": "Garage full" if full else "Buy",
                     "on": not full and money >= price, "i": i, "key": str(VEHICLES[i]["key"])})
         "guard":
             var n: int = int(eco.get("guards"))
             if n >= MAX_GUARDS:
-                out.append({"name": "Saare guard saath hain", "price": 0, "label": "Poore", "on": false})
+                out.append({"name": "All guards are with you", "price": 0, "label": "Poore", "on": false})
             else:
                 var price: int = GUARD_PRICES[n]
-                out.append({"name": "Bodyguard #%d" % (n + 1), "price": price, "label": "Khareedein", "on": money >= price})
+                out.append({"name": "Bodyguard #%d" % (n + 1), "price": price, "label": "Buy", "on": money >= price})
         "hathiyar":
             var owned: Array = eco.get("weapons_owned")
             var cur: int = int(eco.get("weapon"))
@@ -488,13 +488,13 @@ func _items(kind: String) -> Array:
 
 
 func _arm_item(title: String, price: int, owned: bool, in_hand: bool, money: int, extra: Dictionary) -> Dictionary:
-    var label := "Haath mein hai" if in_hand else ("Haath mein lein" if owned else "Khareedein")
+    var label := "In hand" if in_hand else ("Take in hand" if owned else "Buy")
     extra.merge({"name": title, "price": 0 if owned else price, "label": label, "on": not in_hand and (owned or money >= price), "cost": price})
     return extra
 
 
 func _wear_item(title: String, price: int, owned: bool, wearing: bool, money: int, extra: Dictionary) -> Dictionary:
-    var label := "Utaarein" if wearing else ("Pehnein" if owned else "Khareedein")
+    var label := "Utaarein" if wearing else ("Wear" if owned else "Buy")
     extra.merge({"name": title, "price": 0 if owned else price, "label": label, "on": owned or money >= price})
     return extra
 
@@ -687,7 +687,7 @@ func _build_ui() -> void:
     var prev := _btn("<", Vector2(110, 84), 40)
     prev.pressed.connect(_step.bind(-1))
     line.add_child(prev)
-    buy_btn = _btn("Khareedein", Vector2(0, 84), 34)
+    buy_btn = _btn("Buy", Vector2(0, 84), 34)
     buy_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     buy_btn.pressed.connect(_buy)
     line.add_child(buy_btn)
@@ -706,7 +706,7 @@ func _refresh() -> void:
         return
     var price: int = it["price"]
     name_label.text = str(it["name"]) + ("   Rs " + str(eco.call("fmt", price)) if price > 0 else "")
-    money_label.text = "Aap ke paise: Rs " + str(eco.call("fmt", int(eco.get("money"))))
+    money_label.text = "Your money: Rs " + str(eco.call("fmt", int(eco.get("money"))))
     buy_btn.text = str(it["label"])
     buy_btn.disabled = not bool(it["on"])
 

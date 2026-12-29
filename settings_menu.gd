@@ -302,7 +302,7 @@ func _on_smoke() -> void:
 func _on_restart() -> void:
     if not restart_pakka:
         restart_pakka = true
-        btn_restart.text = "Pakka? Dobara dabayein"
+        btn_restart.text = "Sure? Tap again"
         return
     get_tree().paused = false
     get_tree().reload_current_scene()
