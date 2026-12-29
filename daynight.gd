@@ -124,7 +124,7 @@ func _headlights(on: bool) -> void:
             if not lit:
                 continue
             lamps = MeshInstance3D.new()
-            lamps.mesh = _car_mesh(body.get_meta("size", Vector3(1.9, 1.5, 4.2)))
+            lamps.mesh = _car_mesh(body.get_meta("size", Vector3(1.9, 1.5, 4.2)), _real_box(body))
             lamps.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
             lamps.visibility_range_end = 110.0
             lamps.set_meta("no_burn", true)
@@ -133,20 +133,42 @@ func _headlights(on: bool) -> void:
         lamps.visible = lit
 
 
-static func _car_mesh(size: Vector3) -> ArrayMesh:
-    var key := "car" + str(size)
+# gaari ke model ka asli naap (collider model se lamba ya chaura ho sakta hai)
+static func _real_box(body: Node3D) -> AABB:
+    var out := AABB()
+    var found := false
+    var inv := body.global_transform.affine_inverse()
+    for m in body.find_children("*", "MeshInstance3D", true, false):
+        var mi := m as MeshInstance3D
+        if mi.mesh == null or mi.has_meta("no_burn") or mi.is_in_group("night_glow"):
+            continue
+        var b: AABB = (inv * mi.global_transform) * mi.get_aabb()
+        out = out.merge(b) if found else b
+        found = true
+    return out
+
+
+static func _car_mesh(size: Vector3, real: AABB = AABB()) -> ArrayMesh:
+    var key := "car" + str(size) + str(real.position.snapped(Vector3.ONE * 0.05)) + str(real.size.snapped(Vector3.ONE * 0.05))
     if _meshes.has(key):
         return _meshes[key]
     var front := -size.z / 2.0 - 0.03
     var back := size.z / 2.0 + 0.03
-    var sides: Array = [0.0] if size.x < 1.0 else [-size.x * 0.3, size.x * 0.3]
+    var wide := size.x
+    var head_y := 0.72
+    if real.size.z > 0.5:      # battiyan model ke sath chipki rahein
+        front = maxf(front, real.position.z + 0.02)
+        back = minf(back, real.end.z - 0.02)
+        wide = minf(size.x, real.size.x)
+        head_y = clampf(real.size.y * 0.45, 0.45, 1.1)
+    var sides: Array = [0.0] if size.x < 1.0 else [-wide * 0.3, wide * 0.3]
     var head := SurfaceTool.new()
     head.begin(Mesh.PRIMITIVE_TRIANGLES)
     var tail := SurfaceTool.new()
     tail.begin(Mesh.PRIMITIVE_TRIANGLES)
     for x in sides:
-        _upright(head, Vector3(x, 0.72, front), 0.34, 0.18)
-        _upright(tail, Vector3(x, 0.75, back), 0.3, 0.14)
+        _upright(head, Vector3(x, head_y, front), 0.28, 0.12)
+        _upright(tail, Vector3(x, head_y + 0.03, back), 0.26, 0.1)
     var pool := SurfaceTool.new()
     pool.begin(Mesh.PRIMITIVE_TRIANGLES)
     _flat(pool, Vector3(0, 0.07, front - 4.6), size.x + 2.6, 10.0)
