@@ -20,6 +20,8 @@ uniform vec3 top_color : source_color = vec3(0.18, 0.38, 0.75);
 uniform vec3 horizon_color : source_color = vec3(0.62, 0.72, 0.82);
 uniform vec3 ground_color : source_color = vec3(0.3, 0.4, 0.3);
 uniform float cloud_cover = 0.45;
+uniform float daylight = 1.0;
+uniform float stars = 0.0;
 
 float hash21(vec2 p) {
     return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
@@ -48,13 +50,18 @@ void sky() {
         float c = smoothstep(1.0 - cloud_cover, 1.25 - cloud_cover, n);
         c *= smoothstep(0.0, 0.15, h);
         vec3 ccol = mix(vec3(0.72, 0.75, 0.83), vec3(1.0, 0.98, 0.94), n);
-        col = mix(col, ccol, c * 0.85);
+        col = mix(col, ccol * mix(0.1, 1.0, daylight), c * 0.85);
+        if (stars > 0.0) {
+            vec2 su = d.xz / (h + 0.35) * 190.0;
+            float star = step(0.993, hash21(floor(su))) * smoothstep(0.45, 0.1, length(fract(su) - 0.5));
+            col += vec3(star * stars * (1.0 - c) * smoothstep(0.03, 0.2, h));
+        }
         if (LIGHT0_ENABLED) {
             float s = max(dot(d, LIGHT0_DIRECTION), 0.0);
             col += LIGHT0_COLOR * (pow(s, 600.0) * 3.0 + pow(s, 12.0) * 0.25);
         }
     } else {
-        col = mix(horizon_color, ground_color, clamp(-h * 4.0, 0.0, 1.0));
+        col = mix(horizon_color, ground_color * mix(0.1, 1.0, daylight), clamp(-h * 4.0, 0.0, 1.0));
     }
     COLOR = col;
 }
@@ -127,6 +134,7 @@ var showroom: CanvasLayer
 var bakery: CanvasLayer
 var combat: CanvasLayer
 var city_idx := 0
+var city_theme: Dictionary = {}    # daynight.gd yahan se shehar ke rang leta hai
 var avatar: Node3D
 
 
@@ -164,6 +172,7 @@ func _ready() -> void:
     add_child(preload("res://dukan.gd").new())
     add_child(preload("res://car_smoke.gd").new())
     add_child(preload("res://weather.gd").new())
+    add_child(preload("res://daynight.gd").new())
     add_child(preload("res://sound.gd").new())
     add_child(preload("res://shauq.gd").new())
     add_child(preload("res://jump.gd").new())
@@ -214,6 +223,7 @@ func load_city(idx: int) -> void:
 
 
 func _apply_theme(t: Dictionary) -> void:
+    city_theme = t
     var horizon: Color = t["horizon"]
     sky_mat.set_shader_parameter("top_color", t["sky_top"])
     sky_mat.set_shader_parameter("horizon_color", horizon)

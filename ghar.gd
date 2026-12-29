@@ -94,6 +94,7 @@ static func _place(city: Node3D, file: String, centre: Vector3, rot: float, alon
 	far.visibility_range_end = 220.0
 	holder.add_child(far)
 	holder.set_meta("front", box.size.z * s / 2.0)
+	preload("res://daynight.gd").porch(holder, box.size.z * s / 2.0)
 	return holder
 
 

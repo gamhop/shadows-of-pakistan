@@ -200,6 +200,16 @@ func _process(delta: float) -> void:
         if dead_t <= 0.0:
             _respawn()
         return
+    # raat ko teen mein se do log ghar chale jate hain
+    if Engine.get_meta("night_on", false) and seed_v % 3 != 0:
+        if body.collision_layer != 0:
+            body.collision_layer = 0
+            remove_from_group("civil")
+        visible = false
+        return
+    if body.collision_layer == 0:
+        body.collision_layer = 2
+        add_to_group("civil")
     panic_t = maxf(panic_t - delta, 0.0)
     var pace := 4.8 if panic_t > 0.0 else speed
     t += dir * pace * delta

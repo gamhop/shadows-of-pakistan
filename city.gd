@@ -47,6 +47,7 @@ uniform float use_tex = 0.0;
 uniform float tex_scale = 0.4;
 uniform float tint = 0.5;
 uniform sampler2D wall_tex : source_color, filter_linear_mipmap, repeat_enable;
+global uniform float night;
 varying vec3 lpos;
 varying vec3 lnorm;
 
@@ -72,6 +73,7 @@ void vertex() {
 
 void fragment() {
     vec3 col = base_color;
+    float glow = 0.0;
     float yy = lpos.y + half_h;
     float h0 = abs(lnorm.x) > 0.5 ? lpos.z : lpos.x;
     vec3 wt = texture(wall_tex, vec2(h0, yy) * tex_scale).rgb;
@@ -108,6 +110,7 @@ void fragment() {
             gcol = mix(gcol, vec3(0.9, 0.75, 0.45), lit * 0.8);
             col = mix(col, vec3(0.55, 0.55, 0.54), fmask);
             col = mix(col, gcol, gmask);
+            glow = gmask * step(0.55, hash21(vec2(cell, row) + 3.7));     // raat ko roshan khirki
             col *= 1.0 - 0.25 * step(fr, 0.07);
         }
         col *= 0.7 + 0.3 * smoothstep(0.0, 4.0, yy);
@@ -115,6 +118,7 @@ void fragment() {
         col = vec3(0.35, 0.35, 0.34) * (0.85 + 0.3 * vnoise(lpos.xz * 0.6));
     }
     ALBEDO = col;
+    EMISSION = vec3(1.0, 0.68, 0.3) * glow * night * 0.85;
     ROUGHNESS = 0.9;
 }
 """
@@ -305,6 +309,7 @@ func _build_block(key: Vector2i) -> void:
     var kind := Districts.kind(city_id, Districts.zone(key.x - centre, key.y - centre))
     var park_chance := 0.55 if kind == Districts.GARDENS else 0.05
     var spot := key - Vector2i(centre, centre)
+    preload("res://daynight.gd").street(self, bx, bz)
     if key.x == centre and key.y == centre:
         _build_plaza()
     elif city_id == 0 and SPECIAL.has(spot):

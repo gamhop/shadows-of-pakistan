@@ -10,6 +10,13 @@ config/name="Shadows of Pakistan"
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.2", "GL Compatibility")
 
+[shader_globals]
+
+night={
+"type": "float",
+"value": 0.0
+}
+
 [rendering]
 textures/vram_compression/import_etc2_astc=true
 renderer/rendering_method="gl_compatibility"

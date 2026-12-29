@@ -26,6 +26,9 @@ var btn_speed: Button
 var btn_fire: Button
 var fast := true            # TEZ (FPS): kam resolution, door ki gaariyan sada
 var btn_fast: Button
+const TIME_NAMES := ["Apne aap", "Hamesha din", "Hamesha raat"]
+var time_mode := 0
+var btn_time: Button
 
 var sun: DirectionalLight3D
 var menu: Control
@@ -145,10 +148,10 @@ func _build_ui() -> void:
     center.add_child(panel)
     var margin := MarginContainer.new()
     for side in ["left", "right", "top", "bottom"]:
-        margin.add_theme_constant_override("margin_" + side, 30)
+        margin.add_theme_constant_override("margin_" + side, 20)
     panel.add_child(margin)
     var box := VBoxContainer.new()
-    box.add_theme_constant_override("separation", 8)
+    box.add_theme_constant_override("separation", 5)
     margin.add_child(box)
 
     var title := Label.new()
@@ -157,10 +160,13 @@ func _build_ui() -> void:
     title.add_theme_font_size_override("font_size", 44)
     box.add_child(title)
 
-    var bsize := Vector2(760, 66)
+    var bsize := Vector2(760, 62)
     btn_fast = _make_button("", bsize)
     btn_fast.pressed.connect(_on_fast)
     box.add_child(btn_fast)
+    btn_time = _make_button("", bsize)
+    btn_time.pressed.connect(_on_time)
+    box.add_child(btn_time)
     btn_preset = _make_button("", bsize)
     btn_preset.pressed.connect(_on_preset)
     box.add_child(btn_preset)
@@ -192,6 +198,11 @@ func _build_ui() -> void:
     var btn_close := _make_button("Close", bsize)
     btn_close.pressed.connect(_close)
     box.add_child(btn_close)
+
+
+func _on_time() -> void:
+    time_mode = (time_mode + 1) % 3
+    _apply()
 
 
 func _on_fast() -> void:
@@ -286,6 +297,7 @@ func _apply() -> void:
             vp.msaa_3d = Viewport.MSAA_4X
     # TEZ: 3D kam resolution par banta hai (buttons aur likhai saaf rehte hain)
     Engine.set_meta("fast", fast)
+    Engine.set_meta("time_mode", time_mode)
     vp.scaling_3d_scale = 0.6 if fast else 1.0
     if fast:
         vp.msaa_3d = Viewport.MSAA_DISABLED
@@ -301,6 +313,7 @@ func _apply() -> void:
 
 
 func _refresh() -> void:
+    btn_time.text = "Time: " + TIME_NAMES[time_mode]
     btn_fast.text = "Graphics: " + ("BOOST (more FPS)" if fast else "Khoobsurat")
     btn_wheel.text = "Driving: " + DRIVE_NAMES[drive_mode]
     btn_speed.text = "Car speed: " + SPEED_NAMES[speed_idx]
@@ -355,6 +368,7 @@ func _save() -> void:
     cfg.set_value("g", "speed_idx", speed_idx)
     cfg.set_value("g", "fire_stick", fire_stick)
     cfg.set_value("g", "fast", fast)
+    cfg.set_value("g", "time_mode", time_mode)
     cfg.save(SAVE_PATH)
 
 
@@ -374,3 +388,4 @@ func _load() -> void:
     speed_idx = cfg.get_value("g", "speed_idx", speed_idx)
     fire_stick = cfg.get_value("g", "fire_stick", fire_stick)
     fast = cfg.get_value("g", "fast", fast)
+    time_mode = cfg.get_value("g", "time_mode", time_mode)
