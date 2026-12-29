@@ -250,13 +250,18 @@ func _physics_process(delta: float) -> void:
             snd_click.play()
 
 
+func _zoomed() -> bool:
+    var gun := get_tree().get_first_node_in_group("gun")
+    return gun != null and bool(gun.get("aiming"))
+
+
 func _aim_point() -> Vector2:
     # crosshair sar tak: neeche dekhte hue hero ke sar ke thora ooper aa jata hai
     var vp := get_viewport().get_visible_rect().size
     var y := vp.y * AIM_Y
     var cam := get_viewport().get_camera_3d()
     var player := main_node.get("player") as Node3D
-    if cam and player:
+    if cam and player and not _zoomed():    # zoom mein nishan ek jagah jama rahe
         var head := cam.unproject_position(player.global_position + Vector3(0, 1.85, 0))
         var low := clampf(head.y - vp.y * HEAD_GAP, vp.y * AIM_Y, vp.y * 0.47)
         var pitch: float = main_node.get("cam_pitch")
@@ -266,7 +271,7 @@ func _aim_point() -> Vector2:
 
 # FIRE daba ho aur dushman crosshair ke qareeb ho to nishana narmi se us par jaye
 func _auto_aim(delta: float) -> void:
-    if fire_touch == -1 or bool(main_node.get("driving")) or bool(Engine.get_meta("fire_stick", false)):
+    if _zoomed() or fire_touch == -1 or bool(main_node.get("driving")) or bool(Engine.get_meta("fire_stick", false)):
         return
     var cam := get_viewport().get_camera_3d()
     if cam == null or holder == null:
@@ -390,13 +395,16 @@ func _fire_feel(muzzle: Vector3) -> void:
     Input.vibrate_handheld(14)
     # recoil: camera kicks up a little, slightly sideways, then settles back
     var kick := rng.randf_range(0.010, 0.018)
+    var lens := get_viewport().get_camera_3d()
+    if _zoomed() and lens:
+        kick *= lens.fov / 60.0 * 0.5    # zyada zoom = utna kam jhatka
     var cp: float = main_node.get("cam_pitch")
     main_node.set("cam_pitch", clampf(cp + kick, -1.5, 0.95))
     recoil_off += kick
     var cy: float = main_node.get("cam_yaw")
     main_node.set("cam_yaw", cy)
     var cam := get_viewport().get_camera_3d()
-    if cam:
+    if cam and not _zoomed():
         cam.fov -= 1.6
     # muzzle flash
     if muzzle_mesh == null or not is_instance_valid(muzzle_mesh):

@@ -380,7 +380,8 @@ func _physics_process(delta: float) -> void:
         run_on = false
     var running := run_on and moving
     var speed := RUN_SPEED if running else WALK_SPEED
-    cam.fov = lerpf(cam.fov, 70.0 if running else 60.0, 6.0 * delta)
+    if not (gun and gun.get("aiming")):    # zoom mein FOV sirf gun.gd sambhalta hai
+        cam.fov = lerpf(cam.fov, 70.0 if running else 60.0, 6.0 * delta)
     player.velocity.x = dir.x * speed
     player.velocity.z = dir.z * speed
     if player.is_on_floor():

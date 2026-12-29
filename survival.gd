@@ -130,6 +130,10 @@ func _tick_shake(delta: float) -> void:
         shake_t -= delta
         var k := clampf(shake_t / 0.22, 0.0, 1.0)
         off = Vector2(sin(shake_t * 90.0), cos(shake_t * 70.0)) * shake_amp * k
+        var gun := get_tree().get_first_node_in_group("gun")
+        var lens := get_viewport().get_camera_3d()
+        if gun and lens and bool(gun.get("aiming")):
+            off *= lens.fov / 60.0 * 0.4    # zoom mein hilna bohat kam
     elif shake_prev != Vector2.ZERO:
         shake_amp = 0.0
     var yaw: float = main_node.get("cam_yaw")
