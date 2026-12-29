@@ -36,6 +36,9 @@ func _ready() -> void:
     process_priority = 60        # hero ki animation ke baad
     ice_btn = _button("ICE CREAM  Rs %d  (health +%d)" % [ICE_PRICE, int(ICE_HEALTH)], _eat, 290.0)
     topi_btn = _button("HATS / HELMETS", _open, 380.0)
+    topi_btn.modulate.a = 0.0     # ab showroom ke andar hai
+    topi_btn.disabled = true
+    topi_btn.mouse_filter = Control.MOUSE_FILTER_IGNORE
     list = VBoxContainer.new()
     add_child(list)
     list.anchor_left = 0.5
@@ -163,7 +166,53 @@ func _make(g: Array) -> Node3D:
     return holder
 
 
+const SUIT_PRICE := 1500
+const SUIT_CODE := """shader_type spatial;
+uniform sampler2D tex;
+void fragment() {
+    vec3 c = texture(tex, UV).rgb;
+    bool skin = c.r > c.g && c.g > c.b && c.r > 0.3 && (c.r - c.b) / c.r > 0.3;
+    float l = dot(c, vec3(0.3, 0.59, 0.11));
+    ALBEDO = pow(skin ? c : vec3(0.8, 0.06, 0.05) * (0.35 + l), vec3(2.2));
+    ROUGHNESS = 0.6;
+}
+"""
+
+
+# racing wardi: chehra aur haath waise hi, kapre laal
+static func wear_suit(node: Node, on: bool) -> void:
+    for m in node.find_children("*", "MeshInstance3D", true, false):
+        var mi := m as MeshInstance3D
+        var src := mi.mesh.surface_get_material(0) as BaseMaterial3D
+        if not on:
+            mi.material_override = null
+        elif src and src.albedo_texture:
+            var shader := Shader.new()
+            shader.code = SUIT_CODE
+            var mat := ShaderMaterial.new()
+            mat.shader = shader
+            mat.set_shader_parameter("tex", src.albedo_texture)
+            mi.material_override = mat
+
+
+func pick_suit() -> void:
+    if not owned.has("racer-suit"):
+        if not _pay(SUIT_PRICE):
+            return
+        owned.append("racer-suit")
+    if owned.has("suit-on"):
+        owned.erase("suit-on")
+    else:
+        owned.append("suit-on")
+    _save()
+
+
 func _dress() -> void:
+    var hero := main_node.get("avatar") as Node
+    var suit := owned.has("suit-on")
+    if hero and bool(hero.get_meta("suit", false)) != suit:
+        hero.set_meta("suit", suit)
+        wear_suit(hero, suit)
     var have: String = "" if worn_info.is_empty() else str(worn_info[0])
     if have != wear:
         if worn:

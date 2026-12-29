@@ -490,8 +490,8 @@ func _build_ui() -> void:
     var tabs := HBoxContainer.new()
     tabs.add_theme_constant_override("separation", 12)
     box.add_child(tabs)
-    var names := ["VEHICLES", "GUARDS", "WEAPONS"]
-    for i in 3:
+    var names := ["VEHICLES", "GUARDS", "WEAPONS", "HELMET / WARDI"]
+    for i in 4:
         var tb := _btn(names[i], Vector2(340, 80), 32)
         tb.pressed.connect(_set_tab.bind(i))
         tabs.add_child(tb)
@@ -544,6 +544,14 @@ func _row(text: String, enabled: bool, cb: Callable) -> void:
     rows.add_child(b)
 
 
+func _wear(shop: Node, g) -> void:
+    if g == null:
+        shop.call("pick_suit")
+    else:
+        shop.call("_pick", g)
+    _refresh()
+
+
 func _refresh() -> void:
     var eco := _eco()
     if eco == null:
@@ -556,6 +564,22 @@ func _refresh() -> void:
     for i in tab_btns.size():
         (tab_btns[i] as Button).disabled = (i == tab)
     match tab:
+        3:
+            title_label.text = "SHOWROOM - HELMET / WARDI"
+            var shop: Node = null
+            for c in main_node.get_children():
+                var sc: Script = c.get_script()
+                if sc and sc.resource_path == "res://shauq.gd":
+                    shop = c
+            if shop:
+                var has: Array = shop.get("owned")
+                var info: Dictionary = shop.get_script().get_script_constant_map()
+                var suit_price: int = info["SUIT_PRICE"]
+                var suit_text := "pehni hui (utarein)" if has.has("suit-on") else ("pehnein" if has.has("racer-suit") else "Rs %d" % suit_price)
+                _row("RACER  Racing Wardi     %s" % suit_text, has.has("racer-suit") or money >= suit_price, _wear.bind(shop, null))
+                for g in info["GEAR"]:
+                    var t := "pehna hua (utarein)" if shop.get("wear") == g[0] else ("pehnein" if has.has(g[0]) else "Rs %d" % g[2])
+                    _row("%s     %s" % [g[1], t], has.has(g[0]) or money >= int(g[2]), _wear.bind(shop, g))
         0:
             var g: Array = eco.get("garage")
             title_label.text = "SHOWROOM - VEHICLES  (garage %d/%d)" % [g.size(), MAX_GARAGE]

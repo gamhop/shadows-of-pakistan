@@ -17,6 +17,8 @@ var state := "wait"          # wait, count, run, done
 var t := 0.0
 var passed := 0
 var best := 0.0
+var rivals: Node3D
+const PLACE_PRIZE := [1.0, 0.5, 0.25, 0.0, 0.0]
 
 
 func _ready() -> void:
@@ -48,6 +50,8 @@ func _ready() -> void:
     ring = MeshInstance3D.new()
     ring.mesh = mesh
     add_child(ring)
+    rivals = preload("res://racers.gd").new()
+    add_child(rivals)
 
     if FileAccess.file_exists(SAVE):
         var data = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
@@ -74,6 +78,16 @@ func _process(delta: float) -> void:
         "wait":
             label.text = "RACE: drive into the green circle" if dist < 40.0 else ""
             if inside:
+                state = "gather"
+                var car: Node3D = main_node.get("drive").get("car")
+                rivals.spawn(main_node, POINTS, car != null and (car.get("size") as Vector3).x < 1.0)
+        "gather":
+            label.text = "Racer jama ho rahe hain..."
+            var all_ready: bool = rivals.gather(delta)
+            if not inside:
+                state = "wait"
+                rivals.clear()
+            elif all_ready:
                 state = "count"
                 t = 3.0
         "count":
@@ -81,6 +95,7 @@ func _process(delta: float) -> void:
             label.text = "%d" % int(ceil(t))
             if not inside:
                 state = "wait"
+                rivals.clear()
             elif t <= 0.0:
                 state = "run"
                 t = 0.0
@@ -88,7 +103,8 @@ func _process(delta: float) -> void:
         "run":
             t += delta
             var total := POINTS.size() * LAPS
-            label.text = "Lap %d/%d    %.1f s" % [mini((passed - 1) / POINTS.size() + 1, LAPS), LAPS, t]
+            rivals.run(delta, POINTS, total)
+            label.text = "Lap %d/%d    %.1f s    %d racer pohanch gaye" % [mini((passed - 1) / POINTS.size() + 1, LAPS), LAPS, t, rivals.finished()]
             if inside:
                 passed += 1
                 if passed > total:
@@ -97,8 +113,10 @@ func _process(delta: float) -> void:
                 _end("Race over: you left the vehicle")
         "done":
             t -= delta
-            if t <= 0.0 and dist > 12.0:
-                state = "wait"
+            if t <= 0.0:
+                rivals.clear()
+                if dist > 12.0:
+                    state = "wait"
 
 
 func _end(text: String) -> void:
@@ -111,7 +129,8 @@ func _end(text: String) -> void:
 func _finish() -> void:
     var time := t
     var record := best <= 0.0 or time < best
-    var prize := REWARD + (BONUS if record else 0)
+    var place: int = rivals.finished() + 1
+    var prize := int(REWARD * PLACE_PRIZE[place - 1]) + (BONUS if record else 0)
     if record:
         best = time
         var f := FileAccess.open(SAVE, FileAccess.WRITE)
@@ -121,4 +140,4 @@ func _finish() -> void:
     var eco = main_node.get("economy")
     if eco:
         eco.call("add_money", prize)
-    _end("Finished %.1f s  (record %.1f)  +Rs %d" % [time, best, prize])
+    _end("Number %d!  %.1f s  (record %.1f)  +Rs %d" % [place, time, best, prize])
