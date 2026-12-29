@@ -194,7 +194,7 @@ func _siren_sound() -> AudioStreamWAV:
 func _hospital_spot() -> Vector3:
     var taxi := _part("taxi.gd")
     var i: int = maxi(int(taxi.call("_city_at", _here() + Roads.offset())), 0)
-    return Roads.CITY_POS[i] + Vector3(-91.5, 0.08, -60.0) - Roads.offset()
+    return Roads.CITY_POS[i] + Vector3(-65.0, 0.08, -36.5) - Roads.offset()
 
 
 func _show_hospital() -> void:
@@ -216,7 +216,7 @@ func _show_hospital() -> void:
             word.position = Vector3(x * 1.2, 5.95, 0)
             word.rotation.y = PI / 2.0 if x > 0.0 else -PI / 2.0
             hospital.add_child(word)
-    hospital.global_position = _hospital_spot() + Vector3(3.6, 0, 0)    # sadak ke kinare
+    hospital.global_position = _hospital_spot() + Vector3(7.0, 0, -4.5)    # sadak ke kinare
     hospital.visible = true
 
 
