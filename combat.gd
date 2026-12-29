@@ -40,6 +40,15 @@ var holes: Array = []
 var hole_mat: StandardMaterial3D
 var rng := RandomNumberGenerator.new()
 var snd_shot: Array = []
+var gun_sounds: Array = []     # har bandook ki apni awaz
+var gun_kind := 0
+# [lambai, shor ki kami, gehri sur Hz, sur ki kami, karak]  (showroom ke WEAPONS ki tarteeb)
+const GUN_TONES := [
+    [0.28, 26.0, 85.0, 16.0, 0.5],     # Rifle
+    [0.24, 32.0, 120.0, 20.0, 0.9],    # Assault Rifle
+    [0.14, 48.0, 160.0, 34.0, 0.6],    # Machine Gun
+    [0.55, 10.0, 52.0, 7.0, 0.7],      # Heavy Rifle
+]
 var snd_idx := 0
 var snd_hit: AudioStreamPlayer
 var snd_head: AudioStreamPlayer
@@ -99,6 +108,7 @@ func _on_enemy_died() -> void:
 
 func set_weapon(dmg: float, rate: float, mag: int) -> void:
     w_damage = dmg
+    gun_kind = 0 if dmg < 25.0 else (1 if dmg < 29.0 else (2 if dmg < 40.0 else 3))
     w_rate = rate
     w_mag = mag
     ammo = mag
@@ -373,6 +383,8 @@ func _fire_feel(muzzle: Vector3) -> void:
     # gunshot sound (round-robin so shots overlap)
     var p: AudioStreamPlayer = snd_shot[snd_idx]
     snd_idx = (snd_idx + 1) % snd_shot.size()
+    if gun_kind < gun_sounds.size():
+        p.stream = gun_sounds[gun_kind]
     p.pitch_scale = rng.randf_range(0.93, 1.07)
     p.play()
     Input.vibrate_handheld(14)
@@ -492,9 +504,10 @@ func _bullet_hole(pos: Vector3, normal: Vector3) -> void:
 
 # ---------- procedural sounds (no audio files needed) ----------
 func _build_audio() -> void:
-    var shot := _synth(0.28, 0)
+    for tone in GUN_TONES:
+        gun_sounds.append(_shot(tone))
     for i in 4:
-        snd_shot.append(_player(shot, -4.0))
+        snd_shot.append(_player(gun_sounds[0], -4.0))
     snd_hit = _player(_synth(0.14, 1), -3.0)
     snd_head = _player(_synth(0.22, 2), -2.0)
     snd_wall = _player(_synth(0.1, 3), -8.0)
@@ -513,6 +526,25 @@ func _wave(kind: int, t: float, nz: float) -> float:
             return nz * exp(-t * 60.0) * 0.5 + sin(TAU * 900.0 * t) * exp(-t * 70.0) * 0.25
         _:
             return nz * exp(-t * 110.0) * 0.6 + sin(TAU * 2200.0 * t) * exp(-t * 120.0) * 0.3
+
+
+func _shot(p: Array) -> AudioStreamWAV:
+    var rate := 22050
+    var n := int(float(p[0]) * rate)
+    var data := PackedByteArray()
+    data.resize(n * 2)
+    var r := RandomNumberGenerator.new()
+    r.seed = int(p[2])
+    for i in n:
+        var t := float(i) / float(rate)
+        var nz := r.randf() * 2.0 - 1.0
+        var s := nz * exp(-t * float(p[1])) * 0.55 + sin(TAU * float(p[2]) * t) * exp(-t * float(p[3])) * 0.7 + nz * exp(-t * 90.0) * float(p[4])
+        data.encode_s16(i * 2, int(clampf(s, -1.0, 1.0) * 30000.0))
+    var w := AudioStreamWAV.new()
+    w.format = AudioStreamWAV.FORMAT_16_BITS
+    w.mix_rate = rate
+    w.data = data
+    return w
 
 
 func _player(stream: AudioStream, vol_db: float) -> AudioStreamPlayer:

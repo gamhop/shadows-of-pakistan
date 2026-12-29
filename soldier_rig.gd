@@ -166,7 +166,7 @@ func fire() -> void:
         if shots.is_empty():
             return
         sound = AudioStreamPlayer3D.new()
-        sound.stream = shots[0].stream
+        sound.stream = combat.get("gun_sounds")[0]
         sound.unit_size = 6.0
         sound.max_distance = 70.0
         sound.position = Vector3(0, 1.4, 0)

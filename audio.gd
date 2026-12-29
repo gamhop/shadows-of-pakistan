@@ -5,6 +5,23 @@ extends Node
 # player/dushman ki chikhein, marna, dil ki dhadkan, saans, utha-na, khana/peena,
 # dawa, aur har button ki click.
 
+# har qism ki gaari ka engine: [dhamake/second, gehri sur Hz, shor, dhamake ki tezi] (poore Hz: loop saaf rahe)
+const ENGINES := {
+    "bike": [22.0, 130.0, 0.45, 4.0],
+    "rickshaw": [14.0, 95.0, 0.9, 9.0],
+    "car": [30.0, 70.0, 0.35, 2.0],
+    "sport": [44.0, 160.0, 0.25, 2.0],
+    "truck": [8.0, 45.0, 0.7, 3.0],
+    "tank": [6.0, 30.0, 1.3, 2.0],
+}
+# horn: [sur 1, sur 2, lambai, kitni "pon" ]
+const HORNS := {
+    "bike": [880.0, 1109.0, 0.3, 1],
+    "rickshaw": [620.0, 780.0, 0.55, 3],
+    "car": [420.0, 528.0, 0.5, 1],
+    "sport": [500.0, 630.0, 0.45, 2],
+    "truck": [185.0, 233.0, 1.0, 1],
+}
 const RATE := 11025
 const AMB_RATE := 8000
 
@@ -91,9 +108,9 @@ func _click() -> void:
 
 func _bus_for(kind: String) -> String:
     var bus := "Log"
-    if kind == "horn":
+    if kind.begins_with("horn"):
         bus = "Horn"
-    elif kind == "engine":
+    elif kind.begins_with("eng"):
         bus = "Engine"
     elif kind in ["wind", "traffic", "bird"]:
         bus = "Mahaul"
@@ -103,6 +120,31 @@ func _bus_for(kind: String) -> String:
 
 
 # ---------------- public ----------------
+# gaari ki qism us ke size aur raftar se
+func vehicle_kind(v: Node) -> String:
+    if preload("res://tank_fire.gd").is_tank(v):
+        return "tank"
+    var size = v.get("size")
+    if size == null:
+        return "car"
+    var sz: Vector3 = size
+    if sz.x < 1.0:
+        return "bike"
+    if sz.x < 1.5:
+        return "rickshaw"
+    if sz.z > 6.0:
+        return "truck"
+    var top = v.get("max_speed")
+    if top != null and float(top) >= 30.0:
+        return "sport"
+    return "car"
+
+
+func horn_for(v: Node) -> String:
+    var kind := vehicle_kind(v)
+    return "horn_" + ("truck" if kind == "tank" else kind)
+
+
 func play2d(kind: String, vol_db: float = 0.0, pitch: float = 1.0) -> void:
     if not bank.has(kind):
         return
@@ -147,9 +189,11 @@ func _process(delta: float) -> void:
         var sp := 0.0
         if cv:
             sp = absf(float(cv.get("speed")))
+        _engine("eng_" + vehicle_kind(cv) if cv else "engine")
         amb[2].volume_db = -13.0 + minf(sp, 15.0) * 0.25
         amb[2].pitch_scale = 0.8 + minf(sp / 14.0, 1.6)
     else:
+        _engine("engine")
         amb[2].pitch_scale = 1.0
 
     var player := main_node.get("player") as CharacterBody3D
@@ -203,6 +247,55 @@ func _process(delta: float) -> void:
 
 
 # ---------------- ambient loops ----------------
+func _engine(kind: String) -> void:
+    if bank.has(kind) and amb[2].stream != bank[kind]:
+        amb[2].stream = bank[kind]
+        amb[2].play()
+
+
+func _wav(buf: PackedFloat32Array, rate: int, loop: bool) -> AudioStreamWAV:
+    var data := PackedByteArray()
+    data.resize(buf.size() * 2)
+    for i in buf.size():
+        data.encode_s16(i * 2, int(clampf(buf[i], -1.0, 1.0) * 30000.0))
+    var w := AudioStreamWAV.new()
+    w.format = AudioStreamWAV.FORMAT_16_BITS
+    w.mix_rate = rate
+    w.data = data
+    if loop:
+        w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+        w.loop_end = buf.size()
+    return w
+
+
+func _gen_engine(p: Array) -> AudioStreamWAV:
+    var buf := PackedFloat32Array()
+    buf.resize(AMB_RATE * 2)
+    var r := RandomNumberGenerator.new()
+    r.seed = int(p[1])
+    var lp := 0.0
+    for i in buf.size():
+        var t := float(i) / float(AMB_RATE)
+        lp += (r.randf() * 2.0 - 1.0 - lp) * 0.15
+        var pulse := pow(absf(sin(PI * float(p[0]) * t)), float(p[3]))
+        buf[i] = (sin(TAU * float(p[1]) * t) * 0.45 + lp * float(p[2])) * pulse * 0.6 + sin(TAU * float(p[1]) * 0.5 * t) * 0.08
+    return _wav(buf, AMB_RATE, true)
+
+
+func _gen_horn(p: Array) -> AudioStreamWAV:
+    var dur: float = p[2]
+    var buf := PackedFloat32Array()
+    buf.resize(int(dur * float(RATE)))
+    var beat := dur / float(p[3])
+    for i in buf.size():
+        var t := float(i) / float(RATE)
+        var u := fmod(t, beat)
+        var env := clampf(u / 0.02, 0.0, 1.0) * clampf((beat * 0.8 - u) / 0.03, 0.0, 1.0)
+        var s := sin(TAU * float(p[0]) * t) + 0.8 * sin(TAU * float(p[1]) * t) + 0.4 * sin(TAU * float(p[0]) * 2.0 * t)
+        buf[i] = tanh(s * 1.6) * 0.3 * env
+    return _wav(buf, RATE, false)
+
+
 func _start_ambient() -> void:
     var names := ["wind", "traffic", "engine"]
     var vols := [-22.0, -23.0, -31.0]
@@ -237,6 +330,10 @@ func _build_bank() -> void:
     bank["wind"] = _gen(K_WIND, 3.0, AMB_RATE, true)
     bank["traffic"] = _gen(K_TRAFFIC, 3.0, AMB_RATE, true)
     bank["engine"] = _gen(K_ENGINE, 2.0, AMB_RATE, true)
+    for k in ENGINES:
+        bank["eng_" + k] = _gen_engine(ENGINES[k])
+    for k in HORNS:
+        bank["horn_" + k] = _gen_horn(HORNS[k])
 
 
 # insaani awaaz ke harmonics (formant gains)

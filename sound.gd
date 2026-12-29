@@ -186,7 +186,7 @@ func _process(delta: float) -> void:
 func _honk(car: Node3D) -> void:
     var audio := get_tree().get_first_node_in_group("audio")
     if audio:
-        audio.call("play3d", "horn", car.global_position + Vector3(0, 1.2, 0), 4.0)
+        audio.call("play3d", audio.call("horn_for", car), car.global_position + Vector3(0, 1.2, 0), 4.0)
     var front := -car.global_transform.basis.z
     for v in get_tree().get_nodes_in_group("vehicles"):
         var other := v as Node3D

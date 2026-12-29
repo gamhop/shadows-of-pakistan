@@ -444,7 +444,7 @@ func _ai(delta: float) -> void:
         honk_cd = 5.0
         var au := get_tree().get_first_node_in_group("audio")
         if au:
-            au.call("play3d", "horn", global_position + Vector3(0, 1.2, 0), 0.0)
+            au.call("play3d", au.call("horn_for", self), global_position + Vector3(0, 1.2, 0), 0.0)
 
     # apni lane ki taraf narmi se mudna (steering), achanak nahi
     var want: Vector3
