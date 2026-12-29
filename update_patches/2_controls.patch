@@ -1,0 +1,187 @@
+diff --git a/drive.gd b/drive.gd
+index f5568d2..c00cce6 100644
+--- a/drive.gd
++++ b/drive.gd
+@@ -177,7 +177,7 @@ func _enter(v: CharacterBody3D) -> void:
+     if ejected:
+         _toast("You pulled the driver out!")
+     else:
+-        _toast("Steering wheel + pedals" if _wheel_mode() else ("Left: steer   Right: gas / brake"))
++        _toast("Ek joystick: upar gas, neeche brake, daayen baayen mudein" if _one_hand() else "Steering wheel + pedals" if _wheel_mode() else ("Left: steer   Right: gas / brake"))
+ 
+ 
+ func _exit() -> void:
+@@ -274,6 +274,8 @@ const STICK_DEAD := 0.22
+ 
+ func _base(which: String) -> Vector2:
+     var vp := get_viewport().get_visible_rect().size
++    if which == "one":
++        return Vector2(vp.x - 240.0, vp.y - 230.0)    # FIRE button wali jagah
+     if which == "steer":
+         return Vector2(300.0, vp.y - 240.0)
+     return Vector2(vp.x - 210.0, vp.y - 210.0)
+@@ -285,18 +287,25 @@ func _stick(which: String) -> Vector2:
+         var held: Array = pad_touches[t]
+         if held[0] == which:
+             var v: Vector2 = ((held[1] as Vector2) - _base(which)) / (STICK_R * 0.65)
++            if which == "one":
++                return Vector2(clampf(v.x, -1.0, 1.0), clampf(v.y, -1.0, 1.0))
+             if which == "steer":
+                 return Vector2(clampf(v.x, -1.0, 1.0), 0.0)
+             return Vector2(0.0, clampf(v.y, -1.0, 1.0))
+     return Vector2.ZERO
+ 
+ 
++# ek haath: ek hi joystick se mudna, gas aur brake
++func _one_hand() -> bool:
++    return bool(Engine.get_meta("car_one", false))
++
++
+ func _wheel_mode() -> bool:
+-    return int(Engine.get_meta("drive_mode", 1)) == 2
++    return not _one_hand() and int(Engine.get_meta("drive_mode", 1)) == 2
+ 
+ 
+ func _button_mode() -> bool:
+-    return int(Engine.get_meta("drive_mode", 1)) == 0
++    return not _one_hand() and int(Engine.get_meta("drive_mode", 1)) == 0
+ 
+ 
+ # purane 4 button: baayen mudna, daayen gas / brake
+@@ -386,6 +395,9 @@ func _pad_state() -> Dictionary:
+         return {"left": wheel_a < -0.1, "right": wheel_a > 0.1, "up": _held("pgas"), "down": _held("pbrake")}
+     if _button_mode():
+         return _zone_state()
++    if _one_hand():
++        var v := _stick("one")
++        return {"left": v.x < -0.3, "right": v.x > 0.3, "up": v.y < -0.3, "down": v.y > 0.3}
+     var x := _stick("steer").x
+     var y := _stick("gas").y
+     return {"left": x < -STICK_DEAD, "right": x > STICK_DEAD, "up": y < -STICK_DEAD, "down": y > STICK_DEAD}
+@@ -414,7 +426,7 @@ func _input(event: InputEvent) -> void:
+                         get_viewport().set_input_as_handled()
+                         break
+                 return
+-            for which in ["steer", "gas"]:
++            for which in (["one"] if _one_hand() else ["steer", "gas"]):
+                 if t.position.distance_to(_base(which)) < STICK_R * 1.2:
+                     pad_touches[t.index] = [which, t.position]
+                     get_viewport().set_input_as_handled()
+diff --git a/hud.gd b/hud.gd
+index 5fe4d56..063a488 100644
+--- a/hud.gd
++++ b/hud.gd
+@@ -377,12 +377,15 @@ func _draw_pad() -> void:
+     if bool(drive.call("_button_mode")):
+         _draw_buttons(drive, pad, state)
+         return
+-    for side_name in ["steer", "gas"]:
++    var names: Array = ["one"] if bool(drive.call("_one_hand")) else ["steer", "gas"]
++    for side_name in names:
+         var c: Vector2 = drive.call("_base", side_name)
+         var big := 110.0      # drive.gd ka STICK_R
+         var v: Vector2 = drive.call("_stick", side_name)
+         _ring(pad, c, big, Color(0.04, 0.06, 0.09, 0.25), Color(1, 1, 1, 0.4))
+         var keys: Array = ["left", "right"] if side_name == "steer" else ["up", "down"]
++        if side_name == "one":
++            keys = ["up", "down", "left", "right"]
+         for k in keys:
+             var d: Vector2 = {"up": Vector2.UP, "down": Vector2.DOWN, "left": Vector2.LEFT, "right": Vector2.RIGHT}[k]
+             var at := c + d * (big - 36.0)
+diff --git a/main.gd b/main.gd
+index 6b67141..5b8ca61 100644
+--- a/main.gd
++++ b/main.gd
+@@ -391,7 +391,10 @@ func _process(_delta: float) -> void:
+ 
+ 
+ func _stick_base() -> Vector2:
+-    return Vector2(230.0, get_viewport().get_visible_rect().size.y - 230.0)
++    var vp := get_viewport().get_visible_rect().size
++    # Settings: Right = FIRE button ke baayen
++    var x := vp.x - 470.0 if bool(Engine.get_meta("walk_right", false)) else 230.0
++    return Vector2(x, vp.y - 230.0)
+ 
+ 
+ func _run_base() -> Vector2:
+diff --git a/settings_menu.gd b/settings_menu.gd
+index 0dcb860..357eab9 100644
+--- a/settings_menu.gd
++++ b/settings_menu.gd
+@@ -22,6 +22,10 @@ var drive_mode := 1         # 0 = 4 button, 1 = joystick, 2 = steering wheel
+ var speed_idx := 1          # gaariyon ki raftar
+ var fire_stick := false     # FIRE: false = sada button, true = joystick (khiskao = nishana)
+ var btn_wheel: Button
++var walk_right := false    # paidal joystick: false = baayen, true = FIRE ke baayen
++var car_one := false       # gaari: ek haath wala joystick (FIRE ki jagah)
++var btn_walk: Button
++var btn_one: Button
+ var btn_speed: Button
+ var btn_fire: Button
+ var btn_smoke: Button
+@@ -188,6 +192,12 @@ func _build_ui() -> void:
+     btn_sens = _make_button("", bsize)
+     btn_sens.pressed.connect(_on_sens)
+     box.add_child(btn_sens)
++    btn_walk = _make_button("", bsize)
++    btn_walk.pressed.connect(_on_walk)
++    box.add_child(btn_walk)
++    btn_one = _make_button("", bsize)
++    btn_one.pressed.connect(_on_one)
++    box.add_child(btn_one)
+     btn_wheel = _make_button("", bsize)
+     btn_wheel.pressed.connect(_on_wheel)
+     box.add_child(btn_wheel)
+@@ -283,6 +293,16 @@ func _on_smoke() -> void:
+     _apply()
+ 
+ 
++func _on_walk() -> void:
++    walk_right = not walk_right
++    _apply()
++
++
++func _on_one() -> void:
++    car_one = not car_one
++    _apply()
++
++
+ func _on_wheel() -> void:
+     drive_mode = (drive_mode + 1) % 3
+     _apply()
+@@ -290,6 +310,8 @@ func _on_wheel() -> void:
+ 
+ func _apply() -> void:
+     Engine.set_meta("drive_mode", drive_mode)
++    Engine.set_meta("walk_right", walk_right)
++    Engine.set_meta("car_one", car_one)
+     Engine.set_meta("car_speed", SPEED_VALUES[speed_idx])
+     Engine.set_meta("fire_stick", fire_stick)
+     Engine.set_meta("smoke", smoke)
+@@ -326,6 +348,8 @@ func _apply() -> void:
+ func _refresh() -> void:
+     btn_time.text = "Time: " + TIME_NAMES[time_mode]
+     btn_fast.text = "Graphics: " + ("BOOST (more FPS)" if fast else "Khoobsurat")
++    btn_walk.text = "Walk joystick: " + ("Right" if walk_right else "Left")
++    btn_one.text = "One hand car: " + ("On" if car_one else "Off")
+     btn_wheel.text = "Driving: " + DRIVE_NAMES[drive_mode]
+     btn_speed.text = "Car speed: " + SPEED_NAMES[speed_idx]
+     btn_fire.text = "FIRE: " + ("Joystick" if fire_stick else "Button")
+@@ -377,6 +401,8 @@ func _save() -> void:
+     cfg.set_value("g", "show_fps", show_fps)
+     cfg.set_value("g", "sens_idx", sens_idx)
+     cfg.set_value("g", "drive_mode", drive_mode)
++    cfg.set_value("g", "walk_right", walk_right)
++    cfg.set_value("g", "car_one", car_one)
+     cfg.set_value("g", "speed_idx", speed_idx)
+     cfg.set_value("g", "fire_stick", fire_stick)
+     cfg.set_value("g", "smoke", smoke)
+@@ -398,6 +424,8 @@ func _load() -> void:
+     show_fps = cfg.get_value("g", "show_fps", show_fps)
+     sens_idx = cfg.get_value("g", "sens_idx", sens_idx)
+     drive_mode = cfg.get_value("g", "drive_mode", 2 if cfg.get_value("g", "wheel", false) else 1)
++    walk_right = cfg.get_value("g", "walk_right", walk_right)
++    car_one = cfg.get_value("g", "car_one", car_one)
+     speed_idx = cfg.get_value("g", "speed_idx", speed_idx)
+     fire_stick = cfg.get_value("g", "fire_stick", fire_stick)
+     smoke = cfg.get_value("g", "smoke", smoke)

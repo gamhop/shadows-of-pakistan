@@ -1,0 +1,246 @@
+diff --git a/asli_log.gd b/asli_log.gd
+new file mode 100644
+index 0000000..4f5d20f
+--- /dev/null
++++ b/asli_log.gd
+@@ -0,0 +1,133 @@
++extends Node3D
++
++# Qareeb ke raah chalte log: hero wala haddiyon wala model (hero_pak.glb), kapron ka rang alag alag.
++# Door ke log sada (avatar.gd) hi rehte hain. ped.gd isay banata aur hatata hai.
++
++const AxeKit := preload("res://axe_kit.gd")
++const MODEL_PATH := "res://assets/models/hero_pak.glb"
++const MAX := 4            # ek waqt mein itne hi (phone ke liye; har model ~35 hazar triangle)
++const NEAR := 20.0        # is se qareeb aaye to asli model
++const FAR := 26.0         # is se door jaye to wapas sada
++# chehra aur haath waise hi, kapre naye rang ke
++const CODE := """shader_type spatial;
++uniform sampler2D tex;
++uniform vec3 cloth;
++void fragment() {
++    vec3 c = texture(tex, UV).rgb;
++    bool skin = c.r > c.g && c.g > c.b && c.r > 0.3 && (c.r - c.b) / c.r > 0.3;
++    float l = dot(c, vec3(0.3, 0.59, 0.11));
++    ALBEDO = pow(skin ? c : cloth * (0.35 + l), vec3(2.2));
++    ROUGHNESS = 0.8;
++}
++"""
++
++static var _shader: Shader
++static var _mats: Dictionary = {}
++
++var anim: AnimationPlayer
++var skel: Skeleton3D
++var axe: Node3D
++var axe_kind := 0
++var dead := false
++
++
++func setup(color: Color, gear: String) -> bool:
++    if not ResourceLoader.exists(MODEL_PATH):
++        return false
++    var scene := load(MODEL_PATH) as PackedScene
++    if scene == null:
++        return false
++    var model := scene.instantiate() as Node3D
++    model.rotation.y = PI      # model ka munh +Z hai
++    add_child(model)
++    var players := model.find_children("*", "AnimationPlayer", true, false)
++    var skels := model.find_children("*", "Skeleton3D", true, false)
++    if players.is_empty() or skels.is_empty():
++        return false
++    anim = players[0]
++    skel = skels[0]
++    for key in ["idle", "walk", "run"]:
++        if anim.has_animation(key):
++            anim.get_animation(key).loop_mode = Animation.LOOP_LINEAR
++    _paint(model, color)
++    _wear(gear)
++    process_priority = 10      # animation ke baad haath mein kulhari
++    animate(1.3)
++    return true
++
++
++func _paint(model: Node3D, color: Color) -> void:
++    if _shader == null:
++        _shader = Shader.new()
++        _shader.code = CODE
++    for m in model.find_children("*", "MeshInstance3D", true, false):
++        var mi := m as MeshInstance3D
++        var src := mi.get_active_material(0) as BaseMaterial3D
++        if src == null or src.albedo_texture == null:
++            continue
++        var key := str(color) + str(src.albedo_texture.get_rid())
++        if not _mats.has(key):
++            var mat := ShaderMaterial.new()
++            mat.shader = _shader
++            mat.set_shader_parameter("tex", src.albedo_texture)
++            mat.set_shader_parameter("cloth", Vector3(color.r, color.g, color.b))
++            _mats[key] = mat
++        mi.material_override = _mats[key]
++
++
++func _wear(gear: String) -> void:
++    if gear.begins_with("axe:"):
++        axe_kind = int(gear.get_slice(":", 1))
++        axe = AxeKit.make(axe_kind, FAR)
++        if axe:
++            add_child(axe)
++    elif gear == "lathi":
++        var stick := MeshInstance3D.new()
++        var cm := CylinderMesh.new()
++        cm.top_radius = 0.022
++        cm.bottom_radius = 0.022
++        cm.height = 1.2
++        cm.radial_segments = 6
++        var mat := StandardMaterial3D.new()
++        mat.albedo_color = Color(0.36, 0.23, 0.12)
++        cm.material = mat
++        stick.mesh = cm
++        stick.position = Vector3(0, 1.1, 0.22)      # peeth par
++        stick.rotation.z = 0.6
++        add_child(stick)
++    elif gear.begins_with("rifle") and ResourceLoader.exists("res://assets/models/rifle.glb"):
++        var gun := (load("res://assets/models/rifle.glb") as PackedScene).instantiate() as Node3D
++        gun.scale = Vector3.ONE * 0.8
++        gun.position = Vector3(0, 1.15, 0.22)
++        gun.rotation = Vector3(PI / 2.0, 0.0, 0.5)
++        add_child(gun)
++
++
++func animate(speed: float) -> void:
++    if dead or anim == null:
++        return
++    var want := "idle"
++    var sc := 1.0
++    if speed > 3.0:
++        want = "run"
++        sc = clampf(speed / 6.0, 0.7, 1.4)
++    elif speed > 0.3:
++        want = "walk"
++        sc = clampf(speed / 2.6, 0.55, 1.4)
++    if anim.has_animation(want) and anim.current_animation != want:
++        anim.play(want, 0.2)
++    anim.speed_scale = sc
++
++
++func die() -> void:
++    dead = true
++    if axe:
++        axe.visible = false
++    if anim and anim.has_animation("fall"):
++        anim.speed_scale = 1.0
++        anim.play("fall", 0.1)
++
++
++func _process(_delta: float) -> void:
++    if axe and not dead:
++        AxeKit.hold(axe, axe_kind, skel, global_transform.basis)
+diff --git a/ped.gd b/ped.gd
+index 1cf4d9b..2e88a49 100644
+--- a/ped.gd
++++ b/ped.gd
+@@ -3,6 +3,7 @@ extends Node3D
+ const AvatarScript := preload("res://avatar.gd")
+ const AxeKit := preload("res://axe_kit.gd")
+ const GEAR_FAR := 45.0
++const AsliLog := preload("res://asli_log.gd")
+ const KAMEEZ := [Color(0.92, 0.92, 0.88), Color(0.6, 0.75, 0.85), Color(0.55, 0.55, 0.55), Color(0.5, 0.38, 0.28), Color(0.2, 0.4, 0.3), Color(0.45, 0.15, 0.18), Color(0.2, 0.25, 0.4)]
+ const SKINS := [Color(0.86, 0.67, 0.52), Color(0.74, 0.54, 0.4), Color(0.62, 0.44, 0.32)]
+ const CAPS := [Color(0.46, 0.34, 0.21), Color(0.9, 0.9, 0.85), Color(0.2, 0.2, 0.22)]
+@@ -22,6 +23,8 @@ var dead_t := 0.0
+ var gear := ""             # marne par yehi cheez sadak par girti hai
+ var panic_t := 0.0
+ var body: Body
++var asli: Node3D           # qareeb ho to haddiyon wala model (asli_log.gd)
++var cloth := Color.WHITE
+ 
+ 
+ # goli ko lagne wala jism (layer 2: chalne mein rukawat nahi banta)
+@@ -38,6 +41,7 @@ func _ready() -> void:
+     rng.seed = seed_v
+     var k: Color = KAMEEZ[rng.randi() % KAMEEZ.size()]
+     var sh: Color = k if rng.randf() < 0.7 else KAMEEZ[rng.randi() % KAMEEZ.size()]
++    cloth = k
+     avatar = AvatarScript.new()
+     avatar.call("configure", {
+         "kameez": k,
+@@ -142,6 +146,8 @@ func hurt(amount: float, hit_pos: Vector3, hit_dir: Vector3) -> void:
+ func _die() -> void:
+     dead = true
+     get_tree().call_group("paisa", "drop_ped", self)
++    if asli:
++        asli.call("die")
+     body.dead = true
+     body.collision_layer = 0
+     dead_t = 25.0
+@@ -206,6 +212,7 @@ func _process(delta: float) -> void:
+             body.collision_layer = 0
+             remove_from_group("civil")
+         visible = false
++        _sada()
+         return
+     if body.collision_layer == 0:
+         body.collision_layer = 2
+@@ -224,7 +231,9 @@ func _process(delta: float) -> void:
+     var cam := get_viewport().get_camera_3d()
+     visible = cam == null or cam.global_position.distance_squared_to(global_position) < 90.0 * 90.0
+     if not visible:
++        _sada()
+         return
++    _qareeb(cam)
+     _run_over()
+     if dead:
+         return
+@@ -235,7 +244,41 @@ func _process(delta: float) -> void:
+     else:
+         dx = dir
+     rotation.y = lerp_angle(rotation.y, atan2(-dx, -dz), minf(1.0, 8.0 * delta))
+-    avatar.call("animate", pace, panic_t > 0.0, delta)
++    if asli:
++        asli.call("animate", pace)
++    else:
++        avatar.call("animate", pace, panic_t > 0.0, delta)
++
++
++# qareeb aaye to asli model lagao (ginti mehdood), door jaye to sada
++func _qareeb(cam: Camera3D) -> void:
++    if cam == null:
++        return
++    var d := cam.global_position.distance_to(global_position)
++    if asli:
++        if d > AsliLog.FAR:
++            _sada()
++        return
++    if d > AsliLog.NEAR or get_tree().get_nodes_in_group("asli_log").size() >= AsliLog.MAX:
++        return
++    var n := AsliLog.new()
++    add_child(n)
++    if not n.setup(cloth, gear):
++        n.queue_free()
++        return
++    n.add_to_group("asli_log")
++    n.scale = Vector3.ONE * float(avatar.get("height_scale"))
++    asli = n
++    avatar.visible = false
++
++
++func _sada() -> void:
++    if asli == null:
++        return
++    asli.remove_from_group("asli_log")
++    asli.queue_free()
++    asli = null
++    avatar.visible = true
+ 
+ 
+ # kuch der baad door se naya aadmi
+@@ -244,6 +287,7 @@ func _respawn() -> void:
+     if cam and cam.global_position.distance_to(global_position) < 40.0:
+         dead_t = 5.0
+         return
++    _sada()
+     dead = false
+     body.dead = false
+     body.collision_layer = 2

@@ -1,0 +1,588 @@
+diff --git a/showroom.gd b/showroom.gd
+index b3436e9..e9c1ce3 100644
+--- a/showroom.gd
++++ b/showroom.gd
+@@ -1,6 +1,7 @@
+ extends CanvasLayer
+ 
+ # SHOWROOM: plaza mein spawn ke saamne. Yahan se gaari, bodyguard aur hathiyar khareed sakte hain.
++# Koi SHOWROOM button nahi: andar rakhi cheez ke paas jao, naam, daam aur Khareedein khud aata hai.
+ # Khareedi hui gaariyan plaza ke dono kinaron par khadi hoti hain (aglay game mein bhi milti hain).
+ 
+ const GuardScript := preload("res://guard.gd")
+@@ -32,6 +33,7 @@ const VEHICLES := [
+     {"key": "supercar", "name": "Supercar (vinish.dev, CC BY 4.0)", "price": 100000},
+ ]
+ const AxeKit := preload("res://axe_kit.gd")
++const SoldierRig := preload("res://soldier_rig.gd")
+ const ROCKET_PRICE := 80000
+ const GUARD_PRICES := [8000, 12000, 18000]
+ const WEAPONS := [
+@@ -45,14 +47,25 @@ var main_node: Node
+ var city: Node3D
+ var holder: Node3D
+ var guard_holder: Node3D
+-var shop_btn: Button
+-var menu: Control
+-var title_label: Label
++# andar ke chaar stand: kism, naam, aur showroom ke beech se jagah
++const STANDS := [
++    ["gaari", "GAARIYAN", Vector3(-6.0, 0.0, 1.0)],
++    ["kapre", "HELMET / WARDI", Vector3(-2.0, 0.0, -0.5)],
++    ["hathiyar", "HATHIYAR", Vector3(2.0, 0.0, -0.5)],
++    ["guard", "BODYGUARD", Vector3(6.0, 0.0, 1.0)],
++]
++const REACH := 2.1
++
++var card: PanelContainer
++var name_label: Label
+ var money_label: Label
+ var status_label: Label
+-var rows: VBoxContainer
+-var tab_btns: Array = []
+-var tab := 0
++var buy_btn: Button
++var stand := -1                  # jis stand ke paas hain (-1 = koi nahi)
++var pick := [0, 0, 0, 0]         # har stand par kaun si cheez
++var shows: Node3D                # sirf qareeb wale showroom ke models (phone halka rahe)
++var shows_at := Vector3.INF
++var tick := 0.0
+ 
+ 
+ func _ready() -> void:
+@@ -81,6 +94,9 @@ func respawn(city_node: Node3D, _lines: Array) -> void:
+             holder.get_parent().remove_child(holder)
+         holder.queue_free()
+     holder = Node3D.new()
++    shows = null
++    shows_at = Vector3.INF
++    stand = -1
+     for p in SHOPS:
+         _build_showroom(p)
+     main_node.add_child.call_deferred(holder)
+@@ -197,6 +213,18 @@ func _build_showroom(c: Vector3 = SHOP_POS) -> void:
+     sign_label.position = c + Vector3(0, 3.5, 3.75)
+     holder.add_child(sign_label)
+ 
++    for st in STANDS:
++        var off: Vector3 = st[2]
++        _box(c + off + Vector3(0, 0.15, 0), Vector3(2.2, 0.03, 1.4), Color(0.1, 0.35, 0.6), false)
++        var tag := Label3D.new()
++        tag.text = str(st[1])
++        tag.font_size = 56
++        tag.pixel_size = 0.006
++        tag.outline_size = 12
++        tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
++        tag.position = c + off + Vector3(0, 2.5, -0.6)
++        holder.add_child(tag)
++
+     var lamp := OmniLight3D.new()
+     lamp.position = c + Vector3(0, 3.0, 0)
+     lamp.omni_range = 14.0
+@@ -399,15 +427,220 @@ func _buy_arm(key: String, price: int, title: String) -> void:
+     _refresh()
+ 
+ 
+-func _arm_row(key: String, title: String, price: int, in_hand: bool, money: int) -> void:
++# ------------------------------------------------------------ cheezen
++
++func _shauq() -> Node:
++    for c in main_node.get_children():
++        var sc: Script = c.get_script()
++        if sc and sc.resource_path == "res://shauq.gd":
++            return c
++    return null
++
++
++# har item: name, price, label (button), on (button chalu?), baqi buy/preview ke liye
++func _items(kind: String) -> Array:
++    var out: Array = []
+     var eco := _eco()
+-    var cb := _buy_arm.bind(key, price, title)
+-    if in_hand:
+-        _row(title + "   [EQUIPPED]", false, cb)
+-    elif price == 0 or bool(eco.call("has_arm", key)):
+-        _row(title + "   [EQUIP]", true, cb)
++    if eco == null:
++        return out
++    var money: int = int(eco.get("money"))
++    match kind:
++        "gaari":
++            var g: Array = eco.get("garage")
++            var full := g.size() >= MAX_GARAGE
++            for i in VEHICLES.size():
++                var price: int = VEHICLES[i]["price"]
++                out.append({"name": str(VEHICLES[i]["name"]), "price": price, "label": "Garage full" if full else "Khareedein",
++                    "on": not full and money >= price, "i": i, "key": str(VEHICLES[i]["key"])})
++        "guard":
++            var n: int = int(eco.get("guards"))
++            if n >= MAX_GUARDS:
++                out.append({"name": "Saare guard saath hain", "price": 0, "label": "Poore", "on": false})
++            else:
++                var price: int = GUARD_PRICES[n]
++                out.append({"name": "Bodyguard #%d" % (n + 1), "price": price, "label": "Khareedein", "on": money >= price})
++        "hathiyar":
++            var owned: Array = eco.get("weapons_owned")
++            var cur: int = int(eco.get("weapon"))
++            var axe := get_tree().get_first_node_in_group("axe")
++            var rocket := get_tree().get_first_node_in_group("rocket")
++            var axe_on: bool = axe != null and bool(axe.get("on"))
++            var rocket_on: bool = rocket != null and bool(rocket.get("on"))
++            for i in WEAPONS.size():
++                out.append(_arm_item(str(WEAPONS[i]["name"]), int(WEAPONS[i]["price"]), owned.has(i),
++                    i == cur and not axe_on and not rocket_on, money, {"gun": i}))
++            for k in AxeKit.KINDS.size():
++                var spec: Dictionary = AxeKit.KINDS[k]
++                var key := "axe%d" % k
++                out.append(_arm_item(str(spec["name"]), int(spec["price"]), int(spec["price"]) == 0 or bool(eco.call("has_arm", key)),
++                    axe_on and int(axe.get("kind")) == k, money, {"arm": key, "axe": k}))
++            out.append(_arm_item("Rocket Launcher", ROCKET_PRICE, bool(eco.call("has_arm", "rocket")), rocket_on, money, {"arm": "rocket"}))
++        "kapre":
++            var shop := _shauq()
++            if shop == null:
++                return out
++            var has: Array = shop.get("owned")
++            var info: Dictionary = shop.get_script().get_script_constant_map()
++            out.append(_wear_item("Racing Wardi", int(info["SUIT_PRICE"]), has.has("racer-suit"), has.has("suit-on"), money, {}))
++            for g in info["GEAR"]:
++                out.append(_wear_item(str(g[1]), int(g[2]), has.has(g[0]), shop.get("wear") == g[0], money, {"gear": g}))
++    return out
++
++
++func _arm_item(title: String, price: int, owned: bool, in_hand: bool, money: int, extra: Dictionary) -> Dictionary:
++    var label := "Haath mein hai" if in_hand else ("Haath mein lein" if owned else "Khareedein")
++    extra.merge({"name": title, "price": 0 if owned else price, "label": label, "on": not in_hand and (owned or money >= price), "cost": price})
++    return extra
++
++
++func _wear_item(title: String, price: int, owned: bool, wearing: bool, money: int, extra: Dictionary) -> Dictionary:
++    var label := "Utaarein" if wearing else ("Pehnein" if owned else "Khareedein")
++    extra.merge({"name": title, "price": 0 if owned else price, "label": label, "on": owned or money >= price})
++    return extra
++
++
++func _current(s: int) -> Dictionary:
++    var list := _items(str(STANDS[s][0]))
++    if list.is_empty():
++        return {}
++    pick[s] = posmod(int(pick[s]), list.size())
++    return list[pick[s]]
++
++
++func _buy() -> void:
++    if stand < 0:
++        return
++    var it := _current(stand)
++    if it.is_empty():
++        return
++    status_label.text = ""
++    match str(STANDS[stand][0]):
++        "gaari":
++            _buy_vehicle(int(it["i"]))
++        "guard":
++            _buy_guard()
++        "hathiyar":
++            if it.has("gun"):
++                _buy_weapon(int(it["gun"]))
++            else:
++                _buy_arm(str(it["arm"]), int(it["cost"]), str(it["name"]))
++        "kapre":
++            var shop := _shauq()
++            if it.has("gear"):
++                shop.call("_pick", it["gear"])
++            else:
++                shop.call("pick_suit")
++    _refresh()
++    _preview(stand)
++
++
++func _step(d: int) -> void:
++    if stand < 0:
++        return
++    pick[stand] = int(pick[stand]) + d
++    status_label.text = ""
++    _refresh()
++    _preview(stand)
++
++
++# ------------------------------------------------------------ stand par model
++
++# sab meshon ka dabba, node ke apne hisaab se
++func _bounds(n: Node, xf: Transform3D, acc: Array) -> void:
++    if n is Node3D:
++        xf = xf * (n as Node3D).transform
++    if n is MeshInstance3D and (n as MeshInstance3D).mesh:
++        var box: AABB = xf * (n as MeshInstance3D).get_aabb()
++        acc[0] = box if acc[0] == null else (acc[0] as AABB).merge(box)
++    for c in n.get_children():
++        _bounds(c, xf, acc)
++
++
++# model ko size meter tak chhota/bara karke pos par rakho
++func _fit(model: Node3D, pos: Vector3, size: float) -> Node3D:
++    var wrap := Node3D.new()
++    wrap.add_child(model)
++    var acc: Array = [null]
++    _bounds(model, Transform3D.IDENTITY, acc)
++    if acc[0] != null:
++        var box: AABB = acc[0]
++        var k := size / maxf(box.get_longest_axis_size(), 0.01)
++        var mid := box.get_center()
++        wrap.scale = Vector3.ONE * k
++        wrap.position = pos - Vector3(mid.x, box.position.y, mid.z) * k
+     else:
+-        _row(title + "   Rs " + str(eco.call("fmt", price)), money >= price, cb)
++        wrap.position = pos
++    return wrap
++
++
++func _load_model(path: String) -> Node3D:
++    if path == "" or not ResourceLoader.exists(path):
++        return null
++    return (load(path) as PackedScene).instantiate() as Node3D
++
++
++func _preview(s: int) -> void:
++    if shows == null or not is_instance_valid(shows):
++        return
++    var tag := "s%d" % s
++    var old := shows.get_node_or_null(tag)
++    if old:
++        shows.remove_child(old)
++        old.queue_free()
++    var it := _current(s)
++    if it.is_empty():
++        return
++    var off: Vector3 = STANDS[s][2]
++    var c: Vector3 = shows_at + off
++    var n: Node3D = null
++    match str(STANDS[s][0]):
++        "gaari":
++            var models: Dictionary = {}
++            if city and is_instance_valid(city):
++                models = city.get_script().get_script_constant_map().get("VEHICLE_MODELS", {})
++            var key := str(it.get("key", ""))
++            if models.has(key):
++                var m := _load_model(str(models[key]["path"]))
++                if m:
++                    n = _fit(m, c + Vector3(0, 0.2, -0.9), 2.4)
++        "guard":
++            var rig := SoldierRig.new()
++            if rig.call("setup", "fauji"):
++                n = Node3D.new()
++                n.add_child(rig)
++                n.position = c + Vector3(0, 0.1, -0.9)
++            else:
++                rig.free()
++        "hathiyar":
++            var m: Node3D = null
++            if it.has("axe"):
++                m = AxeKit.make(int(it["axe"]), 60.0)
++            else:
++                m = _load_model("res://assets/models/%s.glb" % ("rocket_launcher" if str(it.get("arm", "")) == "rocket" else "rifle"))
++            if m:
++                n = _fit(m, Vector3(c.x, 1.5, shows_at.z - 1.8), 1.3)
++        "kapre":
++            if it.has("gear"):
++                var m := _load_model("res://assets/models/%s.glb" % str(it["gear"][0]))
++                if m:
++                    n = _fit(m, Vector3(c.x, 1.5, shows_at.z - 1.8), 0.7)
++    if n:
++        n.name = tag
++        shows.add_child(n)
++
++
++func _show_items() -> void:
++    if holder == null or not is_instance_valid(holder):
++        return
++    if shows and is_instance_valid(shows) and shows_at == at:
++        return
++    if shows and is_instance_valid(shows):
++        shows.queue_free()
++    shows = Node3D.new()
++    shows_at = at
++    holder.add_child(shows)
++    for s in STANDS.size():
++        _preview(s)
+ 
+ 
+ # ------------------------------------------------------------ UI
+@@ -416,207 +649,94 @@ func _btn(text: String, size: Vector2, fs: int) -> Button:
+     var b := Button.new()
+     b.text = text
+     b.custom_minimum_size = size
++    b.focus_mode = Control.FOCUS_NONE
+     b.add_theme_font_size_override("font_size", fs)
+     return b
+ 
+ 
++func _label(box: Node, fs: int) -> Label:
++    var l := Label.new()
++    l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
++    l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
++    l.add_theme_font_size_override("font_size", fs)
++    box.add_child(l)
++    return l
++
++
+ func _build_ui() -> void:
+-    var root := Control.new()
+-    root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+-    add_child(root)
+-    root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+-
+-    shop_btn = Button.new()
+-    shop_btn.text = "SHOWROOM"
+-    shop_btn.add_theme_font_size_override("font_size", 34)
+-    shop_btn.anchor_left = 0.0
+-    shop_btn.anchor_right = 0.0
+-    shop_btn.anchor_top = 0.0
+-    shop_btn.anchor_bottom = 0.0
+-    shop_btn.offset_left = 60.0
+-    shop_btn.offset_right = 380.0
+-    shop_btn.offset_top = 365.0
+-    shop_btn.offset_bottom = 450.0
+-    shop_btn.visible = false
+-    shop_btn.pressed.connect(_open)
+-    root.add_child(shop_btn)
+-
+-    menu = Control.new()
+-    menu.visible = false
+-    root.add_child(menu)
+-    menu.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+-    var dim := ColorRect.new()
+-    dim.color = Color(0, 0, 0, 0.7)
+-    menu.add_child(dim)
+-    dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+-    var center := CenterContainer.new()
+-    menu.add_child(center)
+-    center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+-    var panel := PanelContainer.new()
+-    center.add_child(panel)
+-    var margin := MarginContainer.new()
+-    for side in ["left", "right", "top", "bottom"]:
+-        margin.add_theme_constant_override("margin_" + side, 28)
+-    panel.add_child(margin)
++    card = PanelContainer.new()
++    card.visible = false
++    add_child(card)
++    card.anchor_left = 0.5
++    card.anchor_right = 0.5
++    card.anchor_top = 1.0
++    card.anchor_bottom = 1.0
++    card.offset_left = -330.0
++    card.offset_right = 330.0
++    card.offset_top = -30.0
++    card.offset_bottom = -30.0
++    card.grow_vertical = Control.GROW_DIRECTION_BEGIN
+     var box := VBoxContainer.new()
+-    box.custom_minimum_size = Vector2(1100, 0)
+-    box.add_theme_constant_override("separation", 12)
+-    margin.add_child(box)
+-
+-    title_label = Label.new()
+-    title_label.text = "SHOWROOM"
+-    title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+-    title_label.add_theme_font_size_override("font_size", 56)
+-    box.add_child(title_label)
+-    money_label = Label.new()
+-    money_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+-    money_label.add_theme_font_size_override("font_size", 38)
++    card.add_child(box)
++    name_label = _label(box, 34)
++    money_label = _label(box, 26)
+     money_label.add_theme_color_override("font_color", Color(0.6, 1.0, 0.6))
+-    box.add_child(money_label)
+-
+-    var tabs := HBoxContainer.new()
+-    tabs.add_theme_constant_override("separation", 12)
+-    box.add_child(tabs)
+-    var names := ["VEHICLES", "GUARDS", "WEAPONS", "HELMET / WARDI"]
+-    for i in 4:
+-        var tb := _btn(names[i], Vector2(340, 80), 32)
+-        tb.pressed.connect(_set_tab.bind(i))
+-        tabs.add_child(tb)
+-        tab_btns.append(tb)
+-
+-    rows = VBoxContainer.new()
+-    rows.add_theme_constant_override("separation", 10)
+-    var scroll := ScrollContainer.new()
+-    scroll.custom_minimum_size = Vector2(0, 450)
+-    scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+-    rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+-    scroll.add_child(rows)
+-    box.add_child(scroll)
+-
+-    status_label = Label.new()
+-    status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+-    status_label.add_theme_font_size_override("font_size", 30)
+-    status_label.custom_minimum_size = Vector2(0, 44)
+-    box.add_child(status_label)
+-
+-    var close := _btn("CLOSE", Vector2(0, 84), 36)
+-    close.pressed.connect(_close)
+-    box.add_child(close)
+-
+-
+-func _open() -> void:
+-    status_label.text = ""
+-    tab = 0
+-    _refresh()
+-    menu.visible = true
+-    get_tree().paused = true
+-
+-
+-func _close() -> void:
+-    menu.visible = false
+-    get_tree().paused = false
+-
+-
+-func _set_tab(i: int) -> void:
+-    tab = i
+-    status_label.text = ""
+-    _refresh()
+-
+-
+-func _row(text: String, enabled: bool, cb: Callable) -> void:
+-    var b := _btn(text, Vector2(0, 80), 32)
+-    b.disabled = not enabled
+-    b.pressed.connect(cb)
+-    b.mouse_filter = Control.MOUSE_FILTER_PASS   # ungli se list scroll ho
+-    rows.add_child(b)
+-
+-
+-func _wear(shop: Node, g) -> void:
+-    if g == null:
+-        shop.call("pick_suit")
+-    else:
+-        shop.call("_pick", g)
+-    _refresh()
++    var line := HBoxContainer.new()
++    line.add_theme_constant_override("separation", 10)
++    box.add_child(line)
++    var prev := _btn("<", Vector2(110, 84), 40)
++    prev.pressed.connect(_step.bind(-1))
++    line.add_child(prev)
++    buy_btn = _btn("Khareedein", Vector2(0, 84), 34)
++    buy_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
++    buy_btn.pressed.connect(_buy)
++    line.add_child(buy_btn)
++    var next := _btn(">", Vector2(110, 84), 40)
++    next.pressed.connect(_step.bind(1))
++    line.add_child(next)
++    status_label = _label(box, 24)
+ 
+ 
+ func _refresh() -> void:
+     var eco := _eco()
+-    if eco == null:
++    if eco == null or stand < 0:
+         return
+-    for c in rows.get_children():
+-        rows.remove_child(c)
+-        c.queue_free()
+-    var money: int = int(eco.get("money"))
+-    money_label.text = "Your money: Rs " + str(eco.call("fmt", money))
+-    for i in tab_btns.size():
+-        (tab_btns[i] as Button).disabled = (i == tab)
+-    match tab:
+-        3:
+-            title_label.text = "SHOWROOM - HELMET / WARDI"
+-            var shop: Node = null
+-            for c in main_node.get_children():
+-                var sc: Script = c.get_script()
+-                if sc and sc.resource_path == "res://shauq.gd":
+-                    shop = c
+-            if shop:
+-                var has: Array = shop.get("owned")
+-                var info: Dictionary = shop.get_script().get_script_constant_map()
+-                var suit_price: int = info["SUIT_PRICE"]
+-                var suit_text := "wearing (take off)" if has.has("suit-on") else ("wear" if has.has("racer-suit") else "Rs %d" % suit_price)
+-                _row("RACER  Racing Wardi     %s" % suit_text, has.has("racer-suit") or money >= suit_price, _wear.bind(shop, null))
+-                for g in info["GEAR"]:
+-                    var t := "wearing (take off)" if shop.get("wear") == g[0] else ("wear" if has.has(g[0]) else "Rs %d" % g[2])
+-                    _row("%s     %s" % [g[1], t], has.has(g[0]) or money >= int(g[2]), _wear.bind(shop, g))
+-        0:
+-            var g: Array = eco.get("garage")
+-            title_label.text = "SHOWROOM - VEHICLES  (garage %d/%d)" % [g.size(), MAX_GARAGE]
+-            for i in VEHICLES.size():
+-                var it: Dictionary = VEHICLES[i]
+-                var price: int = int(it["price"])
+-                _row("%s     Rs %s" % [str(it["name"]), str(eco.call("fmt", price))], money >= price, _buy_vehicle.bind(i))
+-        1:
+-            var n: int = int(eco.get("guards"))
+-            title_label.text = "SHOWROOM - BODYGUARDS  (%d/%d)" % [n, MAX_GUARDS]
+-            if n >= MAX_GUARDS:
+-                _row("All guards hired", false, _buy_guard)
+-            else:
+-                var price: int = int(GUARD_PRICES[n])
+-                _row("Hire guard #%d     Rs %s" % [n + 1, str(eco.call("fmt", price))], money >= price, _buy_guard)
+-        2:
+-            title_label.text = "SHOWROOM - WEAPONS"
+-            var owned: Array = eco.get("weapons_owned")
+-            var cur: int = int(eco.get("weapon"))
+-            var axe := get_tree().get_first_node_in_group("axe")
+-            var rocket := get_tree().get_first_node_in_group("rocket")
+-            var axe_on: bool = axe != null and bool(axe.get("on"))
+-            var rocket_on: bool = rocket != null and bool(rocket.get("on"))
+-            for i in WEAPONS.size():
+-                var w: Dictionary = WEAPONS[i]
+-                var label := "%s   dmg %d  rate %d/s  mag %d" % [str(w["name"]), int(w["damage"]), int(round(1.0 / float(w["rate"]))), int(w["mag"])]
+-                if i == cur and not axe_on and not rocket_on:
+-                    _row(label + "   [EQUIPPED]", false, _buy_weapon.bind(i))
+-                elif owned.has(i):
+-                    _row(label + "   [EQUIP]", true, _buy_weapon.bind(i))
+-                else:
+-                    var price: int = int(w["price"])
+-                    _row(label + "   Rs " + str(eco.call("fmt", price)), money >= price, _buy_weapon.bind(i))
+-            for k in AxeKit.KINDS.size():
+-                var spec: Dictionary = AxeKit.KINDS[k]
+-                var title := "%s   dmg %d" % [str(spec["name"]), int(spec["damage"])]
+-                _arm_row("axe%d" % k, title, int(spec["price"]), axe_on and int(axe.get("kind")) == k, money)
+-            _arm_row("rocket", "Rocket Launcher", ROCKET_PRICE, rocket_on, money)
++    var it := _current(stand)
++    if it.is_empty():
++        return
++    var price: int = it["price"]
++    name_label.text = str(it["name"]) + ("   Rs " + str(eco.call("fmt", price)) if price > 0 else "")
++    money_label.text = "Aap ke paise: Rs " + str(eco.call("fmt", int(eco.get("money"))))
++    buy_btn.text = str(it["label"])
++    buy_btn.disabled = not bool(it["on"])
+ 
+ 
+-func _process(_delta: float) -> void:
+-    if get_tree().paused:
+-        shop_btn.visible = false
+-        return
++func _process(delta: float) -> void:
+     var player := main_node.get("player") as Node3D
+-    if player == null:
++    if player == null or get_tree().paused or bool(main_node.get("driving")):
++        card.visible = false
++        stand = -1
+         return
+     var here := player.global_position + Roads.offset()
+     for p in SHOPS:
+         if Vector2(here.x - p.x, here.z - p.z).length() < Vector2(here.x - at.x, here.z - at.z).length():
+             at = p
+-    var d := Vector2(here.x - at.x, here.z - at.z).length()
+-    shop_btn.visible = d < NEAR and not bool(main_node.get("driving"))
++    var found := -1
++    var best := REACH
++    if Vector2(here.x - at.x, here.z - at.z).length() < NEAR:
++        _show_items()
++        for s in STANDS.size():
++            var spot: Vector3 = at + (STANDS[s][2] as Vector3)
++            var d := Vector2(here.x - spot.x, here.z - spot.z).length()
++            if d < best:
++                best = d
++                found = s
++    tick += delta
++    if found != stand:
++        stand = found
++        status_label.text = ""
++        _refresh()
++    elif tick > 0.4:
++        tick = 0.0
++        _refresh()
++    card.visible = stand >= 0

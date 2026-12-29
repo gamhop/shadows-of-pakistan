@@ -1,0 +1,28 @@
+diff --git a/daynight.gd b/daynight.gd
+index 7a76d6b..8dff0a0 100644
+--- a/daynight.gd
++++ b/daynight.gd
+@@ -107,7 +107,7 @@ func _process(delta: float) -> void:
+         _headlights(on)
+         var shown := int(h) % 12
+         clock.text = "%d:%02d %s" % [12 if shown == 0 else shown, int(fmod(h, 1.0) * 6.0) * 10, "AM" if h < 12.0 else "PM"]
+-    clock.visible = not get_tree().paused
++    clock.visible = false     # game wali ghari band: asli waqt kone mein hai (hud.gd)
+ 
+ 
+ # ================= gaariyon ki battiyan =================
+diff --git a/hud.gd b/hud.gd
+index 063a488..d73e63c 100644
+--- a/hud.gd
++++ b/hud.gd
+@@ -497,7 +497,9 @@ func _draw_info() -> void:
+ func _draw_corner(map: Node, h: Control) -> void:
+     var right := h.size.x - 56.0
+     var now := Time.get_time_dict_from_system()
+-    _right(h, "%02d:%02d" % [now["hour"], now["minute"]], right, 66.0, 42, Color(0.92, 0.95, 1.0))
++    var hr := int(now["hour"])
++    var h12 := 12 if hr % 12 == 0 else hr % 12      # phone ka asli waqt
++    _right(h, "%d:%02d %s" % [h12, int(now["minute"]), "AM" if hr < 12 else "PM"], right, 66.0, 42, Color(0.92, 0.95, 1.0))
+     var eco = main_node.get("economy")
+     if eco:
+         _right(h, "Rs %08d" % int(eco.get("money")), right, 120.0, 52, Color(0.5, 0.92, 0.5))
