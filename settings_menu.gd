@@ -22,6 +22,10 @@ var drive_mode := 1         # 0 = 4 button, 1 = joystick, 2 = steering wheel
 var speed_idx := 1          # gaariyon ki raftar
 var fire_stick := false     # FIRE: false = sada button, true = joystick (khiskao = nishana)
 var btn_wheel: Button
+var walk_right := false    # paidal joystick: false = baayen, true = FIRE ke baayen
+var car_one := false       # gaari: ek haath wala joystick (FIRE ki jagah)
+var btn_walk: Button
+var btn_one: Button
 var btn_speed: Button
 var btn_fire: Button
 var btn_smoke: Button
@@ -188,6 +192,12 @@ func _build_ui() -> void:
     btn_sens = _make_button("", bsize)
     btn_sens.pressed.connect(_on_sens)
     box.add_child(btn_sens)
+    btn_walk = _make_button("", bsize)
+    btn_walk.pressed.connect(_on_walk)
+    box.add_child(btn_walk)
+    btn_one = _make_button("", bsize)
+    btn_one.pressed.connect(_on_one)
+    box.add_child(btn_one)
     btn_wheel = _make_button("", bsize)
     btn_wheel.pressed.connect(_on_wheel)
     box.add_child(btn_wheel)
@@ -283,6 +293,16 @@ func _on_smoke() -> void:
     _apply()
 
 
+func _on_walk() -> void:
+    walk_right = not walk_right
+    _apply()
+
+
+func _on_one() -> void:
+    car_one = not car_one
+    _apply()
+
+
 func _on_wheel() -> void:
     drive_mode = (drive_mode + 1) % 3
     _apply()
@@ -290,6 +310,8 @@ func _on_wheel() -> void:
 
 func _apply() -> void:
     Engine.set_meta("drive_mode", drive_mode)
+    Engine.set_meta("walk_right", walk_right)
+    Engine.set_meta("car_one", car_one)
     Engine.set_meta("car_speed", SPEED_VALUES[speed_idx])
     Engine.set_meta("fire_stick", fire_stick)
     Engine.set_meta("smoke", smoke)
@@ -326,6 +348,8 @@ func _apply() -> void:
 func _refresh() -> void:
     btn_time.text = "Time: " + TIME_NAMES[time_mode]
     btn_fast.text = "Graphics: " + ("BOOST (more FPS)" if fast else "Khoobsurat")
+    btn_walk.text = "Walk joystick: " + ("Right" if walk_right else "Left")
+    btn_one.text = "One hand car: " + ("On" if car_one else "Off")
     btn_wheel.text = "Driving: " + DRIVE_NAMES[drive_mode]
     btn_speed.text = "Car speed: " + SPEED_NAMES[speed_idx]
     btn_fire.text = "FIRE: " + ("Joystick" if fire_stick else "Button")
@@ -377,6 +401,8 @@ func _save() -> void:
     cfg.set_value("g", "show_fps", show_fps)
     cfg.set_value("g", "sens_idx", sens_idx)
     cfg.set_value("g", "drive_mode", drive_mode)
+    cfg.set_value("g", "walk_right", walk_right)
+    cfg.set_value("g", "car_one", car_one)
     cfg.set_value("g", "speed_idx", speed_idx)
     cfg.set_value("g", "fire_stick", fire_stick)
     cfg.set_value("g", "smoke", smoke)
@@ -398,6 +424,8 @@ func _load() -> void:
     show_fps = cfg.get_value("g", "show_fps", show_fps)
     sens_idx = cfg.get_value("g", "sens_idx", sens_idx)
     drive_mode = cfg.get_value("g", "drive_mode", 2 if cfg.get_value("g", "wheel", false) else 1)
+    walk_right = cfg.get_value("g", "walk_right", walk_right)
+    car_one = cfg.get_value("g", "car_one", car_one)
     speed_idx = cfg.get_value("g", "speed_idx", speed_idx)
     fire_stick = cfg.get_value("g", "fire_stick", fire_stick)
     smoke = cfg.get_value("g", "smoke", smoke)

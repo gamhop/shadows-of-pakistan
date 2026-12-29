@@ -391,7 +391,10 @@ func _process(_delta: float) -> void:
 
 
 func _stick_base() -> Vector2:
-    return Vector2(230.0, get_viewport().get_visible_rect().size.y - 230.0)
+    var vp := get_viewport().get_visible_rect().size
+    # Settings: Right = FIRE button ke baayen
+    var x := vp.x - 470.0 if bool(Engine.get_meta("walk_right", false)) else 230.0
+    return Vector2(x, vp.y - 230.0)
 
 
 func _run_base() -> Vector2:

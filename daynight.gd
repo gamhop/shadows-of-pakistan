@@ -107,7 +107,7 @@ func _process(delta: float) -> void:
         _headlights(on)
         var shown := int(h) % 12
         clock.text = "%d:%02d %s" % [12 if shown == 0 else shown, int(fmod(h, 1.0) * 6.0) * 10, "AM" if h < 12.0 else "PM"]
-    clock.visible = not get_tree().paused
+    clock.visible = false     # game wali ghari band: asli waqt kone mein hai (hud.gd)
 
 
 # ================= gaariyon ki battiyan =================

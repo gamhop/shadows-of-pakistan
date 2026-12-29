@@ -177,7 +177,7 @@ func _enter(v: CharacterBody3D) -> void:
     if ejected:
         _toast("You pulled the driver out!")
     else:
-        _toast("Steering wheel + pedals" if _wheel_mode() else ("Left: steer   Right: gas / brake"))
+        _toast("Ek joystick: upar gas, neeche brake, daayen baayen mudein" if _one_hand() else "Steering wheel + pedals" if _wheel_mode() else ("Left: steer   Right: gas / brake"))
 
 
 func _exit() -> void:
@@ -274,6 +274,8 @@ const STICK_DEAD := 0.22
 
 func _base(which: String) -> Vector2:
     var vp := get_viewport().get_visible_rect().size
+    if which == "one":
+        return Vector2(vp.x - 240.0, vp.y - 230.0)    # FIRE button wali jagah
     if which == "steer":
         return Vector2(300.0, vp.y - 240.0)
     return Vector2(vp.x - 210.0, vp.y - 210.0)
@@ -285,18 +287,25 @@ func _stick(which: String) -> Vector2:
         var held: Array = pad_touches[t]
         if held[0] == which:
             var v: Vector2 = ((held[1] as Vector2) - _base(which)) / (STICK_R * 0.65)
+            if which == "one":
+                return Vector2(clampf(v.x, -1.0, 1.0), clampf(v.y, -1.0, 1.0))
             if which == "steer":
                 return Vector2(clampf(v.x, -1.0, 1.0), 0.0)
             return Vector2(0.0, clampf(v.y, -1.0, 1.0))
     return Vector2.ZERO
 
 
+# ek haath: ek hi joystick se mudna, gas aur brake
+func _one_hand() -> bool:
+    return bool(Engine.get_meta("car_one", false))
+
+
 func _wheel_mode() -> bool:
-    return int(Engine.get_meta("drive_mode", 1)) == 2
+    return not _one_hand() and int(Engine.get_meta("drive_mode", 1)) == 2
 
 
 func _button_mode() -> bool:
-    return int(Engine.get_meta("drive_mode", 1)) == 0
+    return not _one_hand() and int(Engine.get_meta("drive_mode", 1)) == 0
 
 
 # purane 4 button: baayen mudna, daayen gas / brake
@@ -386,6 +395,9 @@ func _pad_state() -> Dictionary:
         return {"left": wheel_a < -0.1, "right": wheel_a > 0.1, "up": _held("pgas"), "down": _held("pbrake")}
     if _button_mode():
         return _zone_state()
+    if _one_hand():
+        var v := _stick("one")
+        return {"left": v.x < -0.3, "right": v.x > 0.3, "up": v.y < -0.3, "down": v.y > 0.3}
     var x := _stick("steer").x
     var y := _stick("gas").y
     return {"left": x < -STICK_DEAD, "right": x > STICK_DEAD, "up": y < -STICK_DEAD, "down": y > STICK_DEAD}
@@ -414,7 +426,7 @@ func _input(event: InputEvent) -> void:
                         get_viewport().set_input_as_handled()
                         break
                 return
-            for which in ["steer", "gas"]:
+            for which in (["one"] if _one_hand() else ["steer", "gas"]):
                 if t.position.distance_to(_base(which)) < STICK_R * 1.2:
                     pad_touches[t.index] = [which, t.position]
                     get_viewport().set_input_as_handled()

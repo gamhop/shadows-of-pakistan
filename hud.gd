@@ -377,12 +377,15 @@ func _draw_pad() -> void:
     if bool(drive.call("_button_mode")):
         _draw_buttons(drive, pad, state)
         return
-    for side_name in ["steer", "gas"]:
+    var names: Array = ["one"] if bool(drive.call("_one_hand")) else ["steer", "gas"]
+    for side_name in names:
         var c: Vector2 = drive.call("_base", side_name)
         var big := 110.0      # drive.gd ka STICK_R
         var v: Vector2 = drive.call("_stick", side_name)
         _ring(pad, c, big, Color(0.04, 0.06, 0.09, 0.25), Color(1, 1, 1, 0.4))
         var keys: Array = ["left", "right"] if side_name == "steer" else ["up", "down"]
+        if side_name == "one":
+            keys = ["up", "down", "left", "right"]
         for k in keys:
             var d: Vector2 = {"up": Vector2.UP, "down": Vector2.DOWN, "left": Vector2.LEFT, "right": Vector2.RIGHT}[k]
             var at := c + d * (big - 36.0)
@@ -494,7 +497,9 @@ func _draw_info() -> void:
 func _draw_corner(map: Node, h: Control) -> void:
     var right := h.size.x - 56.0
     var now := Time.get_time_dict_from_system()
-    _right(h, "%02d:%02d" % [now["hour"], now["minute"]], right, 66.0, 42, Color(0.92, 0.95, 1.0))
+    var hr := int(now["hour"])
+    var h12 := 12 if hr % 12 == 0 else hr % 12      # phone ka asli waqt
+    _right(h, "%d:%02d %s" % [h12, int(now["minute"]), "AM" if hr < 12 else "PM"], right, 66.0, 42, Color(0.92, 0.95, 1.0))
     var eco = main_node.get("economy")
     if eco:
         _right(h, "Rs %08d" % int(eco.get("money")), right, 120.0, 52, Color(0.5, 0.92, 0.5))
