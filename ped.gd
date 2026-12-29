@@ -3,6 +3,7 @@ extends Node3D
 const AvatarScript := preload("res://avatar.gd")
 const AxeKit := preload("res://axe_kit.gd")
 const GEAR_FAR := 45.0
+const AsliLog := preload("res://asli_log.gd")
 const KAMEEZ := [Color(0.92, 0.92, 0.88), Color(0.6, 0.75, 0.85), Color(0.55, 0.55, 0.55), Color(0.5, 0.38, 0.28), Color(0.2, 0.4, 0.3), Color(0.45, 0.15, 0.18), Color(0.2, 0.25, 0.4)]
 const SKINS := [Color(0.86, 0.67, 0.52), Color(0.74, 0.54, 0.4), Color(0.62, 0.44, 0.32)]
 const CAPS := [Color(0.46, 0.34, 0.21), Color(0.9, 0.9, 0.85), Color(0.2, 0.2, 0.22)]
@@ -22,6 +23,8 @@ var dead_t := 0.0
 var gear := ""             # marne par yehi cheez sadak par girti hai
 var panic_t := 0.0
 var body: Body
+var asli: Node3D           # qareeb ho to haddiyon wala model (asli_log.gd)
+var cloth := Color.WHITE
 
 
 # goli ko lagne wala jism (layer 2: chalne mein rukawat nahi banta)
@@ -38,6 +41,7 @@ func _ready() -> void:
     rng.seed = seed_v
     var k: Color = KAMEEZ[rng.randi() % KAMEEZ.size()]
     var sh: Color = k if rng.randf() < 0.7 else KAMEEZ[rng.randi() % KAMEEZ.size()]
+    cloth = k
     avatar = AvatarScript.new()
     avatar.call("configure", {
         "kameez": k,
@@ -142,6 +146,8 @@ func hurt(amount: float, hit_pos: Vector3, hit_dir: Vector3) -> void:
 func _die() -> void:
     dead = true
     get_tree().call_group("paisa", "drop_ped", self)
+    if asli:
+        asli.call("die")
     body.dead = true
     body.collision_layer = 0
     dead_t = 25.0
@@ -206,6 +212,7 @@ func _process(delta: float) -> void:
             body.collision_layer = 0
             remove_from_group("civil")
         visible = false
+        _sada()
         return
     if body.collision_layer == 0:
         body.collision_layer = 2
@@ -224,7 +231,9 @@ func _process(delta: float) -> void:
     var cam := get_viewport().get_camera_3d()
     visible = cam == null or cam.global_position.distance_squared_to(global_position) < 90.0 * 90.0
     if not visible:
+        _sada()
         return
+    _qareeb(cam)
     _run_over()
     if dead:
         return
@@ -235,7 +244,41 @@ func _process(delta: float) -> void:
     else:
         dx = dir
     rotation.y = lerp_angle(rotation.y, atan2(-dx, -dz), minf(1.0, 8.0 * delta))
-    avatar.call("animate", pace, panic_t > 0.0, delta)
+    if asli:
+        asli.call("animate", pace)
+    else:
+        avatar.call("animate", pace, panic_t > 0.0, delta)
+
+
+# qareeb aaye to asli model lagao (ginti mehdood), door jaye to sada
+func _qareeb(cam: Camera3D) -> void:
+    if cam == null:
+        return
+    var d := cam.global_position.distance_to(global_position)
+    if asli:
+        if d > AsliLog.FAR:
+            _sada()
+        return
+    if d > AsliLog.NEAR or get_tree().get_nodes_in_group("asli_log").size() >= AsliLog.MAX:
+        return
+    var n := AsliLog.new()
+    add_child(n)
+    if not n.setup(cloth, gear):
+        n.queue_free()
+        return
+    n.add_to_group("asli_log")
+    n.scale = Vector3.ONE * float(avatar.get("height_scale"))
+    asli = n
+    avatar.visible = false
+
+
+func _sada() -> void:
+    if asli == null:
+        return
+    asli.remove_from_group("asli_log")
+    asli.queue_free()
+    asli = null
+    avatar.visible = true
 
 
 # kuch der baad door se naya aadmi
@@ -244,6 +287,7 @@ func _respawn() -> void:
     if cam and cam.global_position.distance_to(global_position) < 40.0:
         dead_t = 5.0
         return
+    _sada()
     dead = false
     body.dead = false
     body.collision_layer = 2
