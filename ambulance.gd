@@ -35,7 +35,8 @@ var clock := 0.0
 
 func _ready() -> void:
     main_node = get_parent()
-    layer = 10
+    layer = 9    # menus (10+) ke neeche
+    process_mode = Node.PROCESS_MODE_ALWAYS    # pause par likhai chhupa sake
     var root := Control.new()
     root.mouse_filter = Control.MOUSE_FILTER_IGNORE
     add_child(root)
@@ -133,6 +134,38 @@ func _whiten(n: Node, white: Material) -> void:
         _whiten(c, white)
 
 
+# gaari ki body ke tikon, gaari ke apne hisaab (coordinates) mein
+func _body_faces(car: Node3D) -> PackedVector3Array:
+    var out := PackedVector3Array()
+    var inv := car.global_transform.affine_inverse()
+    for n in car.find_children("*", "MeshInstance3D", true, false):
+        var mi := n as MeshInstance3D
+        if mi.mesh:
+            var xf := inv * mi.global_transform
+            for v in mi.mesh.get_faces():
+                out.append(xf * v)
+    return out
+
+
+# is unchai aur jagah par body bahar se kitni chaurai par hai
+func _surface(tris: PackedVector3Array, side: float, y: float, z: float, size: Vector3) -> float:
+    var from := Vector3(side * size.x, y, z)
+    var dir := Vector3(-side, 0.0, 0.0)
+    var best := 0.0
+    for i in range(0, tris.size() - 2, 3):
+        var a := tris[i]
+        var b := tris[i + 1]
+        var c := tris[i + 2]
+        if minf(a.y, minf(b.y, c.y)) > y or maxf(a.y, maxf(b.y, c.y)) < y:
+            continue
+        if minf(a.z, minf(b.z, c.z)) > z or maxf(a.z, maxf(b.z, c.z)) < z:
+            continue
+        var hit = Geometry3D.ray_intersects_triangle(from, dir, a, b, c)
+        if hit != null:
+            best = maxf(best, hit.x * side)
+    return best
+
+
 # aam SUV ko ambulance banao: safed rang, lal patti, cross, batti aur naam
 func _convert(car: Node3D) -> void:
     car.set_meta("ambulance", true)
@@ -141,18 +174,31 @@ func _convert(car: Node3D) -> void:
     _whiten(car, _flat(Color(0.95, 0.96, 0.97)))
     var red := _flat(Color(0.8, 0.04, 0.04), true)
     var size: Vector3 = car.get("size")
-    var half := size.x / 2.0 - 0.07
+    var tris := _body_faces(car)    # apne hisse lagane se pehle asal body
+    var stripe := size.z * 0.62
     for side in [-1.0, 1.0]:
-        _part_box(car, Vector3(0.02, 0.14, size.z * 0.62), Vector3(half * side, 0.95, 0.0), red)
-        _part_box(car, Vector3(0.025, 0.46, 0.14), Vector3((half + 0.012) * side, 1.32, 0.9), red)
-        _part_box(car, Vector3(0.025, 0.14, 0.46), Vector3((half + 0.012) * side, 1.32, 0.9), red)
+        # patti chhote tukron mein, har tukra body ki golai ke saath
+        for i in 12:
+            var z := -stripe / 2.0 + stripe * (i + 0.5) / 12.0
+            var x := _surface(tris, side, 0.8, z, size)
+            if x > 0.0:
+                _part_box(car, Vector3(0.02, 0.12, stripe / 12.0), Vector3((x + 0.008) * side, 0.8, z), red)
+        var cx := maxf(_surface(tris, side, 1.05, 1.05, size), _surface(tris, side, 1.05, 0.75, size))
+        if cx > 0.0:
+            _part_box(car, Vector3(0.012, 0.34, 0.1), Vector3((cx + 0.008) * side, 1.05, 0.9), red)
+            _part_box(car, Vector3(0.012, 0.1, 0.34), Vector3((cx + 0.008) * side, 1.05, 0.9), red)
+        var tx := 0.0
+        for k in 7:
+            tx = maxf(tx, _surface(tris, side, 1.02, -0.75 + 0.2 * k, size))
+        if tx <= 0.0:
+            tx = size.x / 2.0 - 0.2
         var name_tag := Label3D.new()
         name_tag.text = "AMBULANCE"
         name_tag.font_size = 64
-        name_tag.pixel_size = 0.0042
+        name_tag.pixel_size = 0.0032
         name_tag.modulate = Color(0.75, 0.02, 0.02)
         name_tag.outline_modulate = Color.WHITE
-        name_tag.position = Vector3((half + 0.03) * side, 1.18, -0.15)
+        name_tag.position = Vector3((tx + 0.012) * side, 1.02, -0.15)
         name_tag.rotation.y = PI / 2.0 * side
         name_tag.visibility_range_end = 80.0
         name_tag.set_meta("lod", true)
@@ -340,7 +386,7 @@ func _clear_road(car: Node3D) -> void:
 
 func _process(delta: float) -> void:
     var paused := get_tree().paused
-    btn.visible = not paused and state != OFF
+    btn.visible = false    # ON/OFF ab MISSION menu mein
     info.visible = not paused and state != OFF
     if paused:
         return

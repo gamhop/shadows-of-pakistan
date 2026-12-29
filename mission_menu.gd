@@ -17,6 +17,7 @@ var main_node: Node
 var btn: Button
 var panel: Control
 var where: Label
+var rows: Array[Button] = []
 
 
 func _ready() -> void:
@@ -47,6 +48,7 @@ func _ready() -> void:
         var b := _button(LIST[i][0], Vector2(820, 80), Color(0.13, 0.16, 0.22))
         b.pressed.connect(_pick.bind(i))
         box.add_child(b)
+        rows.append(b)
     where = _label("Tap a mission", 30, Color.WHITE)
     where.custom_minimum_size = Vector2(820, 120)
     where.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -101,21 +103,30 @@ func _pick(i: int) -> void:
         text += "\nThe race circle is %d m away." % int(Vector2(d.x, d.z).length())
     if i == 0:
         var taxi := _part("taxi.gd")
-        if taxi and int(taxi.get("state")) == 0:
+        if taxi:
             _open(false)
-            taxi.call("_on_btn")     # taxi sadak par le aao
+            taxi.call("_on_btn")     # OFF ho to shuru, ON ho to band
             return
     if LIST[i][0] == "Ambulance":
         var amb := _part("ambulance.gd")
-        if amb and int(amb.get("state")) == 0:
+        if amb:
             _open(false)
-            amb.call("call_vehicle")
+            if int(amb.get("state")) == 0:
+                amb.set("was_in", false)    # andar baithe ho to kaam dobara shuru
+                amb.call("call_vehicle")
+            else:
+                amb.call("_stop", "Ambulance job stopped")
             return
     where.text = text
 
 
 # Settings button ke theek saath raho
 func _process(_delta: float) -> void:
+    for pair in [[0, "taxi.gd"], [4, "ambulance.gd"]]:
+        var job := _part(pair[1])
+        if job and pair[0] < rows.size():
+            var on := int(job.get("state")) != 0
+            rows[pair[0]].text = "%s:  %s" % [LIST[pair[0]][0], "ON  (tap = OFF)" if on else "OFF  (tap = ON)"]
     var settings := _part("settings_menu.gd")
     var gear: Button = settings.get("gear") if settings else null
     if gear:

@@ -7,7 +7,7 @@ extends CanvasLayer
 const Showroom := preload("res://showroom.gd")
 const AxeKit := preload("res://axe_kit.gd")
 const AxeHand := preload("res://axe.gd")
-const BTN_SIZE := 140.0
+const BTN_SIZE := 115.0
 const SLOT := 140.0          # ek bandook ki jagah (upar se neeche)
 const WIDE := 180.0
 const VIEW := 3.0 * SLOT     # ek waqt mein teen nazar aati hain

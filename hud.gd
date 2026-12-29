@@ -6,10 +6,11 @@ extends CanvasLayer
 const Districts := preload("res://districts.gd")
 const Roads := preload("res://roads.gd")
 
-const RADAR_SCALE := 0.72
+const RADAR_SCALE := 0.55
+const CORNER_SCALE := 0.75
 const RADAR_TOP := 100.0     # upar Settings ka button
-const FIRE_R := 100.0
-const RUN_R := 70.0
+const FIRE_R := 80.0
+const RUN_R := 58.0
 
 var main_node: Node
 var reload_btn: Button
@@ -186,7 +187,7 @@ func _process(delta: float) -> void:
         if enter:
             # EXIT / ENTER horn ke ooper (paidal: MUKKA LAAT ke ooper)
             var at := Vector2(-215, -610) if driving else Vector2(-425, -610)
-            _pill(enter, Vector2(1, 1), at, Vector2(190, 84), 32)
+            _pill(enter, Vector2(1, 1), at, Vector2(150, 66), 28)
 
     _gun_buttons()
     _melee_buttons()
@@ -203,7 +204,7 @@ func _process(delta: float) -> void:
     # FPS aur build ki line sirf tab jab game ruka ho (Settings)
     var info := _part("build_label.gd")
     if info and info.get("label"):
-        info.get("label").visible = paused
+        info.get("label").visible = false
     var settings := _part("settings_menu.gd")
     if settings:
         var fps = settings.get("fps_label")
@@ -238,13 +239,13 @@ func _melee_buttons() -> void:
             if not b.has_meta("hud_skin"):
                 b.set_meta("hud_skin", true)
                 var x: float = -500.0 if b.text == "PUNCH" else -350.0
-                _round(b, Vector2(x, -470), 130.0, 28)
+                _round(b, Vector2(x, -470), 105.0, 24)
     var sound := _part("sound.gd")
     if sound and sound.get("horn"):
         var horn: Button = sound.get("horn")
         if not horn.has_meta("hud_skin"):
             horn.set_meta("hud_skin", true)
-            _round(horn, Vector2(-200, -480), 150.0, 32)
+            _round(horn, Vector2(-200, -480), 115.0, 26)
 
 
 func _other_buttons() -> void:
@@ -299,7 +300,7 @@ func _draw_controls() -> void:
     var stick: Vector2 = main_node.get("stick")
     var big: float = main_node.get("STICK_RADIUS") if main_node.get("STICK_RADIUS") != null else 140.0
     _ring(ui, c, big, Color(0.04, 0.06, 0.09, 0.2), Color(1, 1, 1, 0.35))
-    _ring(ui, c + stick * big, 56.0, Color(1, 1, 1, 0.4), Color(1, 1, 1, 0.8))
+    _ring(ui, c + stick * big, 44.0, Color(1, 1, 1, 0.4), Color(1, 1, 1, 0.8))
 
 
 # crosshair, FIRE aur goliyan
@@ -378,7 +379,7 @@ func _draw_pad() -> void:
         return
     for side_name in ["steer", "gas"]:
         var c: Vector2 = drive.call("_base", side_name)
-        var big := 150.0      # drive.gd ka STICK_R
+        var big := 110.0      # drive.gd ka STICK_R
         var v: Vector2 = drive.call("_stick", side_name)
         _ring(pad, c, big, Color(0.04, 0.06, 0.09, 0.25), Color(1, 1, 1, 0.4))
         var keys: Array = ["left", "right"] if side_name == "steer" else ["up", "down"]
@@ -389,7 +390,7 @@ func _draw_pad() -> void:
             var col := Color(1.0, 0.65, 0.15, 1.0) if state[k] else Color(1, 1, 1, 0.8)
             pad.draw_colored_polygon(PackedVector2Array([at + d * 24.0, at - d * 14.0 + side * 24.0, at - d * 14.0 - side * 24.0]), col)
         var held: bool = v != Vector2.ZERO
-        _ring(pad, c + v * 80.0, 55.0, Color(1.0, 0.6, 0.15, 0.6) if held else Color(1, 1, 1, 0.35), Color(1, 1, 1, 0.8))
+        _ring(pad, c + v * 60.0, 42.0, Color(1.0, 0.6, 0.15, 0.6) if held else Color(1, 1, 1, 0.35), Color(1, 1, 1, 0.8))
 
 
 # purane 4 gol arrow button
@@ -400,10 +401,10 @@ func _draw_buttons(drive: Node, pad: Control, state: Dictionary) -> void:
         var rect: Rect2 = zones[k]
         var at := rect.get_center()
         var on: bool = state[k]
-        _ring(pad, at, 105.0, Color(1.0, 0.6, 0.15, 0.55) if on else Color(0.04, 0.06, 0.09, 0.3), Color(1, 1, 1, 0.45))
+        _ring(pad, at, 80.0, Color(1.0, 0.6, 0.15, 0.55) if on else Color(0.04, 0.06, 0.09, 0.3), Color(1, 1, 1, 0.45))
         var d: Vector2 = dirs[k]
         var side := Vector2(-d.y, d.x)
-        pad.draw_colored_polygon(PackedVector2Array([at + d * 40.0, at - d * 24.0 + side * 36.0, at - d * 24.0 - side * 36.0]), Color(1, 1, 1, 0.85))
+        pad.draw_colored_polygon(PackedVector2Array([at + d * 30.0, at - d * 18.0 + side * 27.0, at - d * 18.0 - side * 27.0]), Color(1, 1, 1, 0.85))
 
 
 # steering wheel, do pedals aur D / R gear
@@ -445,8 +446,9 @@ func _draw_speedo(drive: Node, pad: Control) -> void:
     if car == null or not is_instance_valid(car):
         return
     var vp := get_viewport().get_visible_rect().size
-    var c := Vector2(vp.x / 2.0, vp.y - 115.0)
+    var c := Vector2(vp.x / 2.0, vp.y - 85.0)
     var kmh := absf(float(car.get("speed"))) * 3.6
+    pad.draw_set_transform(c * 0.3, 0.0, Vector2.ONE * 0.7)    # chhota meter
     _ring(pad, c, 100.0, Color(0.03, 0.05, 0.09, 0.6), Color(0.75, 0.8, 0.9, 0.8))
     var from := PI * 0.75
     var sweep := PI * 1.5
@@ -458,6 +460,7 @@ func _draw_speedo(drive: Node, pad: Control) -> void:
     pad.draw_circle(c, 11.0, Color.WHITE)
     _word(pad, c + Vector2(0, 42), str(int(kmh)), 40)
     _word(pad, c + Vector2(0, 76), "km/h", 20)
+    pad.draw_set_transform(Vector2.ZERO)
 
 
 # upar daayen: Vice City jaisa kona. Naqshe ke neeche: jagah ka naam
@@ -482,7 +485,9 @@ func _draw_info() -> void:
             map.call("_text", h, base + Vector2(0, 28), "To: %s  %.1f km" % [map.get("dest_name"), float(map.get("route_len")) / 1000.0], 21, Color(1.0, 0.9, 0.3))
 
     _north(h)
+    h.draw_set_transform(Vector2(h.size.x * (1.0 - CORNER_SCALE), 0.0), 0.0, Vector2.ONE * CORNER_SCALE)
     _draw_corner(map, h)
+    h.draw_set_transform(Vector2.ZERO)
 
 
 # Vice City jaisa kona: waqt, paise, dil + hathiyar, stars

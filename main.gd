@@ -3,10 +3,10 @@ extends Node3D
 const WALK_SPEED := 4.5
 const RUN_SPEED := 9.5
 const GRAVITY := 20.0
-const STICK_RADIUS := 140.0
+const STICK_RADIUS := 110.0
 const STICK_DEAD := 0.12
-var stick_origin := Vector2.ZERO    # angootha jahan rakha, joystick wahin
-const RUN_RADIUS := 70.0
+var stick_origin := Vector2.ZERO    # joystick ka fix markaz
+const RUN_RADIUS := 58.0
 const PITCH_MIN := -1.5    # neeche dekhna (pao dikhte hain)
 const PITCH_MAX := 0.95    # upar dekhna
 
@@ -392,9 +392,7 @@ func _process(_delta: float) -> void:
 
 
 func _stick_base() -> Vector2:
-    if stick_touch != -1:
-        return stick_origin
-    return Vector2(300.0, get_viewport().get_visible_rect().size.y - 300.0)
+    return Vector2(230.0, get_viewport().get_visible_rect().size.y - 230.0)
 
 
 func _run_base() -> Vector2:
@@ -433,8 +431,8 @@ func _input(event: InputEvent) -> void:
     if event is InputEventScreenTouch:
         var t := event as InputEventScreenTouch
         if t.pressed:
-            if stick_touch == -1 and not driving and t.position.x < vp.x * 0.33 and t.position.y > vp.y * 0.4 and not _over_button(t.position):
-                stick_origin = t.position.clamp(Vector2(170, vp.y * 0.45), Vector2(vp.x * 0.33, vp.y - 170.0))
+            if stick_touch == -1 and not driving and t.position.distance_to(_stick_base()) < STICK_RADIUS * 1.8 and not _over_button(t.position):
+                stick_origin = _stick_base()    # joystick apni jagah par rehti hai
                 stick_touch = t.index
                 _update_stick(t.position)
             elif look_touch == -1 and not _over_button(t.position):
@@ -476,8 +474,6 @@ func _scan_buttons(n: Node, pos: Vector2) -> bool:
 
 func _update_stick(pos: Vector2) -> void:
     var v := (pos - stick_origin) / STICK_RADIUS
-    if v.length() > 1.3:      # angootha door nikle to joystick peeche peeche aaye
-        stick_origin += (v - v.limit_length(1.3)) * STICK_RADIUS
     v = v.limit_length(1.0)
     var k := clampf((v.length() - STICK_DEAD) / (1.0 - STICK_DEAD), 0.0, 1.0)
     stick = v.normalized() * k

@@ -30,7 +30,8 @@ var was_in := false         # taxi mein baithne ka lamha pakarne ke liye
 
 func _ready() -> void:
     main_node = get_parent()
-    layer = 10
+    layer = 9    # menus (10+) ke neeche
+    process_mode = Node.PROCESS_MODE_ALWAYS    # pause par likhai chhupa sake
     var root := Control.new()
     root.mouse_filter = Control.MOUSE_FILTER_IGNORE
     add_child(root)
@@ -283,7 +284,7 @@ func _process(delta: float) -> void:
         arrow.position.y = 2.25 + sin(arrow_t * 5.0) * 0.14
         arrow.rotate_y(delta * 2.0)
     var paused := get_tree().paused
-    btn.visible = not paused
+    btn.visible = false    # ON/OFF ab MISSION menu mein
     info.visible = not paused and state != OFF
     btn.text = "TAXI JOB" if state == OFF else "STOP TAXI"
     if paused:
