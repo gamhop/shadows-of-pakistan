@@ -1,8 +1,9 @@
 extends Node
 
-# Police: jurm par wanted stars, police ki gaariyan sadak par peechha karti hain,
-# qareeb aa kar sipahi utarte hain. 1 star par pakarte hain, 2+ par goli chalate hain.
-# Nazar se door raho to stars utarte jate hain.
+# Police: sirf AAP ke jurm par wanted stars, aur sirf tab jab kisi ne dekha ho
+# (qareeb aam aadmi ya police). Har star ki wajah screen par likhi aati hai.
+# 1 star par pakarte hain, 2+ par goli chalate hain. Nazar se door raho to
+# "HIDE" ki ginti chalti hai, khatam hone par sab stars saaf.
 
 const Roads := preload("res://roads.gd")
 const EnemyScript := preload("res://enemy.gd")
@@ -11,7 +12,10 @@ const PITCH := 65.0
 const LANE := 2.2
 const SPAWN_DIST := 90.0
 const LOST_DIST := 60.0      # itni door koi police na ho to "out of sight"
-const COOL_TIME := 20.0      # itni der ojhal = ek star kam
+const COOL := [0.0, 15.0, 20.0, 25.0, 30.0, 35.0, 40.0]   # stars ke hisab se chhupne ka waqt
+const WITNESS_DIST := 30.0   # itne qareeb aam aadmi ho to jurm dekha gaya
+const POLICE_SEES := 45.0
+const RECYCLE_DIST := 150.0  # peechay reh gayi police gaari hata kar nayi aati hai
 
 var main_node: Node
 var holder: Node3D                 # police ki gaariyan
@@ -25,6 +29,9 @@ var last_mag := -1
 var shots := 0
 var shots_t := 0.0
 var jack_car: Node = null
+var kills := 0                     # is peecha mein maare gaye aam log
+var cop_kills := 0
+var last_seen := Vector3.ZERO      # police ko aap aakhri baar kahan dikhe (asli jagah)
 var was_driving := false
 var bust_t := 0.0
 var flash_t := 0.0
@@ -35,6 +42,7 @@ func _ready() -> void:
     main_node = get_parent()
     add_to_group("police")
     Engine.set_meta("wanted", 0)
+    Engine.set_meta("wanted_hide", 0)
     holder = Node3D.new()
     main_node.add_child.call_deferred(holder)
     siren = _make_siren()
@@ -46,12 +54,64 @@ func _set_wanted(n: int) -> void:
 
 
 # jurm hua: kam az kam "level" star, ya "add" star aur
-func crime(level: int, add: int = 0) -> void:
+func crime(level: int, add: int = 0, why: String = "") -> void:
     var before := wanted
     _set_wanted(maxi(wanted + add, level))
     quiet = 0.0
-    if wanted > before and before == 0:
-        _toast("The police are after you!")
+    var player := main_node.get("player") as Node3D
+    if player:
+        last_seen = player.global_position + Roads.offset()
+    if wanted > before:
+        var text := why if why != "" else "Crime"
+        _toast("WANTED %d STAR: %s" % [wanted, text])
+
+
+# AAP ke jurm ki qisam. Har qisam ka apna qanoon: kitne star, aur gawah chahiye ya nahi.
+func report(kind: String, at: Vector3, victim: Node = null) -> void:
+    match kind:
+        "kill":
+            if wanted == 0 and not _witness(at, victim):
+                return
+            kills += 1
+            if kills > 1 and kills % 3 == 0:
+                crime(2, 1, "Too many people killed")
+            else:
+                crime(2, 0, "You killed a person")
+        "assault":
+            if wanted == 0 and _witness(at, victim):
+                crime(1, 0, "You hurt a person")
+        "car":
+            if wanted == 0 and _witness(at, victim):
+                crime(1, 0, "Car theft")
+        "driver":
+            if wanted > 0 or _witness(at, victim):
+                crime(2, 0, "You shot a driver")
+        "police_hit":
+            crime(2, 0, "You attacked the police")
+        "police_kill":
+            cop_kills += 1
+            if cop_kills % 2 == 0:
+                crime(3, 1, "You killed police officers")
+            else:
+                crime(3, 0, "You killed a police officer")
+        "police_car":
+            crime(3, 1, "You blew up a police car")
+        "blast":
+            if wanted > 0 or _witness(at, victim):
+                crime(2, 0, "Explosion")
+
+
+# kisi ne dekha? qareeb police, ya zinda aam aadmi
+func _witness(at: Vector3, victim: Node) -> bool:
+    if _police_near(at, POLICE_SEES):
+        return true
+    for p in get_tree().get_nodes_in_group("civil"):
+        var n := p as Node3D
+        if n == null or n == victim or n.get("dead") or not n.visible:
+            continue
+        if n.global_position.distance_to(at) < WITNESS_DIST:
+            return true
+    return false
 
 
 func _toast(text: String) -> void:
@@ -78,13 +138,8 @@ func _physics_process(delta: float) -> void:
     was_driving = driving
 
     flash_t += delta
-    var red := fmod(flash_t, 0.5) < 0.25
-    for c in cars:
-        var on: bool = not c.get_meta("empty")
-        c.get_meta("red").visible = on and red
-        c.get_meta("blue").visible = on and not red
-        _drive_car(c, me, driving, delta)
 
+    var off := Roads.offset()
     var seen := false
     for c in cars:
         if not c.get_meta("empty") and c.global_position.distance_to(me) < LOST_DIST:
@@ -102,22 +157,44 @@ func _physics_process(delta: float) -> void:
             continue
         var hp: float = o.get("health")
         if hp < float(o.get_meta("hp")):
-            crime(2)
+            # saathi ya guard ki goli aap ka jurm nahi
+            if o.has_meta("helper_hit"):
+                o.remove_meta("helper_hit")
+            else:
+                report("police_hit", o.global_position)
         o.set_meta("hp", hp)
         o.set("holds_fire", wanted < 2)
+
+    if seen or wanted == 0:
+        last_seen = me + off
+
+    var red := fmod(flash_t, 0.5) < 0.25
+    for c in cars:
+        var on: bool = not c.get_meta("empty")
+        c.get_meta("red").visible = on and red
+        c.get_meta("blue").visible = on and not red
+        # nazar se ojhal ho to police wahan jati hai jahan aap aakhri baar dikhe
+        _drive_car(c, me if seen else last_seen - off, driving, delta)
 
     if wanted == 0:
         for c in cars:
             c.queue_free()
         cars.clear()
+        kills = 0
+        cop_kills = 0
+        quiet = 0.0
+        Engine.set_meta("wanted_hide", 0)
         return
 
     quiet = 0.0 if seen else quiet + delta
-    if quiet >= COOL_TIME:
+    var need: float = COOL[wanted]
+    Engine.set_meta("wanted_hide", 0 if seen else maxi(1, int(ceil(need - quiet))))
+    if quiet >= need:
         quiet = 0.0
-        _set_wanted(wanted - 1)
-        if wanted == 0:
-            _toast("You escaped the police")
+        _set_wanted(0)
+        Engine.set_meta("wanted_hide", 0)
+        _toast("You escaped the police")
+        return
     _arrest(delta, me, driving)
 
     spawn_t -= delta
@@ -132,10 +209,12 @@ func _watch(delta: float, me: Vector3, driving: bool, drive) -> void:
     # chalti gaari cheenna
     if drive and not driving:
         var near = drive.get("near_car")
-        if near != null and is_instance_valid(near) and int(near.get("mode")) == 1:
+        # sirf woh gaari jis mein ABHI driver hai; khari gaari lena chori nahi
+        jack_car = null
+        if near != null and is_instance_valid(near) and int(near.get("mode")) == 1 and near.get("driver") != null:
             jack_car = near
-    if driving and not was_driving and drive and jack_car != null and drive.get("car") == jack_car:
-        crime(1, 1)
+    if driving and not was_driving and drive and is_instance_valid(jack_car) and drive.get("car") == jack_car:
+        report("car", me, jack_car)
         jack_car = null
 
     # goli chalana
@@ -151,13 +230,13 @@ func _watch(delta: float, me: Vector3, driving: bool, drive) -> void:
     if shots_t <= 0.0:
         shots = 0
     if last_ammo >= 0 and ammo < last_ammo:
-        if _police_near(me, 45.0):
-            crime(2)
-        elif not _enemy_near(me, 45.0):
+        # hawa mein goli: sirf tab jurm jab koi sunne wala ho; ek dafa 1 star, bas
+        if wanted == 0 and not _enemy_near(me, 45.0):
             shots += last_ammo - ammo
-            shots_t = 8.0
-            if shots >= 3:
-                crime(1)
+            shots_t = 6.0
+            if shots >= 5 and _witness(me, null):
+                shots = 0
+                crime(1, 0, "Shooting in public")
     last_ammo = ammo
 
 
@@ -186,10 +265,12 @@ func _enemy_near(me: Vector3, r: float) -> bool:
 func _arrest(delta: float, me: Vector3, driving: bool) -> void:
     var player := main_node.get("player") as CharacterBody3D
     var close := false
-    if not driving and wanted <= 1 and player and player.velocity.length() < 1.0:
+    if not driving and wanted == 1 and player and player.velocity.length() < 1.0:
         for o in officers:
             if o.global_position.distance_to(me) < 2.4:
                 close = true
+    if close and bust_t == 0.0:
+        _toast("Stand still to surrender")
     bust_t = bust_t + delta if close else 0.0
     if bust_t < 2.5:
         return
@@ -264,12 +345,14 @@ func _drive_car(car: Node3D, me: Vector3, driving: bool, delta: float) -> void:
     var to := me - car.global_position
     to.y = 0.0
     var dist := to.length()
-    if dist > 260.0:
+    var mine := main_node.get("player") as Node3D
+    var real_far: float = car.global_position.distance_to(mine.global_position) if mine else dist
+    if real_far > RECYCLE_DIST:
         cars.erase(car)
         car.queue_free()
         return
     if car.get_meta("empty"):
-        if dist > 120.0:
+        if real_far > 120.0:
             cars.erase(car)
             car.queue_free()
         return
@@ -294,7 +377,7 @@ func _drive_car(car: Node3D, me: Vector3, driving: bool, delta: float) -> void:
         if not driving:
             _deploy(car)
         return
-    var step := minf((15.0 + wanted) * float(Engine.get_meta("car_speed", 0.7)) * delta, dist)
+    var step := minf((14.0 + wanted * 2.0) * float(Engine.get_meta("car_speed", 0.7)) * delta, dist)
     var pos := car.global_position + off
     var city := _city_of(pos)
     var dir: Vector3 = car.get_meta("dir")
@@ -354,7 +437,7 @@ func _deploy(car: Node3D) -> void:
         e.set("uniform", "police")
         e.set("hunter", true)
         e.set("holds_fire", wanted < 2)
-        e.died.connect(_on_officer_died)
+        e.died.connect(_on_officer_died.bind(e))
         h.add_child(e)
         var side := car.global_transform.basis.x * (2.2 if i == 0 else -2.2)
         e.global_position = car.global_position + side + Vector3(0, 0.1, 0)
@@ -405,8 +488,10 @@ func _make_solid(car: Node3D) -> void:
     car.add_child(body)
 
 
-func _on_officer_died() -> void:
-    crime(2, 1)
+func _on_officer_died(e: Node) -> void:
+    if e.has_meta("helper_hit"):
+        return
+    report("police_kill", (e as Node3D).global_position, e)
 
 
 func _box(parent: Node3D, pos: Vector3, size: Vector3, color: Color, glow: bool = false) -> MeshInstance3D:

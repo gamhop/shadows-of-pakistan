@@ -132,8 +132,11 @@ func hurt(amount: float, hit_pos: Vector3, hit_dir: Vector3) -> void:
     health -= amount
     get_tree().call_group("asar", "blood", hit_pos, hit_dir, global_position.y, health <= 0.0)
     get_tree().call_group("civil", "panic", global_position)
+    var police := get_tree().get_first_node_in_group("police")
     if health <= 0.0:
         _die()
+    elif police:
+        police.call("report", "assault", global_position, self)
 
 
 func _die() -> void:
@@ -148,7 +151,7 @@ func _die() -> void:
     tw.tween_property(avatar, "position:y", 0.18, 0.35)
     var police := get_tree().get_first_node_in_group("police")
     if police:
-        police.call("crime", 1, 1)
+        police.call("report", "kill", global_position, self)
 
 
 # goli ya dhamake ki awaz: door bhaago

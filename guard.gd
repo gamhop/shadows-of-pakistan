@@ -82,6 +82,8 @@ func _find_target(player: Node3D) -> Node3D:
     for n in h.get_children():
         if not is_instance_valid(n) or not n.has_method("take_damage") or n.get("dead"):
             continue
+        if n.get("uniform") == "police" and int(Engine.get_meta("wanted", 0)) < 2:
+            continue
         var d := global_position.distance_to(n.global_position)
         if d < best_d and _los(n, player):
             best = n
@@ -110,6 +112,7 @@ func _shoot(n: Node3D) -> void:
     var from := global_position + Vector3(0, 1.4, 0)
     var end := n.global_position + Vector3(0, 1.2, 0)
     var dir := (end - from).normalized()
+    n.set_meta("helper_hit", true)
     n.call("take_damage", DAMAGE, end, dir, false)
     var muzzle: Vector3 = from + dir * 0.6
     if avatar.has_method("fire"):

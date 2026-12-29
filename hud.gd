@@ -503,10 +503,14 @@ func _draw_corner(map: Node, h: Control) -> void:
     h.draw_colored_polygon(PackedVector2Array([heart + Vector2(-22, -3), heart + Vector2(22, -3), heart + Vector2(0, 23)]), pink)
 
     var wanted := int(Engine.get_meta("wanted", 0))
+    var hide_s := int(Engine.get_meta("wanted_hide", 0))
+    var dim := hide_s > 0 and Time.get_ticks_msec() % 600 < 300
     for k in 6:
         var at := Vector2(right - 20.0 - (5 - k) * 46.0, 268.0)
         map.call("_star", h, at, 22.0, Color.BLACK)
-        map.call("_star", h, at, 17.0, Color(1.0, 0.85, 0.2) if k < wanted else Color(0.35, 0.55, 0.75, 0.65))
+        map.call("_star", h, at, 17.0, Color(1.0, 0.85, 0.2) if k < wanted and not dim else Color(0.35, 0.55, 0.75, 0.65))
+    if wanted > 0 and hide_s > 0:
+        _right(h, "HIDE %d" % hide_s, right - 290.0, 281.0, 36, Color(0.55, 0.85, 1.0))
 
     if eco and float(eco.get("pop_t")) > 0.0:
         _right(h, str(eco.get("pop_text")), right, 330.0, 36, Color(1.0, 0.92, 0.4))

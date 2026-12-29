@@ -297,9 +297,9 @@ func _damage(at: Vector3) -> void:
             wrecked = true
     if police:
         if wrecked:
-            police.call("crime", 3, 1)
+            police.call("report", "police_car", at)
         elif not at_war:
-            police.call("crime", 1)
+            police.call("report", "blast", at)
     # khud bhi qareeb ho to chot
     var player := main_node.get("player") as Node3D
     if player and not bool(main_node.get("driving")) and player.global_position.distance_to(at) < 4.0:

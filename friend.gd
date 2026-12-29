@@ -307,6 +307,7 @@ func _strike(away: float) -> void:
         cd = 1.0
         if rig:
             rig.call("melee", "punch" if rng.randf() < 0.5 else "kick")
+        target.set_meta("helper_hit", true)
         target.call("take_damage", PUNCH_DAMAGE, end, push, false)
         return
     if reload_left > 0.0:
@@ -319,6 +320,7 @@ func _strike(away: float) -> void:
         if combat:
             combat.call("_tracer", rig.call("muzzle_pos"), end)
     if rng.randf() < 0.65:
+        target.set_meta("helper_hit", true)
         target.call("take_damage", SHOT_DAMAGE, end, push, false)
     if ammo <= 0:
         reload_left = 1.8

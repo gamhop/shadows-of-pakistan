@@ -139,7 +139,7 @@ func shot_driver(from: Vector3, dir: Vector3, reach: float) -> bool:
                 get_tree().create_timer(3.0).timeout.connect(d.queue_free)
             var police := get_tree().get_first_node_in_group("police")
             if police:
-                police.call("crime", 2)
+                police.call("report", "driver", car.global_position)
             return true
     return false
 
