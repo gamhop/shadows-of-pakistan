@@ -213,7 +213,7 @@ func _enter(v: CharacterBody3D) -> void:
     if ejected:
         _toast("You pulled the driver out!")
     else:
-        _toast("Ek joystick: upar gas, neeche brake, daayen baayen mudein" if _one_hand() else "Steering wheel + pedals" if _wheel_mode() else ("Left: steer   Right: gas / brake"))
+        _toast("Ek haath: 4 button" if _one_side() > 0 else "Ek joystick: upar gas, neeche brake, daayen baayen mudein" if _one_hand() else "Steering wheel + pedals" if _wheel_mode() else ("Left: steer   Right: gas / brake"))
 
 
 func _door() -> void:
@@ -349,12 +349,28 @@ func _wheel_mode() -> bool:
 
 
 func _button_mode() -> bool:
-    return not _one_hand() and int(Engine.get_meta("drive_mode", 1)) == 0
+    if _one_hand():
+        return _one_side() > 0
+    return int(Engine.get_meta("drive_mode", 1)) == 0
+
+
+# ek haath ke 4 button kis taraf: 0 = nahi (joystick), 1 = right, 2 = left
+func _one_side() -> int:
+    return int(Engine.get_meta("one_btn", 0)) if _one_hand() else 0
 
 
 # purane 4 button: baayen mudna, daayen gas / brake
 func _zones() -> Dictionary:
     var vp := get_viewport().get_visible_rect().size
+    if _one_side() > 0:
+        # plus (+) shakal: upar gas, neeche brake; kone par angootha = gas + mod
+        var c := Vector2(vp.x - 340.0 if _one_side() == 1 else 340.0, vp.y - 345.0)
+        var size := Vector2(230.0, 230.0)
+        var at := {"up": Vector2(0, -180), "down": Vector2(0, 180), "left": Vector2(-180, 0), "right": Vector2(180, 0)}
+        var out := {}
+        for k in at:
+            out[k] = Rect2(c + at[k] - size / 2.0, size)
+        return out
     return {
         "left": Rect2(50.0, vp.y - 310.0, 250.0, 260.0),
         "right": Rect2(300.0, vp.y - 310.0, 250.0, 260.0),

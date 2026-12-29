@@ -26,6 +26,7 @@ var walk_right := false    # paidal joystick: false = baayen, true = FIRE ke baa
 var car_one := false       # gaari: ek haath wala joystick (FIRE ki jagah)
 var btn_walk: Button
 var btn_one: Button
+var one_btn := 0           # ek haath: 0 = joystick, 1 = 4 button right, 2 = 4 button left
 var btn_restart: Button
 var restart_pakka := false   # ghalti se na ho: do dafa dabana parta hai
 var btn_speed: Button
@@ -314,7 +315,15 @@ func _on_walk() -> void:
 
 
 func _on_one() -> void:
-    car_one = not car_one
+    # Off -> Joystick -> 4 Buttons Right -> 4 Buttons Left -> Off
+    if not car_one:
+        car_one = true
+        one_btn = 0
+    elif one_btn < 2:
+        one_btn += 1
+    else:
+        car_one = false
+        one_btn = 0
     _apply()
 
 
@@ -327,6 +336,7 @@ func _apply() -> void:
     Engine.set_meta("drive_mode", drive_mode)
     Engine.set_meta("walk_right", walk_right)
     Engine.set_meta("car_one", car_one)
+    Engine.set_meta("one_btn", one_btn)
     Engine.set_meta("car_speed", SPEED_VALUES[speed_idx])
     Engine.set_meta("fire_stick", fire_stick)
     Engine.set_meta("smoke", smoke)
@@ -367,7 +377,7 @@ func _refresh() -> void:
     btn_time.text = "Time: " + TIME_NAMES[time_mode]
     btn_fast.text = "Graphics: " + ("BOOST (more FPS)" if fast else "Khoobsurat")
     btn_walk.text = "Walk joystick: " + ("Right" if walk_right else "Left")
-    btn_one.text = "One hand car: " + ("On" if car_one else "Off")
+    btn_one.text = "One hand car: " + (["Joystick", "4 Buttons Right", "4 Buttons Left"][one_btn] if car_one else "Off")
     btn_wheel.text = "Driving: " + DRIVE_NAMES[drive_mode]
     btn_speed.text = "Car speed: " + SPEED_NAMES[speed_idx]
     btn_fire.text = "FIRE: " + ("Joystick" if fire_stick else "Button")
@@ -423,6 +433,7 @@ func _save() -> void:
     cfg.set_value("g", "drive_mode", drive_mode)
     cfg.set_value("g", "walk_right", walk_right)
     cfg.set_value("g", "car_one", car_one)
+    cfg.set_value("g", "one_btn", one_btn)
     cfg.set_value("g", "speed_idx", speed_idx)
     cfg.set_value("g", "fire_stick", fire_stick)
     cfg.set_value("g", "smoke", smoke)
@@ -446,6 +457,7 @@ func _load() -> void:
     drive_mode = cfg.get_value("g", "drive_mode", 2 if cfg.get_value("g", "wheel", false) else 1)
     walk_right = cfg.get_value("g", "walk_right", walk_right)
     car_one = cfg.get_value("g", "car_one", car_one)
+    one_btn = clampi(int(cfg.get_value("g", "one_btn", one_btn)), 0, 2)
     speed_idx = cfg.get_value("g", "speed_idx", speed_idx)
     fire_stick = cfg.get_value("g", "fire_stick", fire_stick)
     smoke = cfg.get_value("g", "smoke", smoke)
