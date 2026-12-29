@@ -23,6 +23,7 @@ var main_node: Node
 var panel: Panel
 var finger := -1
 var wait := 0.0
+var want := false          # CANNON ek dafa dabaya: ek hi gola
 var shots: Array = []        # [node, rukh, umar, gaari ka rid]
 var sight: Control           # nishan: gola yahin lagega
 var sight_at := Vector3.ZERO
@@ -238,6 +239,7 @@ func _input(event: InputEvent) -> void:
     if not panel.visible:
         finger = -1
         aim_finger = -1
+        want = false
         return
     if event is InputEventScreenDrag and event.index == aim_finger:
         aim_pos = event.position
@@ -245,6 +247,7 @@ func _input(event: InputEvent) -> void:
     elif event is InputEventScreenTouch:
         if event.pressed and panel.get_global_rect().has_point(event.position):
             finger = event.index
+            want = true
             get_viewport().set_input_as_handled()
         elif event.pressed and event.position.distance_to(_aim_base()) < AIM_R * 1.1:
             aim_finger = event.index
@@ -265,7 +268,8 @@ func _process(delta: float) -> void:
     sight.visible = panel.visible
     if sight.visible:
         sight.queue_redraw()
-    if panel.visible and finger != -1 and wait <= 0.0:
+    if panel.visible and want and wait <= 0.0:
+        want = false
         wait = tank[1]
         _fire(tank[0])
 
