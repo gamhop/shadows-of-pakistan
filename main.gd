@@ -177,6 +177,7 @@ func _ready() -> void:
     add_child(preload("res://stunt.gd").new())
     add_child(preload("res://chalao.gd").new())
     add_child(preload("res://taxi.gd").new())
+    add_child(preload("res://ambulance.gd").new())
     add_child(preload("res://mission_menu.gd").new())
     add_child(preload("res://places.gd").new())
     load_city(0)

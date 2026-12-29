@@ -10,6 +10,7 @@ const LIST := [
     ["Car / Bike Race", "Drive into the circle in a car or bike. 2 laps. Win Rs 2000, plus Rs 3000 for a new record."],
     ["Stunt loop", "Drive fast into the loop on the east side of the plaza."],
     ["Street Money", "Pick up cash and water bottles from the road."],
+    ["Ambulance", "Sit in the ambulance, pick up patients and rush them to the hospital."],
 ]
 
 var main_node: Node
@@ -103,6 +104,12 @@ func _pick(i: int) -> void:
         if taxi and int(taxi.get("state")) == 0:
             _open(false)
             taxi.call("_on_btn")     # taxi sadak par le aao
+            return
+    if LIST[i][0] == "Ambulance":
+        var amb := _part("ambulance.gd")
+        if amb and int(amb.get("state")) == 0:
+            _open(false)
+            amb.call("call_vehicle")
             return
     where.text = text
 
