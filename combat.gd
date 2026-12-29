@@ -1,7 +1,7 @@
 extends CanvasLayer
 
 const ENEMY_SCRIPT := preload("res://enemy.gd")
-const ENEMY_COUNT := 10
+const ENEMY_COUNT := 0      # sadak wale dushman khatam
 const FIRE_RATE := 0.12
 const DAMAGE := 20.0
 const MAG_SIZE := 30

@@ -311,6 +311,9 @@ func _build_block(key: Vector2i) -> void:
         _mesh_box(Vector3(bx, 0, bz), platform, walk_mat, null, true)
         _solid(Vector3(bx, 0, bz), platform)
         _special_block(str(SPECIAL[spot]), bx, bz)
+    elif city_id == 0 and [Vector2i(-2, 0), Vector2i(0, 2), Vector2i(0, -2), Vector2i(2, 2)].has(spot):
+        _mesh_box(Vector3(bx, 0, bz), platform, walk_mat, null, true)     # showroom ka khali maidan
+        _solid(Vector3(bx, 0, bz), platform)
     elif preload("res://ghar.gd").wants(city_id, spot, kind, key):
         _mesh_box(Vector3(bx, 0, bz), platform, walk_mat, null, true)
         _solid(Vector3(bx, 0, bz), platform)

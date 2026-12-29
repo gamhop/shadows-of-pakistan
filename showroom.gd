@@ -7,6 +7,9 @@ const GuardScript := preload("res://guard.gd")
 const Roads := preload("res://roads.gd")
 const SHOP_POS := Vector3(0.0, 0.0, 22.5)
 const NEAR := 15.0
+# plaza wala aur 4 naye showroom (city.gd in blocks ko khali rakhta hai)
+const SHOPS := [SHOP_POS, Vector3(-130.0, 0.0, 22.5), Vector3(0.0, 0.0, 152.5), Vector3(0.0, 0.0, -107.5), Vector3(130.0, 0.0, 152.5)]
+var at := SHOP_POS          # jis showroom ke paas hain
 const MAX_GARAGE := 6
 const MAX_GUARDS := 3
 
@@ -78,7 +81,8 @@ func respawn(city_node: Node3D, _lines: Array) -> void:
             holder.get_parent().remove_child(holder)
         holder.queue_free()
     holder = Node3D.new()
-    _build_showroom()
+    for p in SHOPS:
+        _build_showroom(p)
     main_node.add_child.call_deferred(holder)
     _spawn_garage()
     _sync_guards()
@@ -171,8 +175,7 @@ func _display(file: String, pos: Vector3, size: float) -> void:
     holder.add_child(n)
 
 
-func _build_showroom() -> void:
-    var c := SHOP_POS
+func _build_showroom(c: Vector3 = SHOP_POS) -> void:
     var wall := Color(0.9, 0.88, 0.8)
     _box(c + Vector3(0, 2.0, -3.5), Vector3(18, 4, 0.4), wall)
     _box(c + Vector3(-9.0, 2.0, 0), Vector3(0.4, 4, 7), wall)
@@ -200,22 +203,6 @@ func _build_showroom() -> void:
     lamp.light_energy = 1.6
     holder.add_child(lamp)
 
-    var beam := MeshInstance3D.new()
-    var cm := CylinderMesh.new()
-    cm.top_radius = 0.5
-    cm.bottom_radius = 0.5
-    cm.height = 60.0
-    cm.radial_segments = 12
-    var bmat := StandardMaterial3D.new()
-    bmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-    bmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-    bmat.albedo_color = Color(0.2, 1.0, 0.4, 0.28)
-    cm.material = bmat
-    beam.mesh = cm
-    beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-    beam.position = c + Vector3(0, 30.0, 0)
-    holder.add_child(beam)
-
 
 # ------------------------------------------------------------ gaariyan
 
@@ -223,7 +210,7 @@ func _slots() -> Array:
     var out: Array = []
     for x in [-21.0, 21.0]:
         for z in [16.0, 8.0, 0.0, -8.0, -16.0]:
-            out.append(Vector3(x, 0.1, z))
+            out.append(Vector3(x, 0.1, z) + at - SHOP_POS)
     return out
 
 
@@ -628,5 +615,8 @@ func _process(_delta: float) -> void:
     if player == null:
         return
     var here := player.global_position + Roads.offset()
-    var d := Vector2(here.x - SHOP_POS.x, here.z - SHOP_POS.z).length()
+    for p in SHOPS:
+        if Vector2(here.x - p.x, here.z - p.z).length() < Vector2(here.x - at.x, here.z - at.z).length():
+            at = p
+    var d := Vector2(here.x - at.x, here.z - at.z).length()
     shop_btn.visible = d < NEAR and not bool(main_node.get("driving"))

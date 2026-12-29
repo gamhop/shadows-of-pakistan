@@ -178,6 +178,7 @@ func _ready() -> void:
     add_child(preload("res://chalao.gd").new())
     add_child(preload("res://taxi.gd").new())
     add_child(preload("res://mission_menu.gd").new())
+    add_child(preload("res://places.gd").new())
     load_city(0)
     add_child(preload("res://intro.gd").new())
 
@@ -194,7 +195,10 @@ func load_city(idx: int) -> void:
     add_child(city)
     _apply_theme(t)
     var spawn: Vector3 = city.get("spawn")
-    player.position = spawn
+    # har dafa alag sadak par shuru (plaza ke aas paas)
+    var line := 27.5 * (1.0 if randf() < 0.5 else -1.0)
+    var along := randf_range(-90.0, 90.0)
+    player.position = Vector3(line, spawn.y, along) if randf() < 0.5 else Vector3(along, spawn.y, line)
     player.velocity = Vector3.ZERO
     cam_yaw = 0.0
     cam_pitch = -0.12
