@@ -46,7 +46,7 @@ func _mark(at: Vector3, title: String, color: Color, with_ring: bool) -> void:
     var n := Node3D.new()
     var ring: MeshInstance3D = null
     if with_ring:
-        ring = _cyl(4.0, 4.0, 2.5, _mat(color, 0.25), 1.25, true)
+        ring = _cyl(4.0, 4.0, 1.0, _mat(color, 0.3), 0.5, true)
         n.add_child(ring)
     var arrow := Node3D.new()
     var solid := _mat(color, 0.9)
@@ -56,11 +56,12 @@ func _mark(at: Vector3, title: String, color: Color, with_ring: bool) -> void:
     tag.text = title
     tag.font_size = 90
     tag.outline_size = 18
-    tag.pixel_size = 0.013
+    tag.pixel_size = 0.03
     tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
     tag.modulate = color
     tag.position.y = 4.2
     arrow.add_child(tag)
+    arrow.scale = Vector3.ONE * 0.35      # chhota teer, sadak ke qareeb
     n.add_child(arrow)
     add_child(n)
     marks.append([n, arrow, ring, at])
@@ -71,6 +72,6 @@ func _process(delta: float) -> void:
     var wave := sin(t * 3.0)
     for m in marks:
         (m[0] as Node3D).position = (m[3] as Vector3) - Roads.offset()
-        (m[1] as Node3D).position.y = 7.5 + wave * 1.2
+        (m[1] as Node3D).position.y = 1.6 + wave * 0.2
         if m[2] != null:
-            (m[2] as Node3D).position.y = 1.25 + wave * 0.35
+            (m[2] as Node3D).position.y = 0.5 + wave * 0.15

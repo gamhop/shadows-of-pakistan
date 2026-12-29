@@ -215,7 +215,7 @@ func _mark(at: Vector3, title: String) -> void:
         var cm := CylinderMesh.new()
         cm.top_radius = 1.2
         cm.bottom_radius = 1.2
-        cm.height = 30.0
+        cm.height = 1.0
         cm.cap_top = false
         cm.cap_bottom = false
         var m := StandardMaterial3D.new()
@@ -228,7 +228,7 @@ func _mark(at: Vector3, title: String) -> void:
         beacon.mesh = cm
         beacon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
         main_node.add_child(beacon)
-    beacon.global_position = at + Vector3(0, 15.0, 0)
+    beacon.global_position = at + Vector3(0, 0.5, 0)
     beacon.visible = true
     var map := _map()
     if map:

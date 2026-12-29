@@ -38,7 +38,7 @@ func _ready() -> void:
     var mesh := CylinderMesh.new()
     mesh.top_radius = 7.0
     mesh.bottom_radius = 7.0
-    mesh.height = 6.0
+    mesh.height = 1.0
     mesh.cap_top = false
     mesh.cap_bottom = false
     var mat := StandardMaterial3D.new()
@@ -71,7 +71,7 @@ func _process(delta: float) -> void:
             here = (drive.get("car") as Node3D).global_position
     var target: Vector3 = POINTS[passed % POINTS.size()] - Roads.offset()
     var dist := Vector2(here.x - target.x, here.z - target.z).length()
-    ring.position = target + Vector3(0, 3.0 + sin(Time.get_ticks_msec() * 0.003) * 0.5, 0)
+    ring.position = target + Vector3(0, 0.5 + sin(Time.get_ticks_msec() * 0.003) * 0.15, 0)
     var inside := driving and dist < 9.0
 
     match state:
