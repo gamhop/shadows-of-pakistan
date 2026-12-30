@@ -28,6 +28,7 @@ var walk_right := false    # paidal joystick: false = baayen, true = FIRE ke baa
 var car_one := false       # gaari: ek haath wala joystick (FIRE ki jagah)
 var btn_walk: Button
 var btn_one: Button
+var recorder: CanvasLayer
 var one_btn := 0           # ek haath: 0 = joystick, 1 = 4 button right, 2 = 4 button left
 var btn_restart: Button
 var restart_pakka := false   # ghalti se na ho: do dafa dabana parta hai
@@ -233,12 +234,27 @@ func _build_ui() -> void:
     var btn_layout := _make_button("Customize buttons", bsize)
     btn_layout.pressed.connect(_on_layout)
     grid.add_child(btn_layout)
+    var btn_rec := _make_button("FPS recorder: Off", bsize)
+    btn_rec.pressed.connect(_on_rec.bind(btn_rec))
+    _on_rec.call_deferred(btn_rec)    # starts recording by itself
+    grid.add_child(btn_rec)
     btn_restart = _make_button("Restart", bsize)
     btn_restart.pressed.connect(_on_restart)
     grid.add_child(btn_restart)
     var btn_close := _make_button("Close", bsize)
     btn_close.pressed.connect(_close)
     grid.add_child(btn_close)
+
+
+func _on_rec(b: Button) -> void:
+    if recorder:
+        recorder.queue_free()
+        recorder = null
+    else:
+        recorder = preload("res://recorder.gd").new()
+        recorder.main_node = get_parent()
+        add_child(recorder)
+    b.text = "FPS recorder: " + ("On" if recorder else "Off")
 
 
 func _on_layout() -> void:
