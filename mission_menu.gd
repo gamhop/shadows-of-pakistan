@@ -11,6 +11,7 @@ const LIST := [
     ["Stunt loop", "Drive fast into the loop on the east side of the plaza."],
     ["Street Money", "Pick up cash and water bottles from the road."],
     ["Ambulance", "Sit in the ambulance, pick up patients and rush them to the hospital."],
+    ["Survival Waves", "Enemies attack in waves. Stay alive and earn money."],
 ]
 
 var main_node: Node
@@ -117,6 +118,14 @@ func _pick(i: int) -> void:
             else:
                 amb.call("_stop", "Ambulance job stopped")
             return
+    if LIST[i][0] == "Survival Waves":
+        var waves := _part("waves.gd")
+        _open(false)
+        if waves and not waves.is_queued_for_deletion():
+            waves.call("stop")
+        else:
+            main_node.add_child(preload("res://waves.gd").new())
+        return
     where.text = text
 
 
@@ -127,6 +136,9 @@ func _process(_delta: float) -> void:
         if job and pair[0] < rows.size():
             var on := int(job.get("state")) != 0
             rows[pair[0]].text = "%s:  %s" % [LIST[pair[0]][0], "ON  (tap = OFF)" if on else "OFF  (tap = ON)"]
+    if rows.size() > 5:
+        var w := _part("waves.gd")
+        rows[5].text = "Survival Waves:  %s" % ("ON  (tap = OFF)" if w else "OFF  (tap = ON)")
     var settings := _part("settings_menu.gd")
     var gear: Button = settings.get("gear") if settings else null
     if gear:
