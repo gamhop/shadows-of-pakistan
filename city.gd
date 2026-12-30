@@ -864,7 +864,7 @@ func _plant(file: String, pos: Vector3, height: float, h: int) -> bool:
     var path := TREE_DIR + file + ".glb"
     if not ResourceLoader.exists(path):
         return false
-    var scene := load(path) as PackedScene
+    var scene: PackedScene = Batch.scene(path)
     if scene == null:
         return false
     var inst := scene.instantiate() as Node3D

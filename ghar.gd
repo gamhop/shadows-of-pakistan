@@ -44,7 +44,7 @@ static func _place(city: Node3D, file: String, centre: Vector3, rot: float, alon
 	if not ResourceLoader.exists(path):
 		return null
 	var holder := Node3D.new()
-	var model := (load(path) as PackedScene).instantiate() as Node3D
+	var model := preload("res://batch.gd").scene(path).instantiate() as Node3D
 	holder.add_child(model)
 	city.add_child(holder)
 	var box := AABB()

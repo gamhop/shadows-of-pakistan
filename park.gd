@@ -56,7 +56,7 @@ static func _many(city: Node3D, file: String, centre: Vector3, places: Array, _f
 	var path := "res://assets/models/park/%s.glb" % file
 	if not ResourceLoader.exists(path):
 		return
-	var model := (load(path) as PackedScene).instantiate() as Node3D
+	var model := preload("res://batch.gd").scene(path).instantiate() as Node3D
 	for m in model.find_children("*", "MeshInstance3D", true, false):
 		var mi := m as MeshInstance3D
 		var t := mi.transform

@@ -3,6 +3,13 @@ extends RefCounted
 # Nazar mein kuch nahi badalta; sirf phone ko kam hukm milte hain.
 
 static var cache: Dictionary = {}    # model ka naam -> juda hua mesh
+static var scenes: Dictionary = {}   # file -> load kiya hua model, dobara disk se na parhna pare
+
+
+static func scene(path: String) -> PackedScene:
+    if not scenes.has(path):
+        scenes[path] = load(path)
+    return scenes[path]
 
 
 static func _ok(mi: MeshInstance3D) -> bool:
