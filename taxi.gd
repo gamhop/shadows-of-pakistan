@@ -302,7 +302,7 @@ func _process(delta: float) -> void:
     if state == OFF:
         return
     if bool(main_node.get("dying")):
-        _stop("Mission khatam")
+        _stop("Mission over")
         return
     var stopped := in_taxi and absf(float(car.get("speed"))) < 2.0
     var target := beacon.global_position
@@ -340,7 +340,7 @@ func _process(delta: float) -> void:
                 state = DONE
                 wait = 3.0
         DONE:
-            info.text = "Sawariyan: %d" % rides
+            info.text = "Rides: %d" % rides
             wait -= delta
             if wait <= 0.0:
                 _new_rider()

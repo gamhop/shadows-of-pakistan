@@ -49,9 +49,9 @@ var holder: Node3D
 var guard_holder: Node3D
 # andar ke chaar stand: kism, naam, aur showroom ke beech se jagah
 const STANDS := [
-    ["gaari", "GAARIYAN", Vector3(-6.0, 0.0, 1.0)],
+    ["gaari", "VEHICLES", Vector3(-6.0, 0.0, 1.0)],
     ["kapre", "HELMET / WARDI", Vector3(-2.0, 0.0, -0.5)],
-    ["hathiyar", "HATHIYAR", Vector3(2.0, 0.0, -0.5)],
+    ["hathiyar", "WEAPONS", Vector3(2.0, 0.0, -0.5)],
     ["guard", "BODYGUARD", Vector3(6.0, 0.0, 1.0)],
 ]
 const REACH := 2.1

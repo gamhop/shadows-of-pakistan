@@ -1,5 +1,7 @@
 extends Node3D
 
+const Layout := preload("res://layout.gd")
+
 const WALK_SPEED := 4.5
 const RUN_SPEED := 9.5
 const GRAVITY := 20.0
@@ -409,12 +411,12 @@ func _stick_base() -> Vector2:
     var vp := get_viewport().get_visible_rect().size
     # Settings: Right = FIRE button ke baayen
     var x := vp.x - 470.0 if bool(Engine.get_meta("walk_right", false)) else 230.0
-    return Vector2(x, vp.y - 230.0)
+    return Vector2(x, vp.y - 230.0) + Layout.off("move")
 
 
 func _run_base() -> Vector2:
     var vp := get_viewport().get_visible_rect().size
-    return Vector2(vp.x - 190.0, vp.y - 450.0)
+    return Vector2(vp.x - 190.0, vp.y - 450.0) + Layout.off("run")
 
 
 func _make_ui() -> void:

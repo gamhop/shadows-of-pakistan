@@ -1,5 +1,7 @@
 extends CanvasLayer
 
+const Layout := preload("res://layout.gd")
+
 const ENEMY_SCRIPT := preload("res://enemy.gd")
 const ENEMY_COUNT := 0      # sadak wale dushman khatam
 const FIRE_RATE := 0.12
@@ -130,7 +132,7 @@ func _build_ui() -> void:
 
 func _fire_base() -> Vector2:
     var vp := get_viewport().get_visible_rect().size
-    return Vector2(vp.x - 240.0, vp.y - 230.0)
+    return Vector2(vp.x - 240.0, vp.y - 230.0) + Layout.off("fire")
 
 
 func _draw_ui() -> void:

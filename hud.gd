@@ -1,5 +1,7 @@
 extends CanvasLayer
 
+const Layout := preload("res://layout.gd")
+
 # Saaf HUD: chhote gol buttons, chhota naqsha, poori screen nazar aaye.
 # Baqi scripts ko nahi badalta; unke buttons aur drawing ko yahin se sajata hai.
 
@@ -236,10 +238,12 @@ func _melee_buttons() -> void:
         var list: Array = []
         _buttons_in(melee.get("root"), list)
         for b in list:
+            var x: float = -500.0 if b.text == "PUNCH" else -350.0
+            var at := Vector2(x, -470) + Layout.off(b.text.to_lower())
             if not b.has_meta("hud_skin"):
                 b.set_meta("hud_skin", true)
-                var x: float = -500.0 if b.text == "PUNCH" else -350.0
-                _round(b, Vector2(x, -470), 105.0, 24)
+                _round(b, at, 105.0, 24)
+            _place(b, Vector2(1, 1), at, Vector2(105, 105))
     var sound := _part("sound.gd")
     if sound and sound.get("horn"):
         var horn: Button = sound.get("horn")

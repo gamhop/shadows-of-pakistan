@@ -213,7 +213,7 @@ func _enter(v: CharacterBody3D) -> void:
     if ejected:
         _toast("You pulled the driver out!")
     else:
-        _toast("Ek haath: 4 button" if _one_side() > 0 else "Ek joystick: upar gas, neeche brake, daayen baayen mudein" if _one_hand() else "Steering wheel + pedals" if _wheel_mode() else ("Left: steer   Right: gas / brake"))
+        _toast("One hand: 4 buttons" if _one_side() > 0 else "One joystick: up = gas, down = brake, sides = steer" if _one_hand() else "Steering wheel + pedals" if _wheel_mode() else ("Left: steer   Right: gas / brake"))
 
 
 func _door() -> void:

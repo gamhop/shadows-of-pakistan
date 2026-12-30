@@ -1,5 +1,7 @@
 extends CanvasLayer
 
+const Layout := preload("res://layout.gd")
+
 # RUN ke upar gol GUN button. Dabane par upar se neeche ruler jaisi chhoti patti khulti
 # hai: gol tasveerein. Upar neeche khiskao (beech wali chuni jati hai), jo beech mein aaye woh lag jati hai. Naya hathiyar showroom.gd ke
 # WEAPONS mein daalein to yahan khud aa jayega.
@@ -322,7 +324,7 @@ func _process(delta: float) -> void:
         strip.visible = false
         return
     var run: Vector2 = main_node.call("_run_base")
-    var at := run + Vector2(0.0, -175.0)     # RUN ke theek upar
+    var at := run - Layout.off("run") + Vector2(0.0, -175.0) + Layout.off("gun")
     btn.position = at - btn.size / 2.0
     if opened and finger == -1:
         idle += delta

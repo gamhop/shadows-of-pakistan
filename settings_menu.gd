@@ -1,5 +1,7 @@
 extends CanvasLayer
 
+const Layout := preload("res://layout.gd")
+
 const SAVE_PATH := "user://settings.cfg"
 const PRESETS := ["Low", "Medium", "High", "Ultra"]
 const AA_NAMES := ["Off", "2x", "4x"]
@@ -35,7 +37,7 @@ var btn_smoke: Button
 var smoke := true           # dhund: true = mausam jaisa, false = bilkul saaf
 var fast := true            # TEZ (FPS): kam resolution, door ki gaariyan sada
 var btn_fast: Button
-const TIME_NAMES := ["Apne aap", "Hamesha din", "Hamesha raat"]
+const TIME_NAMES := ["Auto", "Always day", "Always night"]
 var time_mode := 0
 var btn_time: Button
 
@@ -112,7 +114,15 @@ func _make_button(text: String, min_size: Vector2) -> Button:
     var b := Button.new()
     b.text = text
     b.custom_minimum_size = min_size
-    b.add_theme_font_size_override("font_size", 34)
+    b.add_theme_font_size_override("font_size", 30)
+    b.focus_mode = Control.FOCUS_NONE
+    for st in ["normal", "hover", "pressed"]:
+        var box := StyleBoxFlat.new()
+        box.bg_color = Color(0.93, 0.55, 0.1) if st == "pressed" else Color(0.09, 0.13, 0.2, 0.96)
+        box.border_color = Color(0.93, 0.6, 0.2, 0.75)
+        box.set_border_width_all(2)
+        box.set_corner_radius_all(14)
+        b.add_theme_stylebox_override(st, box)
     return b
 
 
@@ -167,58 +177,74 @@ func _build_ui() -> void:
     title.text = "SETTINGS"
     title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     title.add_theme_font_size_override("font_size", 44)
+    title.add_theme_color_override("font_color", Color(1.0, 0.72, 0.3))
     box.add_child(title)
 
-    var bsize := Vector2(760, 62)
+    var grid := GridContainer.new()
+    grid.columns = 2
+    grid.add_theme_constant_override("h_separation", 14)
+    grid.add_theme_constant_override("v_separation", 10)
+    box.add_child(grid)
+
+    var bsize := Vector2(520, 76)
     btn_fast = _make_button("", bsize)
     btn_fast.pressed.connect(_on_fast)
-    box.add_child(btn_fast)
+    grid.add_child(btn_fast)
     btn_time = _make_button("", bsize)
     btn_time.pressed.connect(_on_time)
-    box.add_child(btn_time)
+    grid.add_child(btn_time)
     btn_preset = _make_button("", bsize)
     btn_preset.pressed.connect(_on_preset)
-    box.add_child(btn_preset)
+    grid.add_child(btn_preset)
     btn_shadows = _make_button("", bsize)
     btn_shadows.pressed.connect(_on_shadows)
-    box.add_child(btn_shadows)
+    grid.add_child(btn_shadows)
     btn_shadows.visible = false     # saye hamesha band hain, jagah bachao
     btn_aa = _make_button("", bsize)
     btn_aa.pressed.connect(_on_aa)
-    box.add_child(btn_aa)
+    grid.add_child(btn_aa)
     btn_fps = _make_button("", bsize)
     btn_fps.pressed.connect(_on_fps)
-    box.add_child(btn_fps)
+    grid.add_child(btn_fps)
     btn_showfps = _make_button("", bsize)
     btn_showfps.pressed.connect(_on_showfps)
-    box.add_child(btn_showfps)
+    grid.add_child(btn_showfps)
     btn_sens = _make_button("", bsize)
     btn_sens.pressed.connect(_on_sens)
-    box.add_child(btn_sens)
+    grid.add_child(btn_sens)
     btn_walk = _make_button("", bsize)
     btn_walk.pressed.connect(_on_walk)
-    box.add_child(btn_walk)
+    grid.add_child(btn_walk)
     btn_one = _make_button("", bsize)
     btn_one.pressed.connect(_on_one)
-    box.add_child(btn_one)
+    grid.add_child(btn_one)
     btn_wheel = _make_button("", bsize)
     btn_wheel.pressed.connect(_on_wheel)
-    box.add_child(btn_wheel)
+    grid.add_child(btn_wheel)
     btn_speed = _make_button("", bsize)
     btn_speed.pressed.connect(_on_speed)
-    box.add_child(btn_speed)
+    grid.add_child(btn_speed)
     btn_fire = _make_button("", bsize)
     btn_fire.pressed.connect(_on_fire)
-    box.add_child(btn_fire)
+    grid.add_child(btn_fire)
     btn_smoke = _make_button("", bsize)
     btn_smoke.pressed.connect(_on_smoke)
-    box.add_child(btn_smoke)
+    grid.add_child(btn_smoke)
+    var btn_layout := _make_button("Customize buttons", bsize)
+    btn_layout.pressed.connect(_on_layout)
+    grid.add_child(btn_layout)
     btn_restart = _make_button("Restart", bsize)
     btn_restart.pressed.connect(_on_restart)
-    box.add_child(btn_restart)
+    grid.add_child(btn_restart)
     var btn_close := _make_button("Close", bsize)
     btn_close.pressed.connect(_close)
-    box.add_child(btn_close)
+    grid.add_child(btn_close)
+
+
+func _on_layout() -> void:
+    _close()
+    get_tree().paused = true
+    add_child(Layout.new())
 
 
 func _on_time() -> void:
