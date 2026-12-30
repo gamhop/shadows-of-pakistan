@@ -314,16 +314,16 @@ func _draw_combat() -> void:
     if not bool(main_node.get("driving")):
         var fb: Vector2 = combat.call("_fire_base")
         var down := int(combat.get("fire_touch")) != -1
-        _ring(ui, fb, FIRE_R, Color(0.9, 0.2, 0.15, 0.7) if down else Color(0.8, 0.15, 0.1, 0.38), Color(1, 1, 1, 0.65))
         if bool(Engine.get_meta("fire_stick", false)):
-            for d in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
-                var at: Vector2 = fb + d * (FIRE_R - 14.0)
-                var side := Vector2(-d.y, d.x)
-                ui.draw_colored_polygon(PackedVector2Array([at + d * 9.0, at - d * 7.0 + side * 11.0, at - d * 7.0 - side * 11.0]), Color(1, 1, 1, 0.8))
-            if down:
-                var v: Vector2 = combat.call("_fire_stick")
-                _ring(ui, fb + v * 70.0, 34.0, Color(1.0, 0.6, 0.15, 0.7), Color.WHITE)
-        _word(ui, fb + Vector2(0, -12), "FIRE", 40)
+            # khula joystick: gol ghera aur ungli ke sath chalta button, koi teer nahi
+            var v: Vector2 = combat.call("_fire_stick") if down else Vector2.ZERO
+            var knob := fb + v * 55.0
+            _ring(ui, fb, 100.0, Color(0.04, 0.06, 0.09, 0.25), Color(1, 1, 1, 0.4))
+            _ring(ui, knob, 55.0, Color(0.9, 0.2, 0.15, 0.75) if down else Color(0.8, 0.15, 0.1, 0.5), Color(1, 1, 1, 0.8))
+            _word(ui, knob + Vector2(0, -10), "FIRE", 32)
+        else:
+            _ring(ui, fb, FIRE_R, Color(0.9, 0.2, 0.15, 0.7) if down else Color(0.8, 0.15, 0.1, 0.38), Color(1, 1, 1, 0.65))
+            _word(ui, fb + Vector2(0, -12), "FIRE", 40)
         var rocket := _rocket()
         var has_rocket: bool = rocket != null and bool(rocket.get("on"))
         var reloading := float(combat.get("reload_left")) > 0.0
@@ -333,7 +333,11 @@ func _draw_combat() -> void:
         var axe := get_tree().get_first_node_in_group("axe")
         if axe and axe.get("on"):
             t = "SWING"
-        _word(ui, fb + Vector2(0, 36), t, 26, Color(1.0, 0.9, 0.4))
+        var ty := 36.0
+        if bool(Engine.get_meta("fire_stick", false)):    # goliyan chalte button ke sath
+            fb += (combat.call("_fire_stick") as Vector2) * 55.0 if down else Vector2.ZERO
+            ty = 24.0
+        _word(ui, fb + Vector2(0, ty), t, 22 if ty < 30.0 else 26, Color(1.0, 0.9, 0.4))
     var flash := float(combat.get("flash_t"))
     if flash > 0.0:
         ui.draw_rect(Rect2(Vector2.ZERO, vp), Color(0.8, 0.0, 0.0, flash))

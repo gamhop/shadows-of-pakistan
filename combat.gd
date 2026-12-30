@@ -196,8 +196,8 @@ func _steer_aim(delta: float) -> void:
     var zoom := minf(cam.fov / 60.0, 1.0) if cam else 1.0
     v *= v.length()          # thora khiskao = bareek nishana
     var k := zoom * minf(float(Engine.get_meta("cam_sens", 1.0)), 1.0) * delta
-    main_node.set("cam_yaw", float(main_node.get("cam_yaw")) - v.x * 1.1 * k)
-    main_node.set("cam_pitch", clampf(float(main_node.get("cam_pitch")) - v.y * 0.7 * k, -1.5, 0.95))
+    main_node.set("cam_yaw", float(main_node.get("cam_yaw")) - v.x * 0.55 * k)
+    main_node.set("cam_pitch", clampf(float(main_node.get("cam_pitch")) - v.y * 0.35 * k, -1.5, 0.95))
 
 
 func _process(delta: float) -> void:
