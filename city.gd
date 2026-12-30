@@ -214,6 +214,7 @@ var blocks: Dictionary = {}
 var tick_t := 0.0
 var shops: Array = []
 var still: Array = []       # sakin dabbe jo block banne ke baad jud jate hain
+var props: Array = []       # kachra aur thele, ye bhi jud jate hain
 const Batch := preload("res://batch.gd")
 var palette: Array = []
 
@@ -267,6 +268,7 @@ func _stream(pos: Vector3, budget: int) -> void:
         if absi(key.x - ci) > KEEP_R or absi(key.y - cj) > KEEP_R:
             blocks[key].queue_free()
             blocks.erase(key)
+            break    # baqi agle tick mein, taake jhatka na lage
     for ring in LOAD_R + 1:
         for di in range(-ring, ring + 1):
             for dj in range(-ring, ring + 1):
@@ -369,6 +371,8 @@ func _build_block(key: Vector2i) -> void:
     _street(bx, bz)
     Batch.boxes(self, still)
     still.clear()
+    Batch.boxes(self, props, 130.0)
+    props.clear()
 
 
 # sadak ka ek tukra; along_z: x = line par, z ke rukh
@@ -1188,7 +1192,7 @@ func _prop(file: String, pos: Vector3, solid: bool) -> Node3D:
     var path := "res://assets/models/%s.glb" % file
     if not ResourceLoader.exists(path):
         return null
-    var inst := (load(path) as PackedScene).instantiate() as Node3D
+    var inst := Batch.scene(path).instantiate() as Node3D
     inst.position = pos
     _strip_junk(inst)     # add_child se pehle, taaki collision na bane
     add_child(inst)
@@ -1388,6 +1392,8 @@ func _cart(x: float, z: float, rot: float) -> void:
         root.add_child(f)
     _wheel(root, Vector3(-0.52, 0.3, 0.0), 0.3, 0.05)
     _wheel(root, Vector3(0.52, 0.3, 0.0), 0.3, 0.05)
+    for part in root.get_children():
+        props.append(part)
     _solid(Vector3(x, 0.7, z), Vector3(1.1, 1.4, 1.8) if rot == 0.0 else Vector3(1.8, 1.4, 1.1))
 
 
@@ -1406,3 +1412,4 @@ func _trash(x: float, z: float) -> void:
         mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
         mi.position = Vector3(x + rng.randf_range(-0.5, 0.5), 0.1 + sm.radius * 0.7, z + rng.randf_range(-0.5, 0.5))
         add_child(mi)
+        props.append(mi)

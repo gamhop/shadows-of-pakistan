@@ -30,7 +30,7 @@ static func near_dist() -> float:
 static func make(city: Node, pos: Vector3, rot: float, forced: int = -1) -> bool:
     if not ResourceLoader.exists(PATH):
         return false
-    var scene := load(PATH) as PackedScene
+    var scene: PackedScene = preload("res://batch.gd").scene(PATH)
     if scene == null:
         return false
     var rng: RandomNumberGenerator = city.get("rng")

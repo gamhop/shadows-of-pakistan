@@ -102,16 +102,20 @@ static func model(root: Node3D, name: String, far: float) -> void:
 
 
 # block ke sakin dabbe (sadak, taar, khambe)
-static func boxes(block: Node3D, nodes: Array) -> void:
+static func boxes(block: Node3D, nodes: Array, far: float = 0.0) -> void:
     var list: Array = []
     for n in nodes:
         var mi := n as MeshInstance3D
         if mi and _ok(mi):
-            list.append([mi, mi.transform])
+            var xf: Transform3D = mi.transform
+            var up := mi.get_parent() as Node3D
+            if up != block:            # thele ke hisse: thele ki jagah bhi shamil
+                xf = up.transform * xf
+            list.append([mi, xf])
     if list.size() < 2 or not _gain(list):
         return
-    _add(block, _combine(list), 0.0)
+    _add(block, _combine(list), far)
     for item in list:
         var old: MeshInstance3D = item[0]
-        block.remove_child(old)
+        old.get_parent().remove_child(old)
         old.queue_free()
