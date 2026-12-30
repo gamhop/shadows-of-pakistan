@@ -213,6 +213,8 @@ var floor_hi := 5
 var blocks: Dictionary = {}
 var tick_t := 0.0
 var shops: Array = []
+var still: Array = []       # sakin dabbe jo block banne ke baad jud jate hain
+const Batch := preload("res://batch.gd")
 var palette: Array = []
 
 
@@ -271,7 +273,9 @@ func _stream(pos: Vector3, budget: int) -> void:
                 var key := Vector2i(ci + di, cj + dj)
                 if key.x < 0 or key.x >= grid or key.y < 0 or key.y >= grid or blocks.has(key):
                     continue
+                var began := Time.get_ticks_msec()
                 blocks[key] = _new_block(key)
+                Engine.set_meta("last_build", [Time.get_ticks_msec(), Time.get_ticks_msec() - began])
                 budget -= 1
                 if budget <= 0:
                     return    # ek baar mein ek block, taake jhatka na lage
@@ -363,10 +367,13 @@ func _build_block(key: Vector2i) -> void:
     if key.y == grid - 1:
         _road(false, bz + half, bx)
     _street(bx, bz)
+    Batch.boxes(self, still)
+    still.clear()
 
 
 # sadak ka ek tukra; along_z: x = line par, z ke rukh
 func _road(along_z: bool, line: float, mid: float) -> void:
+    var first := get_child_count()
     var road_mat: Material = _pbr_mat("road_2", 0.25, cfg["road"], 0.35)
     if road_mat == null:
         road_mat = _shader_mat(ROAD_SHADER, cfg["road"])
@@ -392,6 +399,8 @@ func _road(along_z: bool, line: float, mid: float) -> void:
             _mesh_box(Vector3(line + 5.4 + o, 7.45, mid), Vector3(0.04, 0.04, PITCH), cable, null, true)
         else:
             _mesh_box(Vector3(mid, 7.45, line + 5.4 + o), Vector3(PITCH, 0.04, 0.04), cable, null, true)
+    for i in range(first, get_child_count()):
+        still.append(get_child(i))
 
 
 # saare nishan ek hi mesh mein (har sadak tukre par sirf ek draw, phone par halka)
@@ -819,11 +828,14 @@ func _add_sign(axis: int, outward: float, across: float, mid: float, w: float) -
 # ---------------------------------------------------------------- poles, trees
 
 func _pole(x: float, z: float, along_x: bool) -> void:
+    var first := get_child_count()
     var wood := _mat(Color(0.25, 0.2, 0.15))
     _mesh_box(Vector3(x, 4.0, z), Vector3(0.25, 8.0, 0.25), wood)
     var arm := Vector3(0.15, 0.15, 2.0) if along_x else Vector3(2.0, 0.15, 0.15)
     _mesh_box(Vector3(x, 7.4, z), arm, wood, null, true)
     _solid(Vector3(x, 4.0, z), Vector3(0.25, 8.0, 0.25))
+    for i in range(first, get_child_count()):
+        still.append(get_child(i))
 
 
 # Darakht: GitHub build mein ci_trees.sh se aate hain (Quaternius, CC0).
@@ -868,6 +880,7 @@ func _plant(file: String, pos: Vector3, height: float, h: int) -> bool:
     inst.position.y = -box.position.y * k
     holder.add_child(inst)
     add_child(holder)
+    Batch.model(inst, "tree_" + file, 120.0)
     _prop_setup(inst, false)
     return true
 

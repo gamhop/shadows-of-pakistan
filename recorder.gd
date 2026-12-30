@@ -99,6 +99,12 @@ func _watch(fps: int, at: Vector3) -> void:
         if fps >= 26:
             events.append("UP fps=%d %s (low for %ds, lowest %d)" % [fps, info, seconds - low_since, lowest])
             low_since = -1
+    var cpu := Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
+    if cpu > 90.0:    # jhatka: us waqt kya ban raha tha
+        var b: Array = Engine.get_meta("last_build", [0, 0])
+        events.append("HITCH cpu=%dms %s block built %.1fs ago, took %dms, nodes=%d" % [
+            int(cpu), info, (Time.get_ticks_msec() - int(b[0])) / 1000.0, int(b[1]),
+            get_tree().get_node_count()])
     if events.size() > 60:
         events.remove_at(0)
 

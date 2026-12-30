@@ -65,6 +65,7 @@ static func _place(city: Node3D, file: String, centre: Vector3, rot: float, alon
 	var mid := box.get_center()
 	model.scale = Vector3.ONE * s
 	model.position = Vector3(-mid.x * s, -box.position.y * s, -mid.z * s)
+	preload("res://batch.gd").model(model, "ghar_" + file, NEAR)
 
 	var out := Vector3(sin(rot), 0, cos(rot))          # sadak ki taraf
 	var side := Vector3(cos(rot), 0, -sin(rot))
