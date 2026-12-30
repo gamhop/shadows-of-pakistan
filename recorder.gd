@@ -2,6 +2,12 @@ extends CanvasLayer
 # Performance recorder: one sample per second. COPY puts a report on the clipboard.
 
 const KEEP := 90
+const PATH := "user://perf_history.txt"
+const SEP := "\n=====\n"
+const SESSIONS := 8    # itni dafa ka record yaad rahe
+
+var past: PackedStringArray = []
+var started := Time.get_datetime_string_from_system(false, true)
 
 var main_node: Node
 var rows: PackedStringArray = []
@@ -15,6 +21,10 @@ var lowest := 999
 
 
 func _ready() -> void:
+    if FileAccess.file_exists(PATH):
+        past = FileAccess.get_file_as_string(PATH).split(SEP, false)
+    while past.size() >= SESSIONS:
+        past.remove_at(0)
     layer = 50
     process_mode = Node.PROCESS_MODE_ALWAYS
     copy_btn = Button.new()
@@ -46,8 +56,22 @@ func _process(delta: float) -> void:
         int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0),
         int(bool(main_node.get("driving"))), int(at.x), int(at.z)])
     _watch(int(Engine.get_frames_per_second()), at)
+    if seconds % 10 == 0:
+        _store()
     if rows.size() > KEEP:
         rows.remove_at(0)
+
+
+func _session() -> String:
+    return "SESSION %s | %ds\n%s\nEVENTS\n%s" % [started, seconds, _summary(), "\n".join(events)]
+
+
+func _store() -> void:
+    var f := FileAccess.open(PATH, FileAccess.WRITE)
+    if f:
+        var all := past.duplicate()
+        all.append(_session())
+        f.store_string(SEP.join(all))
 
 
 func _mode() -> String:
@@ -99,7 +123,9 @@ func _copy() -> void:
     var top: PackedStringArray = []
     for x in parts.slice(0, 12):
         top.append("%s=%d" % [x[1], x[0]])
-    DisplayServer.clipboard_set(head + "\nMESHES " + ", ".join(top) + "\n" + _summary() + "\nEVENTS\n" + "\n".join(events) + "\nLAST SECONDS\n" + "\n".join(rows))
+    _store()
+    var now := head + "\nMESHES " + ", ".join(top) + "\n" + _session() + "\nLAST SECONDS\n" + "\n".join(rows)
+    DisplayServer.clipboard_set("PAST SESSIONS\n" + SEP.join(past) + SEP + "CURRENT\n" + now)
     copy_btn.text = "COPIED (%d sec)" % rows.size()
 
 
