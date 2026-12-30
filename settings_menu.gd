@@ -28,6 +28,7 @@ var walk_right := false    # paidal joystick: false = baayen, true = FIRE ke baa
 var car_one := false       # gaari: ek haath wala joystick (FIRE ki jagah)
 var btn_walk: Button
 var btn_one: Button
+var recorder: CanvasLayer
 var one_btn := 0           # ek haath: 0 = joystick, 1 = 4 button right, 2 = 4 button left
 var btn_restart: Button
 var restart_pakka := false   # ghalti se na ho: do dafa dabana parta hai
@@ -71,7 +72,7 @@ func _prettify() -> void:
     var grid := GridContainer.new()
     grid.columns = 2
     grid.add_theme_constant_override("h_separation", 14)
-    grid.add_theme_constant_override("v_separation", 14)
+    grid.add_theme_constant_override("v_separation", 10)
     var close: Button = null
     for c in box.get_children():
         if c is Button and (c as Button).text == "Close":
@@ -79,14 +80,14 @@ func _prettify() -> void:
         elif c is Button:
             box.remove_child(c)
             grid.add_child(c)
-            (c as Button).custom_minimum_size = Vector2(540, 84)
+            (c as Button).custom_minimum_size = Vector2(540, 72)
             (c as Button).add_theme_font_size_override("font_size", 30)
             _style(c, Color(0.13, 0.16, 0.22))
     box.add_child(grid)
-    box.add_theme_constant_override("separation", 16)
+    box.add_theme_constant_override("separation", 10)
     if close:
         box.move_child(close, -1)
-        close.custom_minimum_size = Vector2(540, 84)
+        close.custom_minimum_size = Vector2(540, 72)
         close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
         _style(close, Color(0.6, 0.2, 0.14))
     var n: Node = box
@@ -180,65 +181,74 @@ func _build_ui() -> void:
     title.add_theme_color_override("font_color", Color(1.0, 0.72, 0.3))
     box.add_child(title)
 
-    var grid := GridContainer.new()
-    grid.columns = 2
-    grid.add_theme_constant_override("h_separation", 14)
-    grid.add_theme_constant_override("v_separation", 10)
-    box.add_child(grid)
-
-    var bsize := Vector2(520, 76)
+    var bsize := Vector2(760, 62)
     btn_fast = _make_button("", bsize)
     btn_fast.pressed.connect(_on_fast)
-    grid.add_child(btn_fast)
+    box.add_child(btn_fast)
     btn_time = _make_button("", bsize)
     btn_time.pressed.connect(_on_time)
-    grid.add_child(btn_time)
+    box.add_child(btn_time)
     btn_preset = _make_button("", bsize)
     btn_preset.pressed.connect(_on_preset)
-    grid.add_child(btn_preset)
+    box.add_child(btn_preset)
     btn_shadows = _make_button("", bsize)
     btn_shadows.pressed.connect(_on_shadows)
-    grid.add_child(btn_shadows)
+    box.add_child(btn_shadows)
     btn_shadows.visible = false     # saye hamesha band hain, jagah bachao
     btn_aa = _make_button("", bsize)
     btn_aa.pressed.connect(_on_aa)
-    grid.add_child(btn_aa)
+    box.add_child(btn_aa)
     btn_fps = _make_button("", bsize)
     btn_fps.pressed.connect(_on_fps)
-    grid.add_child(btn_fps)
+    box.add_child(btn_fps)
     btn_showfps = _make_button("", bsize)
     btn_showfps.pressed.connect(_on_showfps)
-    grid.add_child(btn_showfps)
+    box.add_child(btn_showfps)
     btn_sens = _make_button("", bsize)
     btn_sens.pressed.connect(_on_sens)
-    grid.add_child(btn_sens)
+    box.add_child(btn_sens)
     btn_walk = _make_button("", bsize)
     btn_walk.pressed.connect(_on_walk)
-    grid.add_child(btn_walk)
+    box.add_child(btn_walk)
     btn_one = _make_button("", bsize)
     btn_one.pressed.connect(_on_one)
-    grid.add_child(btn_one)
+    box.add_child(btn_one)
     btn_wheel = _make_button("", bsize)
     btn_wheel.pressed.connect(_on_wheel)
-    grid.add_child(btn_wheel)
+    box.add_child(btn_wheel)
     btn_speed = _make_button("", bsize)
     btn_speed.pressed.connect(_on_speed)
-    grid.add_child(btn_speed)
+    box.add_child(btn_speed)
     btn_fire = _make_button("", bsize)
     btn_fire.pressed.connect(_on_fire)
-    grid.add_child(btn_fire)
+    box.add_child(btn_fire)
     btn_smoke = _make_button("", bsize)
     btn_smoke.pressed.connect(_on_smoke)
-    grid.add_child(btn_smoke)
+    box.add_child(btn_smoke)
     var btn_layout := _make_button("Customize buttons", bsize)
     btn_layout.pressed.connect(_on_layout)
-    grid.add_child(btn_layout)
+    box.add_child(btn_layout)
+    var btn_rec := _make_button("FPS recorder: Off", bsize)
+    btn_rec.pressed.connect(_on_rec.bind(btn_rec))
+    _on_rec.call_deferred(btn_rec)    # starts recording by itself
+    box.add_child(btn_rec)
     btn_restart = _make_button("Restart", bsize)
     btn_restart.pressed.connect(_on_restart)
-    grid.add_child(btn_restart)
+    box.add_child(btn_restart)
     var btn_close := _make_button("Close", bsize)
     btn_close.pressed.connect(_close)
-    grid.add_child(btn_close)
+    box.add_child(btn_close)
+
+
+func _on_rec(b: Button) -> void:
+    if recorder:
+        recorder.queue_free()
+        recorder = null
+    else:
+        recorder = preload("res://recorder.gd").new()
+        recorder.main_node = get_parent()
+        add_child(recorder)
+    b.text = "FPS recorder: " + ("On" if recorder else "Off")
 
 
 func _on_layout() -> void:
