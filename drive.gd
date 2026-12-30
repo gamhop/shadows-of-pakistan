@@ -312,6 +312,7 @@ func _physics_process(delta: float) -> void:
 # ------------------------------------------------------------ do joystick (gaari ke andar)
 # Bayan joystick: LEFT / RIGHT (mudna). Daayan joystick: upar GAS, neeche BRAKE.
 # Har ungli alag sunni jati hai, isliye mudte hue gas bhi dabi rehti hai.
+const Layout := preload("res://layout.gd")
 const STICK_R := 150.0
 const STICK_DEAD := 0.22
 
@@ -319,10 +320,10 @@ const STICK_DEAD := 0.22
 func _base(which: String) -> Vector2:
     var vp := get_viewport().get_visible_rect().size
     if which == "one":
-        return Vector2(vp.x - 240.0, vp.y - 230.0)    # FIRE button wali jagah
+        return Vector2(vp.x - 240.0, vp.y - 230.0) + Layout.off("one")    # FIRE button wali jagah
     if which == "steer":
-        return Vector2(300.0, vp.y - 240.0)
-    return Vector2(vp.x - 210.0, vp.y - 210.0)
+        return Vector2(300.0, vp.y - 240.0) + Layout.off("steer")
+    return Vector2(vp.x - 210.0, vp.y - 210.0) + Layout.off("gasstick")
 
 
 # ungli joystick ko kahan tak khisaka rahi hai (-1..1)
@@ -369,14 +370,19 @@ func _zones() -> Dictionary:
         var at := {"up": Vector2(0, -180), "down": Vector2(0, 180), "left": Vector2(-180, 0), "right": Vector2(180, 0)}
         var out := {}
         for k in at:
-            out[k] = Rect2(c + at[k] - size / 2.0, size)
+            out[k] = Rect2(c + at[k] - size / 2.0 + Layout.off("plus_" + k), size)
         return out
-    return {
+    var two := {
         "left": Rect2(50.0, vp.y - 310.0, 250.0, 260.0),
         "right": Rect2(300.0, vp.y - 310.0, 250.0, 260.0),
         "up": Rect2(vp.x - 340.0, vp.y - 330.0, 280.0, 280.0),
         "down": Rect2(vp.x - 660.0, vp.y - 330.0, 280.0, 280.0),
     }
+    for k in two:
+        var r: Rect2 = two[k]
+        r.position += Layout.off("pad_" + k)
+        two[k] = r
+    return two
 
 
 func _zone_state() -> Dictionary:
@@ -392,22 +398,22 @@ func _zone_state() -> Dictionary:
 
 
 func _wheel_base() -> Vector2:
-    return Vector2(300.0, get_viewport().get_visible_rect().size.y - 260.0)
+    return Vector2(300.0, get_viewport().get_visible_rect().size.y - 260.0) + Layout.off("wheel")
 
 
 func _gas_rect() -> Rect2:
     var vp := get_viewport().get_visible_rect().size
-    return Rect2(vp.x - 205.0, vp.y - 320.0, 110.0, 260.0)
+    return Rect2(Vector2(vp.x - 205.0, vp.y - 320.0) + Layout.off("pedal_gas"), Vector2(110.0, 260.0))
 
 
 func _brake_rect() -> Rect2:
     var vp := get_viewport().get_visible_rect().size
-    return Rect2(vp.x - 385.0, vp.y - 270.0, 150.0, 200.0)
+    return Rect2(Vector2(vp.x - 385.0, vp.y - 270.0) + Layout.off("brake"), Vector2(150.0, 200.0))
 
 
 func _gear_base() -> Vector2:
     var vp := get_viewport().get_visible_rect().size
-    return Vector2(vp.x - 480.0, vp.y - 130.0)
+    return Vector2(vp.x - 480.0, vp.y - 130.0) + Layout.off("gear")
 
 
 func _held(which: String) -> bool:

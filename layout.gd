@@ -3,14 +3,57 @@ extends CanvasLayer
 
 const PATH := "user://layout.cfg"
 # id: [label, anchor (0..1), position from anchor, radius]
-const ITEMS := {
+const WALK := {
     "move": ["MOVE", Vector2(0, 1), Vector2(230, -230), 110.0],
     "fire": ["FIRE", Vector2(1, 1), Vector2(-240, -230), 90.0],
     "run": ["RUN", Vector2(1, 1), Vector2(-190, -450), 58.0],
     "gun": ["GUN", Vector2(1, 1), Vector2(-190, -625), 58.0],
     "punch": ["PUNCH", Vector2(1, 1), Vector2(-500, -470), 52.0],
     "kick": ["KICK", Vector2(1, 1), Vector2(-350, -470), 52.0],
+    "enter": ["ENTER", Vector2(1, 1), Vector2(-425, -610), 55.0],
 }
+var mode_drive := false
+var mode_btn: Button
+
+
+# gaari ke buttons: Settings mein jo control chuna hai wohi dikhte hain
+func _drive_items() -> Dictionary:
+    var out := {
+        "exit": ["EXIT", Vector2(1, 1), Vector2(-215, -610), 55.0],
+        "horn": ["HORN", Vector2(1, 1), Vector2(-200, -480), 57.0],
+        "cannon": ["CANNON", Vector2(1, 1), Vector2(-370, -480), 75.0],
+        "aim": ["AIM", Vector2(1, 1), Vector2(-400, -650), 80.0],
+    }
+    var one := bool(Engine.get_meta("car_one", false))
+    var side := int(Engine.get_meta("one_btn", 0)) if one else 0
+    var drive_mode := int(Engine.get_meta("drive_mode", 1))
+    var arrows := {"up": Vector2(0, -180), "down": Vector2(0, 180), "left": Vector2(-180, 0), "right": Vector2(180, 0)}
+    if side > 0:
+        var anchor := Vector2(1, 1) if side == 1 else Vector2(0, 1)
+        var mid := Vector2(-340, -345) if side == 1 else Vector2(340, -345)
+        for k in arrows:
+            out["plus_" + k] = [str(k).to_upper(), anchor, mid + (arrows[k] as Vector2), 80.0]
+    elif one:
+        out["one"] = ["DRIVE", Vector2(1, 1), Vector2(-240, -230), 110.0]
+    elif drive_mode == 2:
+        out["wheel"] = ["WHEEL", Vector2(0, 1), Vector2(300, -260), 150.0]
+        out["pedal_gas"] = ["GAS", Vector2(1, 1), Vector2(-150, -190), 70.0]
+        out["brake"] = ["BRAKE", Vector2(1, 1), Vector2(-310, -170), 75.0]
+        out["gear"] = ["D/R", Vector2(1, 1), Vector2(-480, -130), 60.0]
+    elif drive_mode == 0:
+        out["pad_left"] = ["LEFT", Vector2(0, 1), Vector2(175, -180), 80.0]
+        out["pad_right"] = ["RIGHT", Vector2(0, 1), Vector2(425, -180), 80.0]
+        out["pad_up"] = ["GAS", Vector2(1, 1), Vector2(-200, -190), 80.0]
+        out["pad_down"] = ["BRAKE", Vector2(1, 1), Vector2(-520, -190), 80.0]
+    else:
+        out["steer"] = ["STEER", Vector2(0, 1), Vector2(300, -240), 110.0]
+        out["gasstick"] = ["GAS", Vector2(1, 1), Vector2(-210, -210), 110.0]
+    return out
+
+
+func _items() -> Dictionary:
+    return _drive_items() if mode_drive else WALK
+
 
 static var saved: Dictionary = {}
 static var loaded := false
@@ -25,7 +68,7 @@ static func off(id: String) -> Vector2:
         loaded = true
         var cfg := ConfigFile.new()
         if cfg.load(PATH) == OK:
-            for k in ITEMS:
+            for k in (cfg.get_section_keys("hud") if cfg.has_section("hud") else PackedStringArray()):
                 saved[k] = cfg.get_value("hud", k, Vector2.ZERO)
     return saved.get(id, Vector2.ZERO)
 
@@ -33,8 +76,11 @@ static func off(id: String) -> Vector2:
 func _ready() -> void:
     layer = 100
     process_mode = Node.PROCESS_MODE_ALWAYS
-    for k in ITEMS:
-        draft[k] = off(k)
+    off("move")
+    draft = saved.duplicate()
+    var menu := get_parent()
+    if menu and menu.get_parent():
+        mode_drive = bool(menu.get_parent().get("driving"))
     canvas = Control.new()
     add_child(canvas)
     canvas.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -42,6 +88,12 @@ func _ready() -> void:
     var bar := HBoxContainer.new()
     bar.add_theme_constant_override("separation", 24)
     canvas.add_child(bar)
+    mode_btn = Button.new()
+    mode_btn.custom_minimum_size = Vector2(360, 80)
+    mode_btn.add_theme_font_size_override("font_size", 34)
+    mode_btn.text = "MODE: " + ("DRIVING" if mode_drive else "ON FOOT")
+    mode_btn.pressed.connect(_switch)
+    bar.add_child(mode_btn)
     for item in [["SAVE", _save], ["RESET", _reset], ["CANCEL", _done]]:
         var b := Button.new()
         b.text = item[0]
@@ -54,10 +106,17 @@ func _ready() -> void:
     bar.offset_top = 40.0
 
 
+func _switch() -> void:
+    mode_drive = not mode_drive
+    mode_btn.text = "MODE: " + ("DRIVING" if mode_drive else "ON FOOT")
+    held.clear()
+    canvas.queue_redraw()
+
+
 func _center(id: String) -> Vector2:
     var vp := get_viewport().get_visible_rect().size
-    var it: Array = ITEMS[id]
-    var at: Vector2 = vp * (it[1] as Vector2) + (it[2] as Vector2) + (draft[id] as Vector2)
+    var it: Array = _items()[id]
+    var at: Vector2 = vp * (it[1] as Vector2) + (it[2] as Vector2) + (draft.get(id, Vector2.ZERO) as Vector2)
     if id == "move" and bool(Engine.get_meta("walk_right", false)):
         at.x += vp.x - 700.0    # right side default
     return at
@@ -68,13 +127,14 @@ func _draw_canvas() -> void:
     canvas.draw_rect(Rect2(Vector2.ZERO, vp), Color(0.02, 0.04, 0.07, 0.82))
     var font := ThemeDB.fallback_font
     canvas.draw_string(font, Vector2(0, 180), "Drag a button to move it", HORIZONTAL_ALIGNMENT_CENTER, vp.x, 34)
-    for id in ITEMS:
+    var items := _items()
+    for id in items:
         var c := _center(id)
-        var r: float = ITEMS[id][3]
+        var r: float = items[id][3]
         var on: bool = held.values().has(id)
         canvas.draw_circle(c, r, Color(1.0, 0.6, 0.15, 0.55) if on else Color(1, 1, 1, 0.14))
         canvas.draw_arc(c, r, 0.0, TAU, 48, Color.WHITE, 3.0, true)
-        canvas.draw_string(font, c + Vector2(-r, 10), ITEMS[id][0], HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, 28)
+        canvas.draw_string(font, c + Vector2(-r, 10), items[id][0], HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, 28)
 
 
 func _input(event: InputEvent) -> void:
@@ -82,23 +142,24 @@ func _input(event: InputEvent) -> void:
         if not event.pressed:
             held.erase(event.index)
         else:
-            for id in ITEMS:
-                if event.position.distance_to(_center(id)) <= float(ITEMS[id][3]):
+            var items := _items()
+            for id in items:
+                if event.position.distance_to(_center(id)) <= float(items[id][3]):
                     held[event.index] = id
                     break
         canvas.queue_redraw()
     elif event is InputEventScreenDrag and held.has(event.index):
         var id: String = held[event.index]
         var vp := get_viewport().get_visible_rect().size
-        var r: float = ITEMS[id][3]
+        var r: float = _items()[id][3]
         var now := _center(id)
-        draft[id] += (now + event.relative).clamp(Vector2(r, r), vp - Vector2(r, r)) - now
+        draft[id] = draft.get(id, Vector2.ZERO) + (now + event.relative).clamp(Vector2(r, r), vp - Vector2(r, r)) - now
         canvas.queue_redraw()
 
 
 func _save() -> void:
     var cfg := ConfigFile.new()
-    for k in ITEMS:
+    for k in draft:
         saved[k] = draft[k]
         cfg.set_value("hud", k, draft[k])
     cfg.save(PATH)
@@ -106,7 +167,7 @@ func _save() -> void:
 
 
 func _reset() -> void:
-    for k in ITEMS:
+    for k in _items():      # sirf isi mode ke buttons
         draft[k] = Vector2.ZERO
     canvas.queue_redraw()
 

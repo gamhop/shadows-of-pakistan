@@ -66,6 +66,23 @@ func kick(basis: Basis, k: float) -> void:
     swing("Spine", right, 0.18 * k)          # dhar thora peeche
 
 
+# poori laat, u = 0 se 1: ghutna uthao, tang jhatke se seedhi, thora roko, wapas
+func full_kick(basis: Basis, u: float) -> void:
+    var fwd := -basis.z
+    var w := smoothstep(0.0, 0.25, u) * (1.0 - smoothstep(0.68, 1.0, u))
+    var out := smoothstep(0.25, 0.48, u) * (1.0 - smoothstep(0.68, 0.88, u))
+    for bone_name in ["Spine", "RightUpperLeg", "RightLowerLeg"]:
+        var i := skel.find_bone(bone_name)
+        if i >= 0 and base.has(i) and skel.get_bone_pose_rotation(i).is_equal_approx(last[i]):
+            skel.set_bone_pose_rotation(i, base[i])
+    skel.force_update_all_bone_transforms()
+    swing("Spine", basis.x, 0.3 * w)          # dhar peeche
+    var thigh := (fwd + Vector3.UP * 0.12).normalized()
+    var folded := (Vector3.DOWN - fwd * 0.35).normalized()
+    point("RightUpperLeg", "RightLowerLeg", thigh, w)
+    point("RightLowerLeg", "RightFoot", folded.slerp(thigh, out), w)
+
+
 func rest(what: String) -> void:
     var names := ["Chest", "RightUpperArm", "RightLowerArm", "LeftUpperArm", "LeftLowerArm"]
     if what == "kick":

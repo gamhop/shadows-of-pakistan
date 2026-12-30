@@ -3,8 +3,8 @@ extends CanvasLayer
 # Hero ka MUKKA aur LAAT (haddiyan yahin se hilti hain, model mein ye animation nahi)
 
 const Pose := preload("res://pose.gd")
-const PUNCH := {"time": 0.45, "hit": 0.20, "damage": 25.0, "range": 1.9}
-const KICK := {"time": 0.78, "hit": 0.34, "damage": 40.0, "range": 2.3}
+const PUNCH := {"time": 0.30, "hit": 0.13, "damage": 25.0, "range": 1.9}
+const KICK := {"time": 0.50, "hit": 0.25, "damage": 40.0, "range": 2.3}
 
 var main_node: Node
 var root: Control
@@ -74,13 +74,14 @@ func _start(what: String) -> void:
     done = false
     clip = false
     var av := main_node.get("avatar") as Node3D
-    if av and av.has_method("act"):
+    # laat code se: poori tang seedhi hoti hai (model wali sirf ghutna uthati thi)
+    if what == "punch" and av and av.has_method("act"):
         var key := what
         if what == "punch":
             if punch_alt:
                 key = "punch_l"
             punch_alt = not punch_alt
-        clip = bool(av.call("act", key, 1.0))
+        clip = bool(av.call("act", key, 1.5))
 
 
 func _process(delta: float) -> void:
@@ -96,7 +97,7 @@ func _process(delta: float) -> void:
         if kind == "punch":
             pose.punch(player.global_transform.basis, k)
         else:
-            pose.kick(player.global_transform.basis, k)
+            pose.full_kick(player.global_transform.basis, t / float(spec["time"]))
     if not done and t >= float(spec["hit"]):
         done = true
         _hit(spec)

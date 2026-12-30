@@ -188,7 +188,7 @@ func _process(delta: float) -> void:
         var enter = drive.get("btn")
         if enter:
             # EXIT / ENTER horn ke ooper (paidal: MUKKA LAAT ke ooper)
-            var at := Vector2(-215, -610) if driving else Vector2(-425, -610)
+            var at := Vector2(-215, -610) + Layout.off("exit") if driving else Vector2(-425, -610) + Layout.off("enter")
             _pill(enter, Vector2(1, 1), at, Vector2(150, 66), 28)
 
     _gun_buttons()
@@ -250,6 +250,7 @@ func _melee_buttons() -> void:
         if not horn.has_meta("hud_skin"):
             horn.set_meta("hud_skin", true)
             _round(horn, Vector2(-200, -480), 115.0, 26)
+        _place(horn, Vector2(1, 1), Vector2(-200, -480) + Layout.off("horn"), Vector2(115, 115))
 
 
 func _other_buttons() -> void:

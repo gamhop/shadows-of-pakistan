@@ -41,7 +41,7 @@ const REST := -0.08             # seedhi haalat mein gola taqreeban 26 m par
 # chota joystick EXIT button ke saamne
 func _aim_base() -> Vector2:
     var vp := get_viewport().get_visible_rect().size
-    return Vector2(vp.x - 400.0, vp.y - 650.0)
+    return Vector2(vp.x - 400.0, vp.y - 650.0) + preload("res://layout.gd").off("aim")
 
 
 func _aim_stick() -> Vector2:
@@ -265,6 +265,11 @@ func _process(delta: float) -> void:
     var tank := _tank()
     panel.visible = not tank.is_empty() and not get_tree().paused
     wait = maxf(wait - delta, 0.0)
+    var moved: Vector2 = preload("res://layout.gd").off("cannon")
+    panel.offset_left = -445.0 + moved.x
+    panel.offset_right = -295.0 + moved.x
+    panel.offset_top = -555.0 + moved.y
+    panel.offset_bottom = -405.0 + moved.y
     sight.visible = panel.visible
     if sight.visible:
         sight.queue_redraw()
