@@ -284,24 +284,28 @@ func jolt(force: float) -> void:
 
 # awaz, vibration aur camera ka jhatka, takkar ke zor ke hisaab se
 func _impact(force: float, at: Vector3) -> void:
+    if force < 0.08:       # halki si lagti rahe to kuch nahi
+        return
     var au := get_tree().get_first_node_in_group("audio")
     if au:
         au.call("play3d", "crash", at, lerpf(-6.0, 8.0, force))
     if mode != Mode.PLAYER:
         return
-    if force > 0.15:
+    if force > 0.15 and bool(Engine.get_meta("vibrate", false)):
         Input.vibrate_handheld(int(40.0 + 260.0 * force))
     var cam := get_viewport().get_camera_3d()
-    if cam == null:
-        return
-    var power := 0.06 + 0.5 * force
+    if cam == null or force < 0.5 or cam.has_meta("shaking"):
+        return          # camera sirf bohat zor ki takkar par
+    cam.set_meta("shaking", true)
+    var power := 0.03 + 0.1 * force
     var tw := cam.create_tween()
-    for i in 7:
-        var fade := 1.0 - i / 7.0
+    for i in 4:
+        var fade := 1.0 - i / 4.0
         tw.tween_property(cam, "h_offset", randf_range(-power, power) * fade, 0.04)
         tw.parallel().tween_property(cam, "v_offset", randf_range(-power, power) * fade, 0.04)
     tw.tween_property(cam, "h_offset", 0.0, 0.04)
     tw.parallel().tween_property(cam, "v_offset", 0.0, 0.04)
+    tw.tween_callback(cam.remove_meta.bind("shaking"))
 
 
 func _slide_shove(delta: float) -> void:
@@ -533,7 +537,7 @@ func _ai(delta: float) -> void:
     stun_t = maxf(stun_t - delta, 0.0)
     if ignore_t <= 0.0 and block_dist < INF:
         # rukawat jitni kareeb, utni dheemi (achanak brake nahi)
-        var stop_d := 1.5 + speed * 0.6
+        var stop_d := 3.0 + speed * 0.6
         target = cruise * clampf((block_dist - stop_d) / 8.0, 0.0, 1.0)
     if stun_t > 0.0:
         target = 0.0

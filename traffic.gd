@@ -348,7 +348,7 @@ func _in_front(cam: Camera3D, pos: Vector3) -> bool:
 
 
 # jo gaari aap chala rahe hain, sadak par wo doosron se thori zyada nazar aaye
-const SAME_CHANCE := 0.3
+const SAME_CHANCE := 0.12
 
 
 func _like_mine(c: Dictionary, pos: Vector3, rot: float) -> bool:

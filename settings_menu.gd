@@ -35,6 +35,8 @@ var restart_pakka := false   # ghalti se na ho: do dafa dabana parta hai
 var btn_speed: Button
 var btn_fire: Button
 var btn_smoke: Button
+var btn_vib: Button
+var vib := false           # takkar par phone ka hilna
 var smoke := true           # dhund: true = mausam jaisa, false = bilkul saaf
 var fast := true            # TEZ (FPS): kam resolution, door ki gaariyan sada
 var btn_fast: Button
@@ -225,6 +227,9 @@ func _build_ui() -> void:
     btn_smoke = _make_button("", bsize)
     btn_smoke.pressed.connect(_on_smoke)
     box.add_child(btn_smoke)
+    btn_vib = _make_button("", bsize)
+    btn_vib.pressed.connect(_on_vib)
+    box.add_child(btn_vib)
     var btn_layout := _make_button("Customize buttons", bsize)
     btn_layout.pressed.connect(_on_layout)
     box.add_child(btn_layout)
@@ -336,6 +341,11 @@ func _on_smoke() -> void:
 
 
 # game shuru se load hoti hai; paise, gaariyan aur hathiyar save rehte hain
+func _on_vib() -> void:
+    vib = not vib
+    _apply()
+
+
 func _on_restart() -> void:
     if not restart_pakka:
         restart_pakka = true
@@ -376,6 +386,7 @@ func _apply() -> void:
     Engine.set_meta("car_speed", SPEED_VALUES[speed_idx])
     Engine.set_meta("fire_stick", fire_stick)
     Engine.set_meta("smoke", smoke)
+    Engine.set_meta("vibrate", vib)
     if sun:
         sun.shadow_enabled = false   # saye hamesha band
         sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
@@ -418,6 +429,7 @@ func _refresh() -> void:
     btn_speed.text = "Car speed: " + SPEED_NAMES[speed_idx]
     btn_fire.text = "FIRE: " + ("Joystick" if fire_stick else "Button")
     btn_smoke.text = "Smoke: " + ("On" if smoke else "Off")
+    btn_vib.text = "Vibration: " + ("On" if vib else "Off")
     btn_preset.text = "Quality: " + (PRESETS[preset] if preset >= 0 else "Custom")
     btn_shadows.text = "Shadows: Off"
     btn_shadows.disabled = true
@@ -473,6 +485,7 @@ func _save() -> void:
     cfg.set_value("g", "speed_idx", speed_idx)
     cfg.set_value("g", "fire_stick", fire_stick)
     cfg.set_value("g", "smoke", smoke)
+    cfg.set_value("g", "vibrate", vib)
     cfg.set_value("g", "fast", fast)
     cfg.set_value("g", "time_mode", time_mode)
     cfg.save(SAVE_PATH)
@@ -497,5 +510,6 @@ func _load() -> void:
     speed_idx = cfg.get_value("g", "speed_idx", speed_idx)
     fire_stick = cfg.get_value("g", "fire_stick", fire_stick)
     smoke = cfg.get_value("g", "smoke", smoke)
+    vib = cfg.get_value("g", "vibrate", vib)
     fast = cfg.get_value("g", "fast", fast)
     time_mode = cfg.get_value("g", "time_mode", time_mode)
