@@ -274,6 +274,12 @@ func _physics_process(delta: float) -> void:
     var flat := player.global_position - global_position
     flat.y = 0.0
     var dist := flat.length()
+    if chasing and attack_cd <= 0.0 and dist < 3.5 and bool(main_node.get("driving")):
+        var drive = main_node.get("drive")
+        var mine = drive.get("car") if drive else null
+        if mine != null and absf(float(mine.get("speed"))) < 3.0:
+            drive.call("_exit")      # ghaseet kar bahir
+            attack_cd = 1.5
     if dist > 150.0:
         return          # bohot door: na soche na gire
     var sees := dist < (45.0 if hunter else SIGHT_RANGE) and _has_line_of_sight()

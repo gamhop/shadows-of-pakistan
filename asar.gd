@@ -131,7 +131,7 @@ func shot_driver(from: Vector3, dir: Vector3, reach: float) -> bool:
                 continue
             var car := n as Node3D
             blood(at, dir, car.global_position.y, true)
-            car.call("eject_driver")
+            car.call("eject_driver", false)
             car.set("mode", 3)              # COAST: gaari khud ruk jayegi
             car.set_process(false)
             car.set_physics_process(true)
@@ -160,6 +160,8 @@ func hurt_car(car: Node3D, amount: float) -> void:
         return
     var hp: float = float(car.get_meta("hp_car", CAR_HP)) - amount
     car.set_meta("hp_car", hp)
+    if hp < 85.0 and car.is_in_group("vehicles"):
+        preload("res://carfx.gd").damage(car, 3 if hp < 45.0 else 2 if hp < 65.0 else 1)
     if hp < 55.0 and not car.has_meta("smoke"):
         var smoke := _puffs(14, 1.6, 0.22, Color(0.22, 0.22, 0.22, 0.6))
         _rise(car, smoke, 1.2)

@@ -130,9 +130,44 @@ func _copy() -> void:
     for x in parts.slice(0, 12):
         top.append("%s=%d" % [x[1], x[0]])
     _store()
-    var now := head + "\nMESHES " + ", ".join(top) + "\n" + _session() + "\nLAST SECONDS\n" + "\n".join(rows)
+    var now := head + "\nMESHES " + ", ".join(top) + "\n" + _city_count() + "\n" + _session() + "\nLAST SECONDS\n" + "\n".join(rows)
     DisplayServer.clipboard_set("PAST SESSIONS\n" + SEP.join(past) + SEP + "CURRENT\n" + now)
     copy_btn.text = "COPIED (%d sec)" % rows.size()
+
+
+# shehar ke meshes kis cheez ke hain: naam=meshes/draw hisse
+func _city_count() -> String:
+    var kinds := {}
+    var fix := "no"
+    for c in main_node.get_children():
+        var sc: Script = c.get_script()
+        if sc == null or sc.resource_path.get_file() != "city.gd":
+            continue
+        if c.get("props") != null:
+            fix = "yes"
+        for g in c.find_children("*", "GeometryInstance3D", true, false):
+            if not (g as Node3D).is_visible_in_tree():
+                continue
+            var kind: String = g.get_class()
+            var parts := 1
+            var mi := g as MeshInstance3D
+            if mi and mi.mesh:
+                kind = mi.mesh.get_class()
+                parts = mi.mesh.get_surface_count()
+            var up: Node = g
+            while up and up != c:
+                if up.scene_file_path != "":
+                    kind = up.scene_file_path.get_file()
+                    break
+                up = up.get_parent()
+            var v: Array = kinds.get(kind, [0, 0])
+            kinds[kind] = [v[0] + 1, v[1] + parts]
+    var keys := kinds.keys()
+    keys.sort_custom(func(a, b): return kinds[a][1] > kinds[b][1])
+    var out: PackedStringArray = []
+    for k in keys.slice(0, 20):
+        out.append("%s=%d/%d" % [k, kinds[k][0], kinds[k][1]])
+    return "CITY lagfix=%s | %s" % [fix, ", ".join(out)]
 
 
 func _summary() -> String:

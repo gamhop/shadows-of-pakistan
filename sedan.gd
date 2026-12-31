@@ -34,12 +34,16 @@ static func make(city: Node, pos: Vector3, rot: float, forced: int = -1) -> bool
     if scene == null:
         return false
     var rng: RandomNumberGenerator = city.get("rng")
-    var look: Array = LOOKS[forced if forced >= 0 else rng.randi() % LOOKS.size()]
+    var pick: int = forced if forced >= 0 else rng.randi() % LOOKS.size()
+    var look: Array = LOOKS[pick]
     var body: Node3D = city.call("_vehicle_body", pos, Vector3(1.9, 1.5, 4.2), rot)
+    body.set_meta("model_key", "sedan")
+    body.set_meta("look_i", pick)
     var model := scene.instantiate() as Node3D
     model.rotation.y = PI          # model ka aage +Z hai
     model.scale = Vector3.ONE * SIZE
     body.add_child(model)
+    city.call("_fit_collider", body, model)
     var low := _paint(look[0])
     var high := _paint(look[1])
     _dress(model, low, high)

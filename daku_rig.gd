@@ -17,7 +17,9 @@ var looks := [
 	[Color8(105, 108, 112), Color8(150, 110, 30), Color8(188, 186, 182), 0.02, false, ["x_beard"]],
 ]
 
+const SUITS := [Color8(24, 24, 28), Color8(214, 170, 36), Color8(232, 230, 224)]   # kala, peela, safed
 var look := 0
+var suit := -1       # 0 se oopar ho to kapron ka rang SUITS se
 var smat: ShaderMaterial
 var sitting := false
 
@@ -72,7 +74,7 @@ func _dress() -> void:
 		smat.set_shader_parameter("albedo_tex", src.albedo_texture)
 		smat.set_shader_parameter("normal_tex", src.normal_texture)
 		smat.set_shader_parameter("mask_tex", load(MASK_PATH))
-		smat.set_shader_parameter("cloth_color", d[0])
+		smat.set_shader_parameter("cloth_color", SUITS[suit % SUITS.size()] if suit >= 0 else d[0])
 		smat.set_shader_parameter("accent_color", d[1])
 		smat.set_shader_parameter("hair_color", d[2])
 		smat.set_shader_parameter("cloth_base", Color8(37, 34, 32))

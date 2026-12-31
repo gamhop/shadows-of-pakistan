@@ -347,13 +347,42 @@ func _in_front(cam: Camera3D, pos: Vector3) -> bool:
     return to.normalized().dot(fwd.normalized()) > 0.35
 
 
+# jo gaari aap chala rahe hain, sadak par wo doosron se thori zyada nazar aaye
+const SAME_CHANCE := 0.3
+
+
+func _like_mine(c: Dictionary, pos: Vector3, rot: float) -> bool:
+    var drive = main_node.get("drive")
+    var mine = drive.get("car") if drive else null
+    if mine == null or not is_instance_valid(mine) or not mine.has_meta("model_key"):
+        return false
+    if not c.has("same"):
+        c["same"] = rng.randf()
+    if float(c["same"]) >= SAME_CHANCE:
+        return false
+    var key := str(mine.get_meta("model_key"))
+    if key == "sedan":
+        return preload("res://sedan.gd").make(city_node, pos, rot, int(mine.get_meta("look_i", 0)))
+    if key.begins_with("bike_"):
+        city_node.call("_make_bike", pos, rot, key)
+        return true
+    if key in ["aa_tank", "cannon"]:     # fauji bhaari gaariyan traffic mein nahi
+        return false
+    return city_node.call("_make_model_vehicle", key, pos, rot)
+
+
 func _make_real(c: Dictionary, pos: Vector3, dir: Vector3) -> Node3D:
     var rot := atan2(-dir.x, -dir.z)
     var before = city_node.get("last_vehicle")
     # ek hi record har baar usi rang ka bane
     var city_rng: RandomNumberGenerator = city_node.get("rng")
     city_rng.seed = c["look"]
-    match str(c["kind"]):
+    var kind := str(c["kind"])
+    if _like_mine(c, pos, rot):
+        kind = ""      # aap wali gaari ban chuki
+    match kind:
+        "":
+            pass
         "rickshaw":
             city_node.call("_make_car", pos, rot)
         "bike":

@@ -22,6 +22,9 @@ var dead := false
 var dead_t := 0.0
 var gear := ""             # marne par yehi cheez sadak par girti hai
 var panic_t := 0.0
+var angry_t := 0.0
+var punch_cd := 0.0
+var off_path := false    # larai ke liye apni raah se hata hua
 var body: Body
 var asli: Node3D           # qareeb ho to haddiyon wala model (asli_log.gd)
 var cloth := Color.WHITE
@@ -139,7 +142,9 @@ func hurt(amount: float, hit_pos: Vector3, hit_dir: Vector3) -> void:
     var police := get_tree().get_first_node_in_group("police")
     if health <= 0.0:
         _die()
-    elif police:
+    if health > 0.0:
+        angry_t = 15.0
+    if health > 0.0 and police:
         police.call("report", "assault", global_position, self)
 
 
@@ -217,6 +222,9 @@ func _process(delta: float) -> void:
     if body.collision_layer == 0:
         body.collision_layer = 2
         add_to_group("civil")
+    if angry_t > 0.0 or off_path:
+        _fight(delta)
+        return
     panic_t = maxf(panic_t - delta, 0.0)
     var pace := 4.8 if panic_t > 0.0 else speed
     t += dir * pace * delta
@@ -248,6 +256,45 @@ func _process(delta: float) -> void:
         asli.call("animate", pace)
     else:
         avatar.call("animate", pace, panic_t > 0.0, delta)
+
+
+# mara to palat kar aao aur mukke maro, baad mein apni raah par wapas
+func _fight(delta: float) -> void:
+    visible = true
+    angry_t = maxf(angry_t - delta, 0.0)
+    punch_cd = maxf(punch_cd - delta, 0.0)
+    var main := get_tree().current_scene
+    var player := main.get("player") as Node3D
+    if player == null or global_position.distance_to(player.global_position) > 30.0:
+        angry_t = 0.0
+    var goal: Vector3
+    if angry_t > 0.0:
+        off_path = true
+        goal = player.global_position
+    else:
+        var home_at := Vector3(line_c, 0.08, t) if orient == 0 else Vector3(t, 0.08, line_c)
+        goal = (get_parent() as Node3D).to_global(home_at)
+    goal.y = global_position.y
+    var to := goal - global_position
+    var pace := 0.0
+    if to.length() > (1.3 if angry_t > 0.0 else 0.2):
+        pace = 4.2
+        global_position = global_position.move_toward(goal, pace * delta)
+    elif angry_t <= 0.0:
+        off_path = false
+    elif punch_cd <= 0.0 and not bool(main.get("driving")):
+        punch_cd = 1.2
+        main.set("health", float(main.get("health")) - 4.0)
+    if to.length() > 0.1:
+        rotation.y = atan2(-to.x, -to.z)
+    _qareeb(get_viewport().get_camera_3d())
+    _run_over()
+    if dead:
+        return
+    if asli:
+        asli.call("animate", pace)
+    else:
+        avatar.call("animate", pace, false, delta)
 
 
 # qareeb aaye to asli model lagao (ginti mehdood), door jaye to sada
@@ -289,6 +336,8 @@ func _respawn() -> void:
         return
     _sada()
     dead = false
+    angry_t = 0.0
+    off_path = false
     body.dead = false
     body.collision_layer = 2
     health = 100.0

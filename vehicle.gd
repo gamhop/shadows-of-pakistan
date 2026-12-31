@@ -37,6 +37,10 @@ var plan_dir := Vector3.ZERO
 var done_line := INF
 
 var driver: Node3D = null
+var stun_t := 0.0
+var pitch_v := 0.0          # brake par aage jhukna
+var mark_t := 0.0
+var skid_snd: AudioStreamPlayer3D
 var far_t := 0.0
 var sleeping := false
 
@@ -151,6 +155,8 @@ func take_control() -> void:
 
 func release() -> void:
     mode = Mode.COAST
+    if skid_snd:
+        skid_snd.stop()
     throttle = 0.0
     steer = 0.0
 
@@ -180,6 +186,8 @@ func _physics_process(delta: float) -> void:
             var cam := get_viewport().get_camera_3d()
             sleeping = cam != null and cam.global_position.distance_to(global_position) > 190.0
         if sleeping:
+            if has_meta("reclaimed"):    # traffic ke hisaab se bahar ho chuki
+                queue_free()
             return
         # rukawat ki jaanch physics tick mein (har 0.1 sec), harkat _process mein
         check_t -= delta
@@ -217,11 +225,83 @@ func weight() -> float:
 # kisi ne takkar maari: us taraf sarak jao aur thora ghoom jao
 func bump(push: Vector3, turn: float) -> void:
     push.y = 0.0
-    shove = (shove + push).limit_length(14.0)
-    spin = clampf(spin + turn, -3.0, 3.0)
+    shove = (shove + push).limit_length(22.0)
+    spin = clampf(spin + turn, -5.0, 5.0)
+    if mode == Mode.AI:      # takkar khane wala ruk jata hai
+        speed = 0.0
+        stun_t = 2.5
     set_physics_process(true)
     if size.x < 1.0 and mode != Mode.PLAYER and push.length() > 4.0:
         _fall_over()
+
+
+# tez brake ya tez mor: aage jhukna, tyre ke nishan aur cheekh
+func _skid(t: float, st: float, delta: float) -> void:
+    var braking := t < -0.05 and speed > 6.0
+    var sliding := is_on_floor() and (braking or (absf(st) > 0.8 and absf(speed) > 11.0))
+    var want := -0.03 if braking and size.x >= 1.0 else 0.0
+    var next := move_toward(pitch_v, want, 0.2 * delta)
+    if next != pitch_v:
+        for p in get_children():
+            if p is Node3D and not p is CollisionShape3D and not p is CPUParticles3D and not p is AudioStreamPlayer3D:
+                (p as Node3D).rotation.x += next - pitch_v
+        pitch_v = next
+    if skid_snd == null:
+        if not sliding:
+            return
+        skid_snd = AudioStreamPlayer3D.new()
+        skid_snd.stream = preload("res://carfx.gd").screech_sound()
+        skid_snd.volume_db = -8.0
+        add_child(skid_snd)
+    if sliding != skid_snd.playing:
+        skid_snd.playing = sliding
+    mark_t -= delta
+    if sliding and mark_t <= 0.0:
+        mark_t = 0.5 / maxf(absf(speed), 1.0)
+        preload("res://carfx.gd").mark(self)
+
+
+# gaari ka jism uchhalta aur jhukta hai (takkar ka dabba apni jagah rehta hai)
+func jolt(force: float) -> void:
+    if force < 0.1 or has_meta("fallen") or has_meta("jolting"):
+        return
+    set_meta("jolting", true)
+    var lift := 0.45 * force
+    var lean := 0.18 * force * (1.0 if randf() < 0.5 else -1.0)
+    var parts: Array = get_children().filter(func(n): return n is Node3D and not n is CollisionShape3D and not n is CPUParticles3D)
+    var tw := create_tween().set_parallel(true)
+    for p in parts:
+        tw.tween_property(p, "position:y", lift, 0.12).as_relative()
+        tw.tween_property(p, "rotation:z", lean, 0.12).as_relative()
+    var first := true
+    for p in parts:
+        var step: Tween = tw.chain() if first else tw
+        first = false
+        step.tween_property(p, "position:y", -lift, 0.3).as_relative()
+        step.tween_property(p, "rotation:z", -lean, 0.3).as_relative()
+    tw.chain().tween_callback(remove_meta.bind("jolting"))
+
+
+# awaz, vibration aur camera ka jhatka, takkar ke zor ke hisaab se
+func _impact(force: float, at: Vector3) -> void:
+    var au := get_tree().get_first_node_in_group("audio")
+    if au:
+        au.call("play3d", "crash", at, lerpf(-6.0, 8.0, force))
+    if mode != Mode.PLAYER:
+        return
+    if force > 0.15:
+        Input.vibrate_handheld(int(40.0 + 260.0 * force))
+    var cam := get_viewport().get_camera_3d()
+    if cam == null:
+        return
+    var power := 0.06 + 0.5 * force
+    var tw := cam.create_tween()
+    for i in 7:
+        var fade := 1.0 - i / 7.0
+        tw.tween_property(cam, "h_offset", randf_range(-power, power) * fade, 0.04)
+        tw.parallel().tween_property(cam, "v_offset", randf_range(-power, power) * fade, 0.04)
+    tw.tween_property(cam, "h_offset", 0.0, 0.04)
+    tw.parallel().tween_property(cam, "v_offset", 0.0, 0.04)
 
 
 func _slide_shove(delta: float) -> void:
@@ -238,6 +318,9 @@ func _fall_over() -> void:
     if has_meta("fallen"):
         return
     set_meta("fallen", true)
+    if mode == Mode.AI and driver != null:      # sawar bhi girta hai
+        eject_driver()
+        mode = Mode.PARKED
     var parts: Array = get_children().filter(func(c): return c is Node3D and not c is CollisionShape3D and not c is CPUParticles3D)
     var tw := create_tween().set_parallel(true)
     for p in parts:
@@ -263,14 +346,21 @@ func _hit_vehicle(other: Node3D, at: Vector3, fwd: Vector3) -> void:
     var k := clampf(mine / (mine + theirs) * 1.8, 0.2, 1.3)
     var dir := fwd * signf(speed)
     var side := dir.cross(other.global_position - global_position).y
-    other.call("bump", dir * power * k, clampf(side * 0.5, -1.0, 1.0) * power * 0.15)
+    var force := clampf((power - 2.5) / 11.0, 0.0, 1.0)     # takkar kitni zor ki (0 se 1)
+    other.call("bump", dir * power * k * 1.6, clampf(side * 0.5, -1.0, 1.0) * power * 0.3)
+    if other.has_method("jolt"):
+        other.call("jolt", force * k)
     speed *= clampf(1.0 - k * 0.6, 0.2, 0.85)
+    if force > 0.4:
+        speed = -speed * force * 0.6     # zor ki takkar par peechay uchhalna
+    jolt(force)
+    _impact(force, at)
     var asar := get_tree().get_first_node_in_group("asar")
     if asar:
-        asar.call("_crash", self, power * theirs / (mine + theirs) * 2.0)
-        asar.call("_crash", other, power * k * 1.5)
-        if power > 6.0:
-            asar.call("debris", at)
+        asar.call("_crash", self, power * theirs / (mine + theirs) * 4.0)
+        asar.call("_crash", other, power * k * 3.0)
+        for i in int(force * 4.0):
+            asar.call("debris", at + Vector3(randf_range(-0.8, 0.8), randf_range(0.0, 0.6), randf_range(-0.8, 0.8)))
     # bike se tez takkar: sawar gir jata hai
     if size.x < 1.0 and mode == Mode.PLAYER and power > 12.0:
         _throw_off.call_deferred()
@@ -312,6 +402,7 @@ func _drive(delta: float) -> void:
         speed = move_toward(speed, 0.0, 6.0 * delta)
 
     var st := steer if mode == Mode.PLAYER else 0.0
+    _skid(t, st, delta)
     var fast_k := clampf(1.0 - absf(speed) / (max_speed * 1.6), 0.45, 1.0)
     rotation.y -= (speed / wheelbase) * tan(st * steer_max * fast_k) * delta
 
@@ -336,7 +427,19 @@ func _drive(delta: float) -> void:
             col.call("take_damage", 40.0 + absf(speed) * 5.0, c.get_position(), fwd, false)
             speed *= 0.75
         elif c.get_normal().dot(fwd * signf(speed)) < -0.6 and absf(speed) > 2.0:
-            speed *= 0.35
+            if hit_wait <= 0.0:      # deewar se takkar
+                hit_wait = 0.5
+                var force := clampf((absf(speed) - 2.5) / 11.0, 0.0, 1.0)
+                jolt(force)
+                _impact(force, c.get_position())
+                var asar := get_tree().get_first_node_in_group("asar")
+                if asar:
+                    asar.call("_crash", self, absf(speed) * 3.0)
+                    for n in int(force * 3.0):
+                        asar.call("debris", c.get_position())
+                speed = -speed * (0.1 + 0.25 * force)
+            else:
+                speed *= 0.35
 
 
 # chhoti si seedhi (footpath ka kinara) ho to upar charh jao; dhalwan par kuchh nahi karta
@@ -427,10 +530,13 @@ func _ai(delta: float) -> void:
     ignore_t = maxf(ignore_t - delta, 0.0)
     var cruise := ai_cruise * float(Engine.get_meta("car_speed", 0.7))
     var target := cruise
+    stun_t = maxf(stun_t - delta, 0.0)
     if ignore_t <= 0.0 and block_dist < INF:
         # rukawat jitni kareeb, utni dheemi (achanak brake nahi)
-        var stop_d := 3.0 + speed * 0.6
+        var stop_d := 1.5 + speed * 0.6
         target = cruise * clampf((block_dist - stop_d) / 8.0, 0.0, 1.0)
+    if stun_t > 0.0:
+        target = 0.0
     # bahut der se phansi ho (aur wajah aap nahi) to thoda aage nikal jao
     if target == 0.0 and speed < 0.3 and not blocked_by_player:
         stuck_t += delta
@@ -488,29 +594,6 @@ func _add_driver() -> void:
     if driver != null:
         return
     driver = Node3D.new()
-    var shirts := [Color(0.88, 0.88, 0.82), Color(0.2, 0.3, 0.5), Color(0.5, 0.45, 0.35), Color(0.15, 0.15, 0.18), Color(0.55, 0.2, 0.2), Color(0.25, 0.4, 0.3)]
-    var skins := [Color(0.78, 0.58, 0.44), Color(0.68, 0.48, 0.36), Color(0.85, 0.66, 0.52)]
-    var torso := MeshInstance3D.new()
-    var cm := CapsuleMesh.new()
-    cm.radius = 0.2
-    cm.height = 0.75
-    var sm := StandardMaterial3D.new()
-    sm.albedo_color = shirts[randi() % shirts.size()]
-    sm.roughness = 1.0
-    cm.material = sm
-    torso.mesh = cm
-    driver.add_child(torso)
-    var head := MeshInstance3D.new()
-    var hm := SphereMesh.new()
-    hm.radius = 0.14
-    hm.height = 0.28
-    var km := StandardMaterial3D.new()
-    km.albedo_color = skins[randi() % skins.size()]
-    km.roughness = 1.0
-    hm.material = km
-    head.mesh = hm
-    head.position.y = 0.55
-    driver.add_child(head)
     var seat := Vector3(0.45, 0.72, -0.15)
     if size.x < 1.0:
         seat = Vector3(0.0, 0.95, 0.1)
@@ -524,11 +607,29 @@ func _add_driver() -> void:
         seat = Vector3(0.36, 0.45, -0.05)
     driver.position = seat
     add_child(driver)
-    _cull_node(driver)
+    _real_driver()
+
+
+# asli insaan wala driver: kala, peela ya safed libas, sirf qareeb se nazar aata hai
+func _real_driver() -> void:
+    var r: Node3D = load("res://daku_rig.gd").new()
+    r.set("look", [1, 3, 6][randi() % 3])
+    r.set("suit", randi() % 3)
+    driver.add_child(r)
+    if not r.call("setup", "fauji"):
+        r.queue_free()
+        return
+    var hip: float = r.call("sit", true)
+    var car := size.x >= 1.5
+    var shrink := 0.85 if car else 1.0
+    r.scale = Vector3.ONE * shrink
+    r.position.y = -(hip * shrink + (0.28 if car else 0.15))
+    for g in r.find_children("*", "GeometryInstance3D", true, false):
+        g.visibility_range_end = 40.0
 
 
 # Driver ko gaari se bahar kheench kar zameen par gira dena
-func eject_driver() -> bool:
+func eject_driver(alive: bool = true) -> bool:
     if driver == null or not is_instance_valid(driver):
         driver = null
         return false
@@ -546,8 +647,28 @@ func eject_driver() -> bool:
     tw.set_parallel(true)
     tw.tween_property(d, "global_position", out, 0.4)
     tw.tween_property(d, "rotation:x", -PI / 2.0, 0.4)
-    get_tree().create_timer(8.0).timeout.connect(d.queue_free)
+    for r in d.get_children():
+        (r as Node3D).position = Vector3.ZERO
+    if alive:      # malik uth kar apni gaari lene aayega
+        var owner_ai: Node = load("res://owner.gd").new()
+        owner_ai.set("car", self)
+        owner_ai.set("home", global_position)
+        d.add_child(owner_ai)
+    else:
+        get_tree().create_timer(8.0).timeout.connect(d.queue_free)
     return true
+
+
+# malik wapas baith gaya: wahin ho to chal pare, door ho to khari rakhe
+func seat_owner(home: Vector3) -> void:
+    if global_position.distance_to(home) < 6.0:
+        set_meta("reclaimed", true)
+        start_ai(ai_dir, road, lines, ai_cruise, bound)
+    else:
+        mode = Mode.PARKED
+        speed = 0.0
+        _add_driver()
+        set_physics_process(false)
 
 
 # Saamne ki sadak dekho: pehle chaudai wala dibba aage bhej kar, phir aap ke liye alag jaanch

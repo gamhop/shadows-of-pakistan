@@ -53,6 +53,7 @@ func _ready() -> void:
     add_child(cs)
     var r := DakuRig.new()
     r.look = look
+    r.suit = maxi(r.look, 0)      # kala / peela / safed
     if r.call("setup"):
         rig = r
         add_child(rig)
@@ -136,8 +137,11 @@ func _ride() -> void:
     if ride_car == null or not is_instance_valid(ride_car):
         return
     var b := ride_car.global_transform.basis.orthonormalized()
-    var at := ride_car.to_global(seat) - b.y * (hip + 0.15)
-    global_transform = Transform3D(b, at)
+    var car_size: Vector3 = ride_car.get("size")
+    var shrink := 0.85 if car_size.x >= 1.5 else 1.0
+    var drop := hip * shrink + (0.28 if car_size.x >= 1.5 else 0.15)
+    var at := ride_car.to_global(seat) - b.y * drop
+    global_transform = Transform3D(b.scaled(Vector3.ONE * shrink), at)
 
 
 func _process(delta: float) -> void:

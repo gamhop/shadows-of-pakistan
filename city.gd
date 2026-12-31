@@ -937,6 +937,33 @@ func _vehicle_body(pos: Vector3, size: Vector3, rot: float) -> CharacterBody3D:
     return body
 
 
+# takkar ka dabba nazar aane wale model ke barabar (beech mein faasla na rahe)
+func _fit_collider(body: Node3D, model: Node3D) -> void:
+    var size: Vector3 = body.get_meta("size")
+    if size.x < 1.0:
+        return
+    var box := AABB()
+    var first := true
+    for n in model.find_children("*", "MeshInstance3D", true, false):
+        var mi := n as MeshInstance3D
+        var xf := mi.transform
+        var up := mi.get_parent()
+        while up != body and up is Node3D:
+            xf = (up as Node3D).transform * xf
+            up = up.get_parent()
+        var a: AABB = xf * mi.get_aabb()
+        box = a if first else box.merge(a)
+        first = false
+    # ajeeb naap ho to purana dabba hi rehne do
+    if first or box.size.x < size.x * 0.6 or box.size.x > size.x * 1.15 or box.size.z < size.z * 0.6 or box.size.z > size.z * 1.15:
+        return
+    var cs := body.get_child(0) as CollisionShape3D
+    var bs := BoxShape3D.new()
+    bs.size = Vector3(box.size.x, size.y, box.size.z)
+    cs.shape = bs
+    cs.position = Vector3(box.get_center().x, size.y / 2.0, box.get_center().z)
+
+
 func _wheel(parent: Node3D, pos: Vector3, r: float, wd: float) -> void:
     var mi := MeshInstance3D.new()
     var cm := CylinderMesh.new()
@@ -1040,6 +1067,7 @@ func _make_model_vehicle(key: String, pos: Vector3, rot: float) -> bool:
         return false
     var csize: Vector3 = info["collider"]
     var body := _vehicle_body(pos, csize, rot)
+    body.set_meta("model_key", key)
     var s: float = info["scale"]
     inst.scale = Vector3.ONE * s
     if info["flip"]:
@@ -1047,6 +1075,7 @@ func _make_model_vehicle(key: String, pos: Vector3, rot: float) -> bool:
     if key != "supercar":
         _strip_junk(inst)
     body.add_child(inst)
+    _fit_collider(body, inst)
     if key == "supercar":
         _setup_lods(inst)
         preload("res://sedan.gd").repaint(inst, rng)

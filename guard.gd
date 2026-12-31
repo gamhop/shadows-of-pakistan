@@ -10,6 +10,7 @@ const DAMAGE := 16.0
 const WALK := 5.5
 const RUN := 9.5
 const SoldierRig := preload("res://soldier_rig.gd")
+const DakuRig := preload("res://daku_rig.gd")
 const MAG := 20
 
 var main_node: Node
@@ -36,7 +37,9 @@ func _ready() -> void:
     shape.position.y = 0.9
     add_child(shape)
 
-    var ma := SoldierRig.new()
+    var ma := DakuRig.new()
+    ma.look = 3
+    ma.suit = 0        # guard kale libas mein
     if ma.call("setup", "fauji"):
         avatar = ma
     else:
