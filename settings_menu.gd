@@ -17,7 +17,7 @@ var aa := 0
 var fps_idx := 1
 var show_fps := false
 var sens_idx := 2
-const DRIVE_NAMES := ["4 Buttons", "Joystick", "Steering wheel"]
+const DRIVE_NAMES := ["4 Buttons", "Joystick", "Steering Wheel"]
 const SPEED_VALUES := [0.5, 0.7, 1.0]
 const SPEED_NAMES := ["Slow", "Medium", "Fast"]
 var drive_mode := 1         # 0 = 4 button, 1 = joystick, 2 = steering wheel
@@ -40,7 +40,7 @@ var vib := false           # takkar par phone ka hilna
 var smoke := true           # dhund: true = mausam jaisa, false = bilkul saaf
 var fast := true            # TEZ (FPS): kam resolution, door ki gaariyan sada
 var btn_fast: Button
-const TIME_NAMES := ["Auto", "Always day", "Always night"]
+const TIME_NAMES := ["Auto", "Always Day", "Always Night"]
 var time_mode := 0
 var btn_time: Button
 
@@ -230,14 +230,14 @@ func _build_ui() -> void:
     btn_vib = _make_button("", bsize)
     btn_vib.pressed.connect(_on_vib)
     box.add_child(btn_vib)
-    var btn_layout := _make_button("Customize buttons", bsize)
+    var btn_layout := _make_button("Edit Button Layout", bsize)
     btn_layout.pressed.connect(_on_layout)
     box.add_child(btn_layout)
-    var btn_rec := _make_button("FPS recorder: Off", bsize)
+    var btn_rec := _make_button("Performance Log: Off", bsize)
     btn_rec.pressed.connect(_on_rec.bind(btn_rec))
     _on_rec.call_deferred(btn_rec)    # starts recording by itself
     box.add_child(btn_rec)
-    btn_restart = _make_button("Restart", bsize)
+    btn_restart = _make_button("Restart Game", bsize)
     btn_restart.pressed.connect(_on_restart)
     box.add_child(btn_restart)
     var btn_close := _make_button("Close", bsize)
@@ -253,7 +253,7 @@ func _on_rec(b: Button) -> void:
         recorder = preload("res://recorder.gd").new()
         recorder.main_node = get_parent()
         add_child(recorder)
-    b.text = "FPS recorder: " + ("On" if recorder else "Off")
+    b.text = "Performance Log: " + ("On" if recorder else "Off")
 
 
 func _on_layout() -> void:
@@ -349,7 +349,7 @@ func _on_vib() -> void:
 func _on_restart() -> void:
     if not restart_pakka:
         restart_pakka = true
-        btn_restart.text = "Sure? Tap again"
+        btn_restart.text = "Restart? Tap again"
         return
     get_tree().paused = false
     get_tree().reload_current_scene()
@@ -421,22 +421,22 @@ func _apply() -> void:
 
 
 func _refresh() -> void:
-    btn_time.text = "Time: " + TIME_NAMES[time_mode]
-    btn_fast.text = "Graphics: " + ("BOOST (more FPS)" if fast else "Khoobsurat")
-    btn_walk.text = "Walk joystick: " + ("Right" if walk_right else "Left")
-    btn_one.text = "One hand car: " + (["Joystick", "4 Buttons Right", "4 Buttons Left"][one_btn] if car_one else "Off")
-    btn_wheel.text = "Driving: " + DRIVE_NAMES[drive_mode]
-    btn_speed.text = "Car speed: " + SPEED_NAMES[speed_idx]
-    btn_fire.text = "FIRE: " + ("Joystick" if fire_stick else "Button")
-    btn_smoke.text = "Smoke: " + ("On" if smoke else "Off")
+    btn_time.text = "Day / Night: " + TIME_NAMES[time_mode]
+    btn_fast.text = "Graphics: " + ("Fast (more FPS)" if fast else "Beautiful")
+    btn_walk.text = "Walk Stick: " + ("Right" if walk_right else "Left")
+    btn_one.text = "One-Hand Driving: " + (["Joystick", "4 Buttons Right", "4 Buttons Left"][one_btn] if car_one else "Off")
+    btn_wheel.text = "Steering Type: " + DRIVE_NAMES[drive_mode]
+    btn_speed.text = "Vehicle Speed: " + SPEED_NAMES[speed_idx]
+    btn_fire.text = "Fire Control: " + ("Joystick" if fire_stick else "Button")
+    btn_smoke.text = "Fog: " + ("On" if smoke else "Off")
     btn_vib.text = "Vibration: " + ("On" if vib else "Off")
-    btn_preset.text = "Quality: " + (PRESETS[preset] if preset >= 0 else "Custom")
+    btn_preset.text = "Graphics Quality: " + (PRESETS[preset] if preset >= 0 else "Custom")
     btn_shadows.text = "Shadows: Off"
     btn_shadows.disabled = true
-    btn_aa.text = "Anti-aliasing: " + AA_NAMES[aa]
-    btn_fps.text = "FPS limit: " + FPS_NAMES[fps_idx]
-    btn_showfps.text = "Show FPS: " + ("On" if show_fps else "Off")
-    btn_sens.text = "Camera sensitivity: " + str(SENS_VALUES[sens_idx]) + "x"
+    btn_aa.text = "Smooth Edges: " + AA_NAMES[aa]
+    btn_fps.text = "Max FPS: " + FPS_NAMES[fps_idx]
+    btn_showfps.text = "FPS Counter: " + ("On" if show_fps else "Off")
+    btn_sens.text = "Camera Speed: " + str(SENS_VALUES[sens_idx]) + "x"
 
 
 func _process(_delta: float) -> void:
@@ -455,7 +455,7 @@ func _reset_main_input() -> void:
 func _open() -> void:
     _reset_main_input()
     restart_pakka = false
-    btn_restart.text = "Restart"
+    btn_restart.text = "Restart Game"
     get_tree().paused = true
     menu.visible = true
     gear.visible = false

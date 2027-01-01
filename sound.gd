@@ -3,8 +3,8 @@ extends CanvasLayer
 # 1) har qism ki awaaz ka alag control (Settings > AWAAZ)  2) gaari ka HORN button
 
 const SAVE := "user://sound.json"
-const BUSES := [["Master", "All sounds"], ["Goli", "Gunfire and explosions"], ["Engine", "Vehicle engine"],
-    ["Horn", "Horn and siren"], ["Log", "Footsteps, hits, buttons"], ["Mahaul", "Wind, traffic, birds"]]
+const BUSES := [["Master", "Master Volume"], ["Goli", "Guns & Explosions"], ["Engine", "Vehicle Engines"],
+    ["Horn", "Horns & Sirens"], ["Log", "Footsteps & Hits"], ["Mahaul", "City Ambience"]]
 const STEPS := [1.0, 0.75, 0.5, 0.25, 0.0]
 
 var main_node: Node
@@ -142,7 +142,7 @@ func _attach() -> void:
         if sc and sc.resource_path == "res://settings_menu.gd" and c.get("btn_preset") != null:
             var first := c.get("btn_preset") as Button
             var list := first.get_parent()
-            open_btn = _button("SOUND", 68.0)
+            open_btn = _button("Sound Settings", 68.0)
             open_btn.pressed.connect(func(): menu.visible = true)
             list.add_child(open_btn)
             list.move_child(open_btn, first.get_index())

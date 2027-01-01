@@ -90,6 +90,7 @@ func _ready() -> void:
     bar.add_theme_constant_override("separation", 24)
     canvas.add_child(bar)
     mode_btn = Button.new()
+    _skin(mode_btn, Color(0.13, 0.22, 0.38))
     mode_btn.custom_minimum_size = Vector2(360, 80)
     mode_btn.add_theme_font_size_override("font_size", 34)
     mode_btn.text = "MODE: " + ("DRIVING" if mode_drive else "ON FOOT")
@@ -98,6 +99,7 @@ func _ready() -> void:
     for item in [["SAVE", _save], ["RESET", _reset], ["CANCEL", _done]]:
         var b := Button.new()
         b.text = item[0]
+        _skin(b, {"SAVE": Color(0.1, 0.5, 0.24), "RESET": Color(0.7, 0.45, 0.08), "CANCEL": Color(0.6, 0.2, 0.14)}[item[0]])
         b.custom_minimum_size = Vector2(220, 80)
         b.add_theme_font_size_override("font_size", 34)
         b.pressed.connect(item[1])
@@ -105,6 +107,27 @@ func _ready() -> void:
     bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
     bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
     bar.offset_top = 40.0
+
+
+func _skin(b: Button, color: Color) -> void:
+    b.focus_mode = Control.FOCUS_NONE
+    for st in ["normal", "hover", "pressed"]:
+        var s := StyleBoxFlat.new()
+        s.bg_color = color.lightened(0.25) if st == "pressed" else color
+        s.border_color = Color(1, 1, 1, 0.35)
+        s.set_border_width_all(2)
+        s.set_corner_radius_all(40)
+        b.add_theme_stylebox_override(st, s)
+
+
+func _tint(id: String) -> Color:
+    if id in ["fire", "cannon", "aim", "gun", "punch", "kick"]:
+        return Color(0.93, 0.26, 0.2)       # ladai
+    if id in ["move", "steer", "wheel", "one", "pad_left", "pad_right", "plus_left", "plus_right"]:
+        return Color(0.2, 0.55, 0.95)       # chalna / mudna
+    if id in ["gasstick", "pedal_gas", "pad_up", "plus_up", "run"]:
+        return Color(0.18, 0.72, 0.36)      # raftar
+    return Color(0.95, 0.62, 0.12)          # baqi
 
 
 func _switch() -> void:
@@ -127,14 +150,17 @@ func _draw_canvas() -> void:
     var vp := get_viewport().get_visible_rect().size
     canvas.draw_rect(Rect2(Vector2.ZERO, vp), Color(0.02, 0.04, 0.07, 0.82))
     var font := ThemeDB.fallback_font
-    canvas.draw_string(font, Vector2(0, 180), "Drag a button to move it", HORIZONTAL_ALIGNMENT_CENTER, vp.x, 34)
+    canvas.draw_string(font, Vector2(0, 180), "BUTTON LAYOUT  -  drag to move, then SAVE", HORIZONTAL_ALIGNMENT_CENTER, vp.x, 36, Color(1.0, 0.75, 0.3))
     var items := _items()
     for id in items:
         var c := _center(id)
         var r: float = items[id][3]
         var on: bool = held.values().has(id)
-        canvas.draw_circle(c, r, Color(1.0, 0.6, 0.15, 0.55) if on else Color(1, 1, 1, 0.14))
-        canvas.draw_arc(c, r, 0.0, TAU, 48, Color.WHITE, 3.0, true)
+        var tint := _tint(id)
+        canvas.draw_circle(c + Vector2(0, 6), r, Color(0, 0, 0, 0.35))
+        canvas.draw_circle(c, r, Color(tint, 0.85 if on else 0.5))
+        canvas.draw_arc(c, r, 0.0, TAU, 64, Color.WHITE if on else tint.lightened(0.5), 6.0 if on else 4.0, true)
+        canvas.draw_string_outline(font, c + Vector2(-r, 10), items[id][0], HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, 28, 8, Color(0, 0, 0, 0.8))
         canvas.draw_string(font, c + Vector2(-r, 10), items[id][0], HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, 28)
 
 

@@ -6,11 +6,11 @@ const RACE_AT := Vector3(32.5, 0, 32.5)     # race.gd ka pehla ghera
 
 # naam, tareeqa
 const LIST := [
-    ["Taxi Job", "Sit in the yellow taxi, pick up a passenger and drop them off."],
-    ["Car / Bike Race", "Drive into the circle in a car or bike. 2 laps. Win Rs 1000, plus Rs 1000 for a new record."],
-    ["Stunt loop", "Drive fast into the loop on the east side of the plaza."],
-    ["Street Money", "Pick up cash and water bottles from the road."],
-    ["Ambulance", "Sit in the ambulance, pick up patients and rush them to the hospital."],
+    ["Taxi Driver", "Sit in the yellow taxi, pick up a passenger and drop them off."],
+    ["Street Race", "Drive into the circle in a car or bike. 2 laps. Win Rs 1000, plus Rs 1000 for a new record."],
+    ["Stunt Loop", "Drive fast into the loop on the east side of the plaza."],
+    ["Cash Hunt", "Pick up cash and water bottles from the road."],
+    ["Ambulance Rescue", "Sit in the ambulance, pick up patients and rush them to the hospital."],
     ["Survival Waves", "Enemies attack in waves. Stay alive and earn money."],
 ]
 
@@ -29,7 +29,7 @@ func _ready() -> void:
     root.mouse_filter = Control.MOUSE_FILTER_IGNORE
     add_child(root)
     root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    btn = _button("MISSION", Vector2(190, 66), Color(0.85, 0.5, 0.08))
+    btn = _button("MISSIONS", Vector2(190, 66), Color(0.85, 0.5, 0.08))
     btn.pressed.connect(_open.bind(true))
     root.add_child(btn)
 
@@ -108,7 +108,7 @@ func _pick(i: int) -> void:
             _open(false)
             taxi.call("_on_btn")     # OFF ho to shuru, ON ho to band
             return
-    if LIST[i][0] == "Ambulance":
+    if LIST[i][0] == "Ambulance Rescue":
         var amb := _part("ambulance.gd")
         if amb:
             _open(false)
@@ -138,7 +138,7 @@ func _process(_delta: float) -> void:
             rows[pair[0]].text = "%s:  %s" % [LIST[pair[0]][0], "ON  (tap = OFF)" if on else "OFF  (tap = ON)"]
     if rows.size() > 5:
         var w := _part("waves.gd")
-        rows[5].text = "Survival Waves:  %s" % ("ON  (tap = OFF)" if w else "OFF  (tap = ON)")
+        rows[5].text = "%s:  %s" % [LIST[5][0], "ON  (tap = OFF)" if w else "OFF  (tap = ON)"]
     var settings := _part("settings_menu.gd")
     var gear: Button = settings.get("gear") if settings else null
     if gear:
