@@ -619,7 +619,20 @@ func seat_pos() -> Vector3:
 
 
 # baithe hue aadmi ke koolhe kahan hon (seat ya chhat naap kar)
+# har model ki seat, model file se naapi hui: [seat ki oonchai, peeche ki taraf faasla]
+const BIKE_SEATS := {
+    "bike_scooter": [0.84, 0.36], "bike_cafe": [0.83, 0.42], "bike_street": [0.87, 0.33],
+    "bike_enduro": [1.00, 0.06], "bike_chopper": [0.64, 0.52], "bike_cruiser": [0.75, 0.36],
+    "bike_sport": [0.86, 0.28], "bike_touring": [0.89, 0.39], "bike_race": [0.86, 0.28],
+    "bike_canopy": [0.66, 0.24], "dog_trike": [1.02, 0.53],
+}
+const HIP_ABOVE := 0.09      # koolhe ki haddi seat se itni upar
+
+
 func hip_point() -> Vector3:
+    var key := str(get_meta("model_key", ""))
+    if BIKE_SEATS.has(key):
+        return Vector3(0.0, BIKE_SEATS[key][0] + HIP_ABOVE, BIKE_SEATS[key][1])
     var car := size.x >= 1.5
     var shrink := 0.85 if car else 1.0
     var seat := seat_pos()
@@ -647,6 +660,8 @@ func _real_driver() -> void:
     var shrink := 0.85 if car else 1.0
     r.scale = Vector3.ONE * shrink
     r.position.y = hip_point().y - hip * shrink - driver.position.y
+    r.position.x = hip_point().x - driver.position.x
+    r.position.z = hip_point().z - driver.position.z
     for g in r.find_children("*", "GeometryInstance3D", true, false):
         g.visibility_range_end = 90.0
 
