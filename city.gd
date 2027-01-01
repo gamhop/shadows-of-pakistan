@@ -1074,6 +1074,7 @@ func _make_model_vehicle(key: String, pos: Vector3, rot: float) -> bool:
         inst.rotation.y = PI
     if key != "supercar":
         _strip_junk(inst)
+        _hide_far_copies(inst)
     body.add_child(inst)
     _fit_collider(body, inst)
     if key == "supercar":
@@ -1256,7 +1257,23 @@ func _show_off(n: Node3D, idle: String) -> void:
             ap.play(idle)
 
 
+# Kuch models mein ek hi cheez teen bar hai (LOD1, LOD2 = door wali halki naqal).
+# Teeno saath banne se phone par teen guna bojh parta tha; sirf asal wala dikhao.
+func _hide_far_copies(n: Node) -> bool:
+    var nm := str(n.name)
+    if n is Node3D and (nm.ends_with("LOD1") or nm.ends_with("LOD2")):
+        (n as Node3D).visible = false
+        return true
+    for ch in n.get_children():
+        _hide_far_copies(ch)
+    return false
+
+
 func _prop_setup(n: Node, solid: bool) -> void:
+    var far_name := str(n.name)
+    if n is Node3D and (far_name.ends_with("LOD1") or far_name.ends_with("LOD2")):
+        (n as Node3D).visible = false      # na dikhe, na collision bane
+        return
     var mi := n as MeshInstance3D
     if mi:
         mi.visibility_range_end = 120.0

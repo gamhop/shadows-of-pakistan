@@ -12,3 +12,4 @@
 | update7 | Vibration default band, Settings mein On/Off | Test baqi |
 | update8 | Camera hilna bohat kam, AI gaariyan pehle jitne faaslay par rukti hain, ek jaisi gaariyan 30% se 12% | Test baqi |
 | update11 | Bike/gaari driver ki seating, bahir phenka banda poora, raah chalte nakli log band (asli 12 tak) | Test baqi |
+| lod_fix | Tank, tope, race/canopy bike, ramp aur track ke teeno detail level ek saath ban rahe the; ab sirf asal wala | Test baqi |

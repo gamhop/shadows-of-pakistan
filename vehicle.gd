@@ -598,6 +598,12 @@ func _add_driver() -> void:
     if driver != null:
         return
     driver = Node3D.new()
+    driver.position = seat_pos()
+    add_child(driver)
+    _real_driver()
+
+
+func seat_pos() -> Vector3:
     var seat := Vector3(0.45, 0.72, -0.15)
     if size.x < 1.0:
         seat = Vector3(0.0, 0.95, 0.1)
@@ -609,9 +615,22 @@ func _add_driver() -> void:
         seat = Vector3(0.62, 1.1, -0.25)
     if size.y < 1.3:
         seat = Vector3(0.36, 0.45, -0.05)
-    driver.position = seat
-    add_child(driver)
-    _real_driver()
+    return seat
+
+
+# baithe hue aadmi ke koolhe kahan hon (seat ya chhat naap kar)
+func hip_point() -> Vector3:
+    var car := size.x >= 1.5
+    var shrink := 0.85 if car else 1.0
+    var seat := seat_pos()
+    var hip_y := seat.y - (0.28 if car else 0.15)
+    var top := _top_at(seat)
+    if top > 0.0:
+        if size.x < 1.0:       # motorcycle: seat ke oopar, paidan par nahi
+            hip_y = clampf(top, 0.6, 1.15) + 0.1
+        elif car:              # gaari: sar chhat se neeche
+            hip_y = clampf(top - 0.1 - 0.82 * shrink, seat.y - 0.45, seat.y)
+    return Vector3(seat.x, hip_y, seat.z)
 
 
 # asli insaan wala driver: kala, peela ya safed libas, sirf qareeb se nazar aata hai
@@ -627,15 +646,7 @@ func _real_driver() -> void:
     var car := size.x >= 1.5
     var shrink := 0.85 if car else 1.0
     r.scale = Vector3.ONE * shrink
-    var seat := driver.position
-    var hip_y := seat.y - (0.28 if car else 0.15)
-    var top := _top_at(seat)
-    if top > 0.0:
-        if size.x < 1.0:       # motorcycle: seat ke oopar, paidan par nahi
-            hip_y = clampf(top, 0.6, 1.15) + 0.1
-        elif car:              # gaari: sar chhat se neeche
-            hip_y = clampf(top - 0.1 - 0.82 * shrink, seat.y - 0.45, seat.y)
-    r.position.y = hip_y - hip * shrink - seat.y
+    r.position.y = hip_point().y - hip * shrink - driver.position.y
     for g in r.find_children("*", "GeometryInstance3D", true, false):
         g.visibility_range_end = 90.0
 
@@ -651,7 +662,7 @@ func _top_at(seat: Vector3) -> float:
     var top := 0.0
     for n in find_children("*", "MeshInstance3D", true, false):
         var mi := n as MeshInstance3D
-        if mi.mesh == null or mi.visibility_range_begin > 0.0 or driver.is_ancestor_of(mi):
+        if mi.mesh == null or mi.visibility_range_begin > 0.0 or (driver != null and driver.is_ancestor_of(mi)):
             continue
         var xf := mi.transform
         var up := mi.get_parent()

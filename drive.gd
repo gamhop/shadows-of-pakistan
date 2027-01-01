@@ -16,6 +16,8 @@ var pad_touches: Dictionary = {}
 var steer_v := 0.0
 var wheel_a := 0.0          # steering wheel kitna ghooma (radian)
 var gear_r := false         # gear: false = D (aage), true = R (peeche)
+var hero_hip := Vector3.INF     # gaari ke andar hero ke koolhon ki jagah
+var hero_scale := Vector3.ZERO
 
 const WHEEL_R := 170.0
 const WHEEL_MAX := 2.2
@@ -155,6 +157,8 @@ func _process(delta: float) -> void:
     if player == null:
         return
     if car != null:
+        if hero_hip != Vector3.INF:
+            _hold_hero()
         btn.text = "EXIT"
         btn.visible = true
         speed_label.text = "%d km/h" % int(absf(float(car.get("speed"))) * 3.6)
@@ -197,8 +201,7 @@ func _enter(v: CharacterBody3D) -> void:
         if avatar.has_method("sit_in"):
             lift = avatar.call("sit_in")
         avatar.position = _seat(v) + lift
-        if (v.get("size") as Vector3).x >= 1.5:
-            avatar.visible = false    # bund gaari: driver andar hai
+        _sit_hero(v, avatar)
     if ejected:
         var au := get_tree().get_first_node_in_group("audio")
         if au:
@@ -214,6 +217,36 @@ func _enter(v: CharacterBody3D) -> void:
         _toast("You pulled the driver out!")
     else:
         _toast("One hand: 4 buttons" if _one_side() > 0 else "One joystick: up = gas, down = brake, sides = steer" if _one_hand() else "Steering wheel + pedals" if _wheel_mode() else ("Left: steer   Right: gas / brake"))
+
+
+# tank ke andar hero chhupa rehta hai; baqi har gaari aur bike mein seat par baitha nazar aata hai
+func _sit_hero(v: Node3D, avatar: Node3D) -> void:
+    hero_hip = Vector3.INF
+    if preload("res://tank_fire.gd").is_tank(v):
+        avatar.visible = false
+        return
+    if hero_scale == Vector3.ZERO:
+        hero_scale = avatar.scale
+    if (v.get("size") as Vector3).x >= 1.5:
+        avatar.scale = hero_scale * 0.85
+    if v.has_method("hip_point"):
+        hero_hip = v.call("hip_point")
+
+
+# animation koolhon ko hilati hai, is liye har frame seat par wapas laao
+func _hold_hero() -> void:
+    var avatar := main_node.get("avatar") as Node3D
+    if avatar == null:
+        return
+    var found := avatar.find_children("*", "Skeleton3D", true, false)
+    if found.is_empty():
+        return
+    var sk := found[0] as Skeleton3D
+    var i := sk.find_bone("Hips")
+    if i < 0:
+        return
+    var rel := avatar.to_local(sk.global_transform * sk.get_bone_global_pose(i).origin)
+    avatar.position = hero_hip - avatar.basis * rel
 
 
 func _door() -> void:
@@ -247,6 +280,8 @@ func _after_exit() -> void:
     if avatar:
         avatar.visible = true
         avatar.position = Vector3.ZERO
+        if hero_scale != Vector3.ZERO:
+            avatar.scale = hero_scale
         if avatar.has_method("stand_out"):
             avatar.call("stand_out")
     _set_player_collision(true)
