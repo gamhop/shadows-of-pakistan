@@ -56,6 +56,7 @@ func _ready() -> void:
         "height_scale": rng.randf_range(0.93, 1.04),
     })
     add_child(avatar)
+    avatar.visible = false
     speed = rng.randf_range(1.1, 1.6)
     _gear(rng.randf())
     body = Body.new()
@@ -325,7 +326,7 @@ func _sada() -> void:
     asli.remove_from_group("asli_log")
     asli.queue_free()
     asli = null
-    avatar.visible = true
+    avatar.visible = false     # nakli (sada) banda kabhi nazar nahi aata
 
 
 # kuch der baad door se naya aadmi

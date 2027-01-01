@@ -11,3 +11,4 @@
 | update6 | Gaari par kharonch/kaalak, brake aur skid ke nishan, awaz, aage jhukna | Test baqi |
 | update7 | Vibration default band, Settings mein On/Off | Test baqi |
 | update8 | Camera hilna bohat kam, AI gaariyan pehle jitne faaslay par rukti hain, ek jaisi gaariyan 30% se 12% | Test baqi |
+| update11 | Bike/gaari driver ki seating, bahir phenka banda poora, raah chalte nakli log band (asli 12 tak) | Test baqi |

@@ -627,9 +627,43 @@ func _real_driver() -> void:
     var car := size.x >= 1.5
     var shrink := 0.85 if car else 1.0
     r.scale = Vector3.ONE * shrink
-    r.position.y = -(hip * shrink + (0.28 if car else 0.15))
+    var seat := driver.position
+    var hip_y := seat.y - (0.28 if car else 0.15)
+    var top := _top_at(seat)
+    if top > 0.0:
+        if size.x < 1.0:       # motorcycle: seat ke oopar, paidan par nahi
+            hip_y = clampf(top, 0.6, 1.15) + 0.1
+        elif car:              # gaari: sar chhat se neeche
+            hip_y = clampf(top - 0.1 - 0.82 * shrink, seat.y - 0.45, seat.y)
+    r.position.y = hip_y - hip * shrink - seat.y
     for g in r.find_children("*", "GeometryInstance3D", true, false):
-        g.visibility_range_end = 40.0
+        g.visibility_range_end = 90.0
+
+
+static var tops: Dictionary = {}     # har model ki seat / chhat ki oonchai ek baar napo
+
+
+# driver ki jagah par gaari ka sab se ooncha hissa (bike mein seat, gaari mein chhat)
+func _top_at(seat: Vector3) -> float:
+    var key := str(get_meta("model_key", "")) + str(size)
+    if tops.has(key):
+        return tops[key]
+    var top := 0.0
+    for n in find_children("*", "MeshInstance3D", true, false):
+        var mi := n as MeshInstance3D
+        if mi.mesh == null or mi.visibility_range_begin > 0.0 or driver.is_ancestor_of(mi):
+            continue
+        var xf := mi.transform
+        var up := mi.get_parent()
+        while up != self and up is Node3D:
+            xf = (up as Node3D).transform * xf
+            up = up.get_parent()
+        for v in mi.mesh.get_faces():
+            var at: Vector3 = xf * v
+            if absf(at.x - seat.x) < 0.2 and at.z > seat.z - 0.1 and at.z < seat.z + 0.3:
+                top = maxf(top, at.y)
+    tops[key] = top
+    return top
 
 
 # Driver ko gaari se bahar kheench kar zameen par gira dena
@@ -652,7 +686,14 @@ func eject_driver(alive: bool = true) -> bool:
     tw.tween_property(d, "global_position", out, 0.4)
     tw.tween_property(d, "rotation:x", -PI / 2.0, 0.4)
     for r in d.get_children():
-        (r as Node3D).position = Vector3.ZERO
+        var man := r as Node3D
+        man.position = Vector3.ZERO
+        man.scale = Vector3.ONE
+        if man.has_method("sit"):
+            man.call("sit", false)
+            var gun = man.get("weapon")
+            if gun:
+                gun.visible = false
     if alive:      # malik uth kar apni gaari lene aayega
         var owner_ai: Node = load("res://owner.gd").new()
         owner_ai.set("car", self)

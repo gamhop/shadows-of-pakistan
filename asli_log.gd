@@ -5,9 +5,9 @@ extends Node3D
 
 const AxeKit := preload("res://axe_kit.gd")
 const MODEL_PATH := "res://assets/models/hero_pak.glb"
-const MAX := 4            # ek waqt mein itne hi (phone ke liye; har model ~35 hazar triangle)
-const NEAR := 20.0        # is se qareeb aaye to asli model
-const FAR := 26.0         # is se door jaye to wapas sada
+const MAX := 12           # ek waqt mein itne hi (phone ke liye; har model ~35 hazar triangle)
+const NEAR := 35.0        # is se qareeb aaye to asli model
+const FAR := 42.0         # is se door jaye to wapas sada
 # chehra aur haath waise hi, kapre naye rang ke
 const CODE := """shader_type spatial;
 uniform sampler2D tex;
