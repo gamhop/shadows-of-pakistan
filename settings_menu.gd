@@ -274,6 +274,7 @@ func _on_fast() -> void:
 
 func _on_preset() -> void:
     preset = (preset + 1) % 4
+    fast = preset < 2      # High / Ultra: poori resolution (saaf tasveer)
     match preset:
         0:
             shadows = false
@@ -292,9 +293,9 @@ func _on_preset() -> void:
             aa = 1
         3:
             shadows = true
-            shadow_dist = 60.0
-            shadow_size = 4096
-            aa = 2
+            shadow_dist = 40.0
+            shadow_size = 2048
+            aa = 1
     _apply()
 
 

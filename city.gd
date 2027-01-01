@@ -391,18 +391,12 @@ func _road(along_z: bool, line: float, mid: float) -> void:
         mat_cache[key] = dm
     var marks := _mesh_box(Vector3(line, 0.036, mid) if along_z else Vector3(mid, 0.036, line), Vector3.ONE, road_mat, null, true)
     marks.mesh = _road_marks(along_z)
-    var cable := _mat(Color(0.05, 0.05, 0.05))
     if along_z:
         _mesh_box(Vector3(line, 0, mid), Vector3(10, 0.06, PITCH), road_mat, null, true)
         _mesh_box(Vector3(line, 0.034, mid), Vector3(0.18, 0.01, PITCH), mat_cache[key], null, true)
     else:
         _mesh_box(Vector3(mid, 0, line), Vector3(PITCH, 0.06, 10), road_mat, null, true)
         _mesh_box(Vector3(mid, 0.034, line), Vector3(PITCH, 0.01, 0.18), mat_cache[key], null, true)
-    for o in [-0.8, 0.0, 0.8]:
-        if along_z:
-            _mesh_box(Vector3(line + 5.4 + o, 7.45, mid), Vector3(0.04, 0.04, PITCH), cable, null, true)
-        else:
-            _mesh_box(Vector3(mid, 7.45, line + 5.4 + o), Vector3(PITCH, 0.04, 0.04), cable, null, true)
     for i in range(first, get_child_count()):
         still.append(get_child(i))
 
@@ -448,21 +442,14 @@ func _street(bx: float, bz: float) -> void:
         _pole(lx + 5.4, bz + d, false)
         _pole(bx + d, lz + 5.4, true)
     for side in [-1.0, 1.0]:
-        if rng.randf() < 0.7:
+        if rng.randf() < 0.35:
             _tree(lx + side * 6.5, bz + rng.randf_range(-8.0, 8.0))
-        if rng.randf() < 0.7:
+        if rng.randf() < 0.35:
             _tree(bx + rng.randf_range(-8.0, 8.0), lz + side * 6.5)
     var traffic: float = cfg["traffic"]
     for orient in 2:
         if rng.randf() < 0.4 * traffic:
             _parked(orient, lx if orient == 0 else lz, (bz if orient == 0 else bx) + rng.randf_range(-20.0, 20.0))
-    for n in 3:
-        var off := rng.randf_range(5.3, 7.2) * (1.0 if rng.randf() < 0.5 else -1.0)
-        var along := rng.randf_range(-25.0, 25.0)
-        if rng.randf() < 0.5:
-            _trash(lx + off, bz + along)
-        else:
-            _trash(bx + along, lz + off)
     if rng.randf() < 0.35:
         var off2 := 5.6 if rng.randf() < 0.5 else -5.6
         var along2 := rng.randf_range(-18.0, 18.0)
@@ -533,7 +520,7 @@ func _park(bx: float, bz: float, platform: Vector3) -> void:
         # darakht raaston par na ugein
         var on_path := absf(x) < 3.5 or absf(z) < 3.5 or (absf(absf(x) - 12.0) < 3.5 and absf(z) < 15.0) \
             or (absf(absf(z) - 12.0) < 3.5 and absf(x) < 15.0)
-        if not on_path:
+        if not on_path and n % 3 == 0:
             _tree(bx + x, bz + z)
 
 
