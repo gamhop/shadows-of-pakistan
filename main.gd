@@ -169,6 +169,7 @@ func _ready() -> void:
     add_child(preload("res://friends.gd").new())
     add_child(preload("res://map.gd").new())
     add_child(preload("res://hud.gd").new())
+    add_child(preload("res://sit.gd").new())
     add_child(preload("res://weapons_menu.gd").new())
     add_child(preload("res://hospital.gd").new())
     add_child(preload("res://dukan.gd").new())

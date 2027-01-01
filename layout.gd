@@ -11,6 +11,7 @@ const WALK := {
     "punch": ["PUNCH", Vector2(1, 1), Vector2(-500, -470), 52.0],
     "kick": ["KICK", Vector2(1, 1), Vector2(-350, -470), 52.0],
     "enter": ["ENTER", Vector2(1, 1), Vector2(-425, -610), 55.0],
+    "sit": ["SIT", Vector2(1, 1), Vector2(-650, -470), 52.0],
 }
 var mode_drive := false
 var mode_btn: Button
