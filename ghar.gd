@@ -37,6 +37,11 @@ static func fill(city: Node3D, bx: float, bz: float, city_id: int, spot: Vector2
 		var kind = Districts.kind(city_id, Districts.zone(spot.x, spot.y))
 		if holder and not haunted and (kind == Districts.BAZAAR or kind == Districts.MIXED):
 			_shop_sign(holder, city, rng)
+	_stairs(city, Vector3(bx, 0.08, bz))
+
+
+static func _stairs(city: Node3D, centre: Vector3) -> void:
+	preload("res://seerhi.gd").build(city, centre)
 
 
 static func _place(city: Node3D, file: String, centre: Vector3, rot: float, along: float) -> Node3D:

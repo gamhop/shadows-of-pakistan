@@ -27,6 +27,10 @@ static func build(city: Node3D, bx: float, bz: float, spot: Vector2i) -> void:
 	if spot == MAIN:
 		_model(holder, file, Vector3(-0.45, 0.0, -12.8), 0.55)
 		_wing(holder)
+		var S := preload("res://seerhi.gd")
+		var steps: Array = []
+		S.flight(holder, steps, 21.1, 17.0, 7.0, 0.0, 4.05)
+		S._box(holder, steps, Vector3(2.0, 0.2, 2.0), Vector3(20.9, 3.95, 6.0), Color(0.5, 0.48, 0.45))
 	else:
 		_model(holder, file, Vector3.ZERO, float(SIZES[file]))
 
