@@ -275,7 +275,7 @@ func _sync(budget: int, first: bool) -> void:
             continue
         var p := v.global_position + off
         var out := FRONT_OUT if _in_front(cam, p) else BACK_OUT
-        if Vector2(p.x - origin.x, p.z - origin.z).length() > out:
+        if Engine.get_meta("quiet", false) or Vector2(p.x - origin.x, p.z - origin.z).length() > out:
             if c.has("hw"):
                 c["s"] = v.get("path_s")
                 c["sgn"] = v.get("path_sgn")
@@ -311,6 +311,8 @@ func _sync(budget: int, first: bool) -> void:
         var most: int = MAX_REAL / 2 if Engine.get_meta("fast", true) else MAX_REAL
         if Engine.get_meta("night_on", false):
             most = most / 2        # raat ko kam traffic
+        if Engine.get_meta("quiet", false):
+            most = 0
         if budget <= 0 or real >= most:
             break
         var c: Dictionary = item[1]

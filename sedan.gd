@@ -40,6 +40,7 @@ static func make(city: Node, pos: Vector3, rot: float, forced: int = -1) -> bool
     body.set_meta("model_key", "sedan")
     body.set_meta("look_i", pick)
     var model := scene.instantiate() as Node3D
+    preload("res://jor.gd").model(model)      # chhote hisse jor do (FPS)
     model.rotation.y = PI          # model ka aage +Z hai
     model.scale = Vector3.ONE * SIZE
     body.add_child(model)

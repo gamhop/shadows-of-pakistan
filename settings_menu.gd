@@ -191,6 +191,7 @@ func _build_ui() -> void:
     btn_time.pressed.connect(_on_time)
     box.add_child(btn_time)
     btn_preset = _make_button("", bsize)
+    btn_preset.visible = false
     btn_preset.pressed.connect(_on_preset)
     box.add_child(btn_preset)
     btn_shadows = _make_button("", bsize)
@@ -198,9 +199,11 @@ func _build_ui() -> void:
     box.add_child(btn_shadows)
     btn_shadows.visible = false     # saye hamesha band hain, jagah bachao
     btn_aa = _make_button("", bsize)
+    btn_aa.visible = false
     btn_aa.pressed.connect(_on_aa)
     box.add_child(btn_aa)
     btn_fps = _make_button("", bsize)
+    btn_fps.visible = false
     btn_fps.pressed.connect(_on_fps)
     box.add_child(btn_fps)
     btn_showfps = _make_button("", bsize)
@@ -404,7 +407,7 @@ func _apply() -> void:
     # TEZ: 3D kam resolution par banta hai (buttons aur likhai saaf rehte hain)
     Engine.set_meta("fast", fast)
     Engine.set_meta("time_mode", time_mode)
-    vp.scaling_3d_scale = 0.6 if fast else 1.0
+    vp.scaling_3d_scale = 0.6 if fast else 0.8
     var env = get_parent().get("env")
     if env:
         env.glow_enabled = not fast
@@ -423,7 +426,7 @@ func _apply() -> void:
 
 func _refresh() -> void:
     btn_time.text = "Day / Night: " + TIME_NAMES[time_mode]
-    btn_fast.text = "Graphics: " + ("Fast (more FPS)" if fast else "Beautiful")
+    btn_fast.text = "Graphics: " + ("Low (more FPS)" if fast else "High (HD)")
     btn_walk.text = "Walk Stick: " + ("Right" if walk_right else "Left")
     btn_one.text = "One-Hand Driving: " + (["Joystick", "4 Buttons Right", "4 Buttons Left"][one_btn] if car_one else "Off")
     btn_wheel.text = "Steering Type: " + DRIVE_NAMES[drive_mode]
@@ -514,3 +517,8 @@ func _load() -> void:
     vib = cfg.get_value("g", "vibrate", vib)
     fast = cfg.get_value("g", "fast", fast)
     time_mode = cfg.get_value("g", "time_mode", time_mode)
+    # graphics ab sirf High / Low: baqi purani settings ek jaisi
+    preset = 1
+    aa = 0
+    fps_idx = 1
+    shadows = false

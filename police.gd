@@ -55,6 +55,8 @@ func _set_wanted(n: int) -> void:
 
 # jurm hua: kam az kam "level" star, ya "add" star aur
 func crime(level: int, add: int = 0, why: String = "") -> void:
+    if Engine.get_meta("quiet", false):
+        return
     var before := wanted
     _set_wanted(maxi(wanted + add, level))
     quiet = 0.0
@@ -133,6 +135,17 @@ func _physics_process(delta: float) -> void:
             me = c.global_position
 
     officers = officers.filter(func(o): return is_instance_valid(o))
+    if Engine.get_meta("quiet", false):      # Race / Survival: police bilkul nahi
+        for o in officers:
+            o.queue_free()
+        officers.clear()
+        for c in cars:
+            if is_instance_valid(c):
+                c.queue_free()
+        cars.clear()
+        if wanted > 0:
+            _set_wanted(0)
+        return
     cars = cars.filter(func(c): return is_instance_valid(c))
     _watch(delta, me, driving, drive)
     was_driving = driving

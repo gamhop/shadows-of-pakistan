@@ -75,7 +75,7 @@ func _store() -> void:
 
 
 func _mode() -> String:
-    var gfx := "BOOST" if get_viewport().scaling_3d_scale < 0.9 else "QUALITY"
+    var gfx := "BOOST" if get_viewport().scaling_3d_scale < 0.7 else "QUALITY"
     var gun := get_tree().get_first_node_in_group("gun")
     var what := "drive" if bool(main_node.get("driving")) else "zoom" if gun and bool(gun.get("aiming")) else "walk"
     return gfx + " " + what

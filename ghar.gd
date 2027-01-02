@@ -48,6 +48,8 @@ static func _place(city: Node3D, file: String, centre: Vector3, rot: float, alon
 	var path := "res://assets/models/ghar/%s.glb" % file
 	if not ResourceLoader.exists(path):
 		return null
+	# High mein poora (HD) ghar door tak dikhe
+	var near: float = 80.0 if bool(Engine.get_meta("fast", true)) else 140.0
 	var holder := Node3D.new()
 	var model := preload("res://batch.gd").scene(path).instantiate() as Node3D
 	holder.add_child(model)
@@ -64,13 +66,14 @@ static func _place(city: Node3D, file: String, centre: Vector3, rot: float, alon
 		var one: AABB = t * mi.get_aabb()
 		box = one if first else box.merge(one)
 		first = false
-		mi.visibility_range_end = NEAR
+		mi.visibility_range_end = near
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var s := minf(1.0, minf(MAX_W / maxf(box.size.x, 0.1), MAX_D / maxf(box.size.z, 0.1)))
 	var mid := box.get_center()
 	model.scale = Vector3.ONE * s
 	model.position = Vector3(-mid.x * s, -box.position.y * s, -mid.z * s)
-	preload("res://batch.gd").model(model, "ghar_" + file, NEAR)
+	preload("res://batch.gd").model(model, "ghar_" + file, near)
+	preload("res://jor.gd").model(model)      # sada rang wale hisse ek (kam draw)
 
 	var out := Vector3(sin(rot), 0, cos(rot))          # sadak ki taraf
 	var side := Vector3(cos(rot), 0, -sin(rot))
@@ -96,7 +99,7 @@ static func _place(city: Node3D, file: String, centre: Vector3, rot: float, alon
 	far.mesh = mesh
 	far.position.y = mesh.size.y / 2.0
 	far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	far.visibility_range_begin = NEAR
+	far.visibility_range_begin = near
 	far.visibility_range_end = 220.0
 	holder.add_child(far)
 	holder.set_meta("front", box.size.z * s / 2.0)

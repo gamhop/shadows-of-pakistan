@@ -1062,6 +1062,7 @@ func _make_model_vehicle(key: String, pos: Vector3, rot: float) -> bool:
     if key != "supercar":
         _strip_junk(inst)
         _hide_far_copies(inst)
+    preload("res://jor.gd").model(inst)      # chhote hisse jor do (FPS)
     body.add_child(inst)
     _fit_collider(body, inst)
     if key == "supercar":
