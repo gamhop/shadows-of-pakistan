@@ -1,6 +1,7 @@
 extends Node
 
-# Track loop: bike ya gaari tez raftar se andar aaye to poora chakkar lagati hai.
+# Track loop: gaari aap khud chalate hain: gas, brake aur mor aap ke haath mein.
+# Ooper raftar kam ho to gaari gir jati hai.
 # Gaari ki aam physics seedha ooper nahi charh sakti, is liye raasta yahan se chalta hai.
 
 const R := 6.435          # chakkar ka radius (model se naapa)
@@ -9,6 +10,11 @@ const LANE_X := 3.85      # andar aane wali lane ka beech
 const FLOOR := 0.3        # model mein sadak ki unchai
 const RUN_OUT := 11.5
 const MIN_SPEED := 7.0    # taqreeban 25 km/h
+const GAS := 10.0         # gas dabane par raftar kitni tez barhe
+const BRAKE := 18.0
+const HILL := 9.0         # charhai par raftar ghatti, utrai par barhti hai
+const HOLD := 6.0         # ulti taraf is se kam raftar ho to gir jayen
+const SIDE := 1.5         # lane ke andar daayen baayen kitna ja sakte hain
 
 var main_node: Node
 var car: CharacterBody3D = null
@@ -17,6 +23,7 @@ var d := 0.0
 var x0 := 0.0
 var z0 := 0.0
 var v := 12.0
+var off := 0.0            # lane ke beech se daayen (+) ya baayen (-)
 var old_mask := 1
 var warn_t := 0.0
 var riding := false
@@ -88,7 +95,9 @@ func _start(c: CharacterBody3D, f: Transform3D, lp: Vector3, speed: float) -> vo
     d = 0.0
     x0 = lp.x
     z0 = lp.z
-    v = clampf(speed, 12.0, 18.0)
+    v = clampf(speed, MIN_SPEED, 20.0)
+    off = 0.0
+    _toast("Hold GAS all the way up! Steer to move")
     car.set_physics_process(false)
     car.velocity = Vector3.ZERO
     var drive = main_node.get("drive")
@@ -103,9 +112,27 @@ func _ride(delta: float) -> void:
     if not is_instance_valid(car) or _driven() != car:
         _finish(false)
         return
-    d += v * delta
     var run_in := -z0
     var ring := TAU * R
+    # aap ke button: throttle (gas / brake) aur steer
+    var gas := float(car.get("throttle"))
+    var turn := float(car.get("steer"))
+    if gas > 0.05:
+        v += GAS * gas * delta
+    elif gas < -0.05:
+        v -= (BRAKE if v > 0.5 else 5.0) * absf(gas) * delta
+    if d >= run_in and d < run_in + ring:
+        v -= HILL * sin((d - run_in) / R) * delta
+    v = clampf(move_toward(v, 0.0, 1.2 * delta), -12.0, 24.0)
+    off = clampf(off + turn * 3.0 * delta * clampf(v / 8.0, -1.0, 1.0), -SIDE, SIDE)
+    d += v * delta
+    if d < 0.0:          # peeche lurhak kar bahar
+        _finish(false, true)
+        return
+    if d >= run_in and d < run_in + ring and cos((d - run_in) / R) < -0.2 and v < HOLD:
+        _toast("Too slow! You fell. Hold GAS")
+        _finish(false, true)
+        return
     var th := 0.0
     var p := Vector3.ZERO
     if d < run_in:
@@ -118,6 +145,7 @@ func _ride(delta: float) -> void:
     else:
         _finish(true)
         return
+    p.x -= off      # track mein gaari ka daayan -x hai
     var up := Vector3(0.0, cos(th), -sin(th))
     var back := Vector3(0.0, -sin(th), -cos(th))
     car.global_transform = frame * Transform3D(Basis(up.cross(back), up, back), p)
@@ -139,7 +167,7 @@ func _ride(delta: float) -> void:
         arm.spring_length = 18.0
 
 
-func _finish(done: bool) -> void:
+func _finish(done: bool, at_start: bool = false) -> void:
     var drive = main_node.get("drive")
     (drive.get("btn") as Button).disabled = false
     riding = false
@@ -149,7 +177,8 @@ func _finish(done: bool) -> void:
         arm.collision_mask = old_mask
         arm.spring_length = 7.5 if still else 5.0
     if is_instance_valid(car):
-        car.global_transform = frame * Transform3D(Basis(Vector3.UP, PI), Vector3(-LANE_X, FLOOR + 0.02, RUN_OUT))
+        var spot := Vector3(x0, FLOOR + 0.02, z0 - 1.0) if at_start else Vector3(-LANE_X - off, FLOOR + 0.02, RUN_OUT)
+        car.global_transform = frame * Transform3D(Basis(Vector3.UP, PI), spot)
         car.set("speed", v if done else 0.0)
         car.set_physics_process(true)
         var player := main_node.get("player") as CharacterBody3D
