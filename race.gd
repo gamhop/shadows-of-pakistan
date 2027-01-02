@@ -8,7 +8,7 @@ const LAPS := 2
 const REWARD := 1000
 const BONUS := 1000          # naya record
 # plaza ke mashriq mein ramp aur loop wale blocks ke gird ki sadkein
-const POINTS := [Vector3(32.5, 0, 32.5), Vector3(162.5, 0, 32.5), Vector3(162.5, 0, -32.5), Vector3(32.5, 0, -32.5)]
+const POINTS := [Vector3(32.5, 0, 32.5), Vector3(357.5, 0, 32.5), Vector3(357.5, 0, -162.5), Vector3(32.5, 0, -162.5)]
 
 var main_node: Node
 var ring: MeshInstance3D
@@ -18,6 +18,8 @@ var t := 0.0
 var passed := 0
 var best := 0.0
 var rivals: Node3D
+var clear_t := 0.0
+var track: Node3D
 const PLACE_PRIZE := [1.0, 0.5, 0.25, 0.0, 0.0]
 
 
@@ -52,6 +54,9 @@ func _ready() -> void:
     add_child(ring)
     rivals = preload("res://racers.gd").new()
     add_child(rivals)
+    track = preload("res://race_track.gd").new()
+    add_child(track)
+    track.setup(main_node, POINTS)
 
     if FileAccess.file_exists(SAVE):
         var data = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
@@ -102,6 +107,13 @@ func _process(delta: float) -> void:
     var dist := Vector2(here.x - target.x, here.z - target.z).length()
     ring.position = target + Vector3(0, 0.5 + sin(Time.get_ticks_msec() * 0.003) * 0.15, 0)
     var inside := driving and dist < 9.0
+    track.show_for("wait" if state == "done" and t <= 0.0 else state)
+
+    if active():      # naye block ki khari gaariyan bhi hatti rahein
+        clear_t -= delta
+        if clear_t <= 0.0:
+            clear_t = 0.5
+            _clear_track()
 
     match state:
         "wait":
@@ -138,7 +150,7 @@ func _process(delta: float) -> void:
                 passed += 1
                 if passed > total:
                     _finish()
-            elif not driving or dist > 300.0:
+            elif not driving or dist > 500.0:
                 _end("Race over: you left the vehicle")
         "done":
             t -= delta
@@ -146,6 +158,32 @@ func _process(delta: float) -> void:
                 rivals.clear()
                 if dist > 12.0:
                     state = "wait"
+
+
+# naqshe ke liye: race chal rahi ho to track
+func active() -> bool:
+    return state in ["gather", "count", "run"]
+
+
+# khari / chhori hui gaariyan track se hata do (aap ki apni nahi)
+func _clear_track() -> void:
+    var off := Roads.offset()
+    var drive = main_node.get("drive")
+    var mine = drive.get("car") if drive else null
+    for n in get_tree().get_nodes_in_group("vehicles"):
+        var v := n as Node3D
+        if v == null or v == mine or v.is_queued_for_deletion() or v.has_meta("taxi") or v.has_meta("ambulance"):
+            continue
+        var w := v.global_position + off
+        var p := Vector2(w.x, w.z)
+        for i in POINTS.size():
+            var a: Vector3 = POINTS[i]
+            var b: Vector3 = POINTS[(i + 1) % POINTS.size()]
+            var near := Geometry2D.get_closest_point_to_segment(p, Vector2(a.x, a.z), Vector2(b.x, b.z))
+            if near.distance_to(p) < 7.0:
+                v.remove_from_group("vehicles")
+                v.queue_free()
+                break
 
 
 func _end(text: String) -> void:

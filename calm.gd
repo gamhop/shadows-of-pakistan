@@ -6,6 +6,7 @@ var main_node: Node
 var t := 0.0
 var on := false
 var premium := false
+var sweep_t := 0.0
 
 
 func _ready() -> void:
@@ -25,7 +26,29 @@ func _mission_on() -> bool:
     return false
 
 
+# aap ki chhori hui gaari: 40 second baad, aur aap door hon, to sadak se hata do
+func _sweep(step: float) -> void:
+    var player := main_node.get("player") as Node3D
+    if player == null:
+        return
+    for n in get_tree().get_nodes_in_group("vehicles"):
+        var v := n as Node3D
+        if v == null or not v.has_meta("used") or v.has_meta("taxi") or v.has_meta("ambulance"):
+            continue
+        var m := int(v.get("mode"))
+        if m != 0 and m != 3:      # sirf khari ya rukti hui
+            continue
+        var age := float(v.get_meta("left_t", 0.0)) + step
+        v.set_meta("left_t", age)
+        if age >= 40.0 and v.global_position.distance_to(player.global_position) > 60.0:
+            v.queue_free()
+
+
 func _process(delta: float) -> void:
+    sweep_t += delta
+    if sweep_t >= 1.0:
+        _sweep(sweep_t)
+        sweep_t = 0.0
     t -= delta
     if t > 0.0:
         return
@@ -65,7 +88,7 @@ func _premium(want: bool) -> void:
             env.glow_strength = 1.0
             env.glow_bloom = 0.2
             env.glow_hdr_threshold = 0.85
-        if cam:
+        if cam and not bool(Engine.get_meta("track_on", false)):
             cam.far = 500.0
         return
     # mission khatam: pehle wali settings wapas

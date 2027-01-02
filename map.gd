@@ -530,6 +530,37 @@ func _hide_old_hud() -> void:
                 label.visible = false
 
 
+# race chal rahi ho to race.gd wala node
+func _race() -> Node:
+    for c in main_node.get_children():
+        var sc: Script = c.get_script()
+        if sc and sc.resource_path == "res://race.gd" and c.call("active"):
+            return c
+    return null
+
+
+# track ki moti line, shuru ka nishan aur hareef (sc: dunya ki jagah -> screen)
+func _draw_race(on: Control, race: Node, sc: Callable, w: float) -> void:
+    var pts: Array = race.get("POINTS")
+    for i in pts.size():
+        var a: Vector2 = sc.call(_flat(pts[i]))
+        var b: Vector2 = sc.call(_flat(pts[(i + 1) % pts.size()]))
+        on.draw_line(a, b, Color.BLACK, w + 6.0)
+        on.draw_line(a, b, Color(1.0, 0.2, 0.75), w)
+        on.draw_circle(a, w * 0.5, Color(1.0, 0.2, 0.75))
+    on.draw_circle(sc.call(_flat(pts[0])), w, Color.WHITE)
+    var rivals = race.get("rivals")
+    var k := 0
+    for r in rivals.get("list"):
+        k += 1
+        var at: Vector2 = sc.call(_flat((r["node"] as Node3D).global_position + Roads.offset()))
+        if not Rect2(Vector2.ZERO, on.size).has_point(at):
+            continue
+        on.draw_circle(at, 13.0, Color.BLACK)
+        on.draw_circle(at, 11.0, Color(1.0, 0.55, 0.0))
+        _label(on, at, str(k), 20)
+
+
 # Vice City jaisa gol naqsha: aap beech mein, camera ka rukh upar
 func _draw_mini() -> void:
     var me := _me()
@@ -580,6 +611,10 @@ func _draw_mini() -> void:
     for k in range(route.size() - 1):
         mini_view.draw_line(sc.call(route[k]), sc.call(route[k + 1]), Color(1.0, 0.85, 0.1), 9.0 * z)
 
+    var race := _race()
+    if race:
+        _draw_race(mini_view, race, sc, 12.0)
+
     # nishaniyan screen par, taake likhai ulti na ho
     var off3 := Roads.offset()
     var mine = null
@@ -588,7 +623,7 @@ func _draw_mini() -> void:
         mine = drive.get("car")
     for n in get_tree().get_nodes_in_group("vehicles"):
         var v := n as Node3D
-        if v == null or v == mine:
+        if v == null or v == mine or race:      # race mein sirf hareef
             continue
         var w := _flat(v.global_position + off3)
         if w.distance_to(p) < reach:
@@ -710,6 +745,10 @@ func _draw_full() -> void:
     var box := canvas.size
     _draw_line_world(canvas, trail, view, zoom, Color(0.3, 0.85, 1.0), 5.0)
     _draw_line_world(canvas, route, view, zoom, Color(1.0, 0.85, 0.1), 9.0)
+
+    var race := _race()
+    if race:
+        _draw_race(canvas, race, func(w: Vector2) -> Vector2: return _to_screen(w, view, zoom, canvas.size), 8.0)
 
     # ilaqon, darya aur sadkon ke naam
     _label(canvas, _to_screen(Vector2(1500, 10500) if zoom > 0.03 else Vector2(1500, 6900), view, zoom, box), "SEA", 34, Color(0.6, 0.85, 1.0))

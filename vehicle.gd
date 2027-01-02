@@ -148,6 +148,8 @@ func take_control() -> void:
         driver.queue_free()
         driver = null
     mode = Mode.PLAYER
+    set_meta("used", true)
+    set_meta("left_t", 0.0)
     throttle = 0.0
     steer = 0.0
     set_physics_process(true)
