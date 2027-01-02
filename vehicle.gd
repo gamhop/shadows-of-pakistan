@@ -726,7 +726,7 @@ func eject_driver(alive: bool = true) -> bool:
         owner_ai.set("home", global_position)
         d.add_child(owner_ai)
     else:
-        get_tree().create_timer(8.0).timeout.connect(d.queue_free)
+        get_tree().create_timer(10.0).timeout.connect(d.queue_free)
     return true
 
 

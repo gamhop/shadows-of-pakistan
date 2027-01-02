@@ -176,7 +176,12 @@ func _process(delta: float) -> void:
                 _take_arm(str(n.get_meta("arm")), str(n.get_meta("title")))
             else:
                 _take(int(n.get_meta("amount")), str(n.get_meta("title")))
-        if d < reach or d > 180.0:
+        var old := false
+        if n.has_meta("ttl"):
+            var left := float(n.get_meta("ttl")) - delta
+            n.set_meta("ttl", left)
+            old = left <= 0.0
+        if d < reach or d > 180.0 or old:
             items.remove_at(i)
             n.queue_free()
         else:
@@ -248,6 +253,7 @@ func drop_ped(p: Node) -> void:
 func _put(n: Node3D, at: Vector3, amount: int, title: String) -> void:
     n.set_meta("amount", amount)
     n.set_meta("title", title)
+    n.set_meta("ttl", 10.0)      # marne wale ka saaman 10 second baad saaf
     holder.add_child(n)
     n.global_position = Vector3(at.x, at.y + 0.3, at.z)
     items.append(n)

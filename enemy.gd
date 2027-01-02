@@ -251,7 +251,7 @@ func _die() -> void:
         rig.call("die")
     elif body_mat:
         body_mat.emission_enabled = false
-    get_tree().create_timer(6.0).timeout.connect(queue_free)
+    get_tree().create_timer(10.0).timeout.connect(queue_free)
 
 
 func _physics_process(delta: float) -> void:

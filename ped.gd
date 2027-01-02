@@ -209,6 +209,9 @@ func _place() -> void:
 func _process(delta: float) -> void:
     if dead:
         dead_t -= delta
+        if dead_t <= 15.0 and visible:     # marne ke 10 second baad lash saaf
+            _sada()
+            visible = false
         if dead_t <= 0.0:
             _respawn()
         return
@@ -336,6 +339,7 @@ func _respawn() -> void:
         dead_t = 5.0
         return
     _sada()
+    visible = true
     dead = false
     angry_t = 0.0
     off_path = false
