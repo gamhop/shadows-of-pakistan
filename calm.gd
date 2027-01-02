@@ -61,8 +61,9 @@ func _premium(want: bool) -> void:
         vp.msaa_3d = Viewport.MSAA_2X
         if env:
             env.glow_enabled = true
-            env.glow_intensity = 0.95
-            env.glow_bloom = 0.1
+            env.glow_intensity = 1.0
+            env.glow_strength = 1.0
+            env.glow_bloom = 0.2
             env.glow_hdr_threshold = 0.85
         if cam:
             cam.far = 500.0
@@ -70,6 +71,7 @@ func _premium(want: bool) -> void:
     # mission khatam: pehle wali settings wapas
     if env:
         env.glow_intensity = 0.6
+        env.glow_strength = 0.9
         env.glow_bloom = 0.02
         env.glow_hdr_threshold = 0.95
     for c in main_node.get_children():
